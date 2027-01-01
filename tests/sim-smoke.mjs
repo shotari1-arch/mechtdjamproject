@@ -174,6 +174,7 @@ await import('./dash.test.mjs');
 await import('./world.test.mjs');
 await import('./debris-limb.test.mjs');
 await import('./director.test.mjs');
+await import('./body.test.mjs');
 await import('./data-contract.test.mjs');
 
 console.log(`smoke ok (${counter.passed} checks)`);
