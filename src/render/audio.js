@@ -134,6 +134,7 @@ export function handleAudioEvent(ev) {
       break;
     case 'GNAW': noise(0.05, 'lowpass', 1500, 700, 0.045); break;
     case 'IMPACT': noise(0.2, 'lowpass', 520, 120, 0.17); break;
+    case 'MECH_BLAST': noise(1.1, 'lowpass', 900, 40, 0.42); tone(95, 26, 0.9, 'sine', 0.34); break;
     case 'MECH_DOWN': tone(400, 38, 0.85, 'sawtooth', 0.2); noise(0.6, 'lowpass', 500, 60, 0.2); break;
     case 'OVERHEAT': tone(190, 55, 0.35, 'sawtooth', 0.1); noise(0.4, 'highpass', 2400, 900, 0.06); break;
     case 'REACH_BASE': tone(150, 85, 0.22, 'square', 0.1); break;

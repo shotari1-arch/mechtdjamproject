@@ -9,6 +9,14 @@ import { ICE, flash, spark } from './impacts.js';
 const ring = (fx, x, y, r, grow, life, cold) => fx.particles.add({ kind: 'ring', x, y, r, grow, life, cold });
 const puff = (fx, x, y, c, s, n, kind = SMOKE, alpha = 0.4) => { for (let i = 0; i < n; i++) fx.clouds.add(kind, x, y, c * (80 + i * 60), s * (80 + i * 60) - 10, 7 + i, 50, kind === FIRE ? 0.25 : 0.6, alpha); };
 
+// The fire at the end of the barrel: a star that stands there for a moment. Shots without a flash of their own have none.
+export function muzzleFire(fx, e, x, y) {
+  const { momentum, visual } = PROJECTILES[e.kind];
+  if (visual.burns || (e.index && e.kind === 'pellet')) return;
+  const size = 15 + Math.min(1, ((e.kind === 'pellet' ? 6 : 1) * momentum / 5600) ** 0.5) * 30;
+  fx.particles.add({ kind: 'muzzle', x, y, a: e.angle, size, r: 1, life: 0.05 + size * 0.0012, turn: fx.clouds.rng(), cold: visual.light === ICE });
+}
+
 const LAUNCHES = { // e: SHOT, c and s: its direction
   tracer(fx, e, x, y, c, s) { // a star at the muzzle, and the empty case drops out behind it
     fx.shake.add(0.03); spark(fx, x, y, c, s, 4, 820, 0.8); fx.clouds.add(FIRE, x + c * 16, y + s * 16, c * 260, s * 260, 9, 30, 0.07, 1);

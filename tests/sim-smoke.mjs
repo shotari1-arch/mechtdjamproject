@@ -151,6 +151,7 @@ await import('./fodder-damage.test.mjs');
 await import('./shields.test.mjs');
 await import('./mech-shields.test.mjs');
 await import('./damage.test.mjs');
+await import('./feel.test.mjs');
 await import('./data-contract.test.mjs');
 
 console.log(`smoke ok (${counter.passed} checks)`);

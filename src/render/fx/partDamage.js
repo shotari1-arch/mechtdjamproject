@@ -21,7 +21,7 @@ const intactMap = id => { let m = intact.get(id); if (!m) intact.set(id, m = new
 export class PartDamage {
   // host: { spark(x, y, dx, dy, n, speed), smoke(x, y, n), shard(x, y, dx, dy, r), dust(x, y) } in game pixels.
   constructor(host, seed = 5) { this.host = host; this.rng = seededRandom(seed); this.reset(); }
-  reset() { this.maps = new Map(); this.missing = new Set(); this.bodies = []; this.stumps = []; this.now = 0; }
+  reset() { this.maps = new Map(); this.missing = new Set(); this.bodies = []; this.stumps = []; this.wounds = []; this.now = 0; }
 
   map(q) { let m = this.maps.get(q.key); if (!m) this.maps.set(q.key, m = new DamageMap(q.id)); return m; }
 
@@ -64,6 +64,8 @@ export class PartDamage {
     const at = this.facing(p, dx, dy, 0.5);
     this.hit(kind, placed, ...at, dx, dy, { part: p, whole: true });
     const load = placed.filter(c => c === p || (!this.missing.has(c.q.key) && this.carries(p.q.key, c.q.key)));
+    const carrier = placed.find(c => c.q.key === carrierOf(p.q.key) && !this.missing.has(c.q.key));
+    if (carrier) { const [u, v] = toLocal(carrier, p.x, p.y); this.wounds.push({ key: carrier.q.key, u, v, t: 0 }); }
     const [cx, cy] = balance(load.map(c => [...center(c), IMAGES[c.q.id].area]));
     this.toss(kind, placed, load.map(c => [c, this.maps.get(c.q.key) || null]), [], cx, cy, ...at, dx, dy - 0.4);
   }
@@ -137,6 +139,14 @@ export class PartDamage {
   step(h, placed, floorAt) {
     this.now += h;
     stepPieces(this.bodies, h, floorAt, (x, y, v) => this.host.dust(x, y, v));
+    for (const w of this.wounds) { // a torn joint burns at first, and never quite stops smoking
+      w.t += h;
+      const p = placed.find(q => q.q.key === w.key), hot = Math.exp(-w.t / 1.6);
+      if (!p || this.missing.has(w.key)) continue;
+      const [x, y] = toWorld(p, w.u, w.v);
+      if (this.rng() < h * (0.9 + 16 * hot)) this.host.spark(x, y, this.rng() - 0.5, -0.6, 3 + Math.round(4 * hot), 190);
+      if (this.rng() < h * (3 + 12 * hot)) this.host.smoke(x, y, 1);
+    }
     for (const s of this.stumps) { // cut cables spit sparks for a while
       s.t += h;
       const p = placed.find(q => q.q.key === s.key);

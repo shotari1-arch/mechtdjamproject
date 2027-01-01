@@ -7,6 +7,7 @@
 import { DASH_BUFFER, FRAMES, LANDING, WALLS } from '../data/kits.js';
 import { CORES, FIRST_CORE } from '../data/cores.js';
 import { partByFrame } from '../data/parts.js';
+import { DEFEAT } from '../data/tuning.js';
 import { SANDBOX } from '../data/waves.js';
 import { applyKit, createBody, stepBody } from './body/body.js';
 import { dash, setHover } from './body/flight.js';
@@ -27,7 +28,7 @@ export function spawnMech(state, { core = FIRST_CORE, leftArm = CORES[core].weap
   const slots = Object.fromEntries(FRAMED.map(([key, slot, set]) => [key, makeSlot(partByFrame(slot, frame[set]))]));
   state.mech = { body, frame, slots, gear: createGear(core), dashBuffer: 0 };
   mountWeapon(state.mech, leftArm); mountWeapon(state.mech, rightArm, 'rightArm');
-  state.defeat = false;
+  state.defeat = false; state.downFor = 0;
   syncMech(state);
 }
 
@@ -100,6 +101,7 @@ export function updateMech(state, dt) {
   const body = mech.body, input = state.input;
   if (input.frame) { changeFrame(state, input.frame); input.frame = null; }
   if (!state.defeat) giveOrders(state, mech, input, dt);
+  else { const t = state.downFor; state.downFor += dt; if (t < DEFEAT.blast && state.downFor >= DEFEAT.blast) state.events.push({ type: 'MECH_BLAST', x: mech.x, y: mech.y - mech.h * 0.2 }); }
   updateSwing(state, mech, dt);
   rechargeShields(state, dt);
   stepBody(body, dt);

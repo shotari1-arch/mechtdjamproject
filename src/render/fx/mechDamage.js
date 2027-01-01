@@ -5,7 +5,8 @@ import { DAMAGE, SHIELD } from '../../data/damage.js';
 import { partList, placeParts } from '../pixel/mechFigure.js';
 import { createMotion, remountMotion, stepMotion } from '../pixel/rigPose.js';
 import { SCALE } from '../pixel/palette.js';
-import { jolt } from '../pixel/gait.js';
+import { jolt, recoil } from '../pixel/gait.js';
+import { FALL } from '../../data/gaits.js';
 import { PROJECTILES } from '../../data/projectiles.js';
 import { DUST, SMOKE } from './clouds.js';
 import { PartDamage } from './partDamage.js';
@@ -49,8 +50,10 @@ function spotOf(figure, body, slot, dx, dy) {
 // The arms answer what they fire. e: SHOT or BEAM of the mech; the shots of elites and drones have no arm and no source.
 export function workArm({ motion }, e, mass) {
   if (e.arm == null && !e.from && e.type !== 'BEAM') return;
+  const power = e.type === 'BEAM' ? 1800 : PROJECTILES[e.kind].momentum;
   motion.shot = Math.min(motion.shot, 0.12);
-  jolt(motion.gait, 1 - Math.exp(-(e.type === 'BEAM' ? 1800 : PROJECTILES[e.kind].momentum + 330) / mass / 42)); // it is thrown back by what it fires
+  jolt(motion.gait, 1 - Math.exp(-(power + 330) / mass / 30)); // it is thrown back by what it fires
+  if (e.type !== 'BEAM') recoil(motion.gait, e.arm === 1 && !motion.lends ? 1 : 0, Math.min(1, (power / 5600) ** 0.5));
   if (e.arm !== 0) { motion.act = 1; motion.way = e.from || 'core'; if (motion.twin || motion.lends) motion.kick1 = 1; }
 }
 // Lights the shield of the slot where the blow came from; the wave runs on over every other shield that is up. left: 0 = it
@@ -65,7 +68,7 @@ function light(figure, { body, slots }, slot, left, dx, dy) {
 // e: MECH_HIT or SHIELD_BROKEN. A shield lights up, bare armor takes a mark. Returns where it landed, in body units.
 export function hitSlot(fx, e, state) {
   const { figure } = fx, { body } = state.mech;
-  jolt(figure.motion.gait, -Math.sign(e.dx || -body.facing) * body.facing * Math.min(1, 0.25 + (e.amount || 20) / 50)); // the blow goes through the whole machine
+  jolt(figure.motion.gait, -Math.sign(e.dx || -body.facing) * body.facing * Math.min(1, 0.34 + (e.amount || 20) / 45) * (e.layer === 'shield' ? 0.6 : 1), e.slot); // the blow goes through the whole machine
   if (e.type === 'SHIELD_BROKEN') return light(figure, state.mech, e.slot, 0, e.dx, e.dy);
   if (e.layer === 'shield') return e.left > 0 ? light(figure, state.mech, e.slot, e.left, e.dx, e.dy) : null;
   const at = spotOf(figure, body, e.slot, e.dx, e.dy);
@@ -78,10 +81,25 @@ export function breakSlot(fx, e, state, quiet = false) {
   const { figure } = fx, body = state.mech.body, slot = SLOTS[e.slot];
   if (!slot) return null;
   const at = spotOf(figure, body, e.slot, e.dx, e.dy);
+  if (!quiet) jolt(figure.motion.gait, -Math.sign(e.dx || -body.facing) * body.facing, e.slot);
+  if (slot.whole && !quiet) { figure.end = e; return at && [at.x * U, at.y * U]; } // the chest: it falls first, see blowUp()
   figure.broke[e.slot] = { by: e.by, dx: e.dx, dy: e.dy, slot: e.slot };
   figure.damage.breach(e.by, placedNow(figure, body), { ...slot, whole: true }, e.dx, e.dy);
   if (quiet) figure.damage.bodies.length = 0;
   return at && [at.x * U, at.y * U];
+}
+// What is left of a machine that has fallen.
+export function blowUp(fx, { mech }) {
+  const { figure } = fx, e = figure.end || { by: 'blast', dx: 0, dy: -1 }, placed = placedNow(figure, mech.body), torso = placed.find(p => p.q.key === 'torso:torso');
+  figure.damage.breach('blast', placed, SLOTS.chest, 0, -1);
+  return [torso.x * U, torso.y * U, e.by];
+}
+// It goes down: dust where its knees and its body meet the street, sparks and smoke from the core.
+function goDown(fx, { motion, damage }, body) {
+  const { down } = motion, torso = motion.at['torso:torso'], r = fx.clouds.rng;
+  if (!torso) return;
+  if (down.hits) { const hard = down.hits === 'body', x = (hard ? torso.x + body.facing * 26 : down.pose.pivot.x) * U, y = down.pose.ground * U; fx.shake.add(hard ? 0.34 : 0.2); fx.particles.add({ kind: 'wave', x, y: y - 3, r: 20, grow: hard ? 520 : 320, life: 0.28 }); for (let i = 0; i < (hard ? 14 : 8); i++) fx.clouds.add(DUST, x + (r() - 0.5) * 90, y - 6, (r() - 0.5) * 360, -20 - r() * 50, 12, 56, 0.7 + r() * 0.5, 0.4); }
+  if (r() < (down.t < FALL.blast ? 0.3 : 0.06)) { const p = [torso.x + (r() - 0.5) * 34, torso.y - r() * 40]; damage.host.spark(...p, r() - 0.5, -1, 5, 260); if (r() < 0.6) damage.host.smoke(...p, 2); }
 }
 // After a swap of frame parts the new ones are clean; what was broken stays broken.
 export function remountFigure(fx, state) {
@@ -95,6 +113,7 @@ export function stepFigure(fx, state, h) {
   motion.alert = mech.swing != null || state.enemies.some(e => Math.abs(e.x - mech.x) < NEAR); motion.reloading = mech.slots.leftArm.reload > 0; motion.beam = !!mech.beam;
   motion.spin.forEach((a, i) => { motion.spin[i] = a + mech.slots[i ? 'rightArm' : 'leftArm'].spin * h * 46; });
   stepMotion(motion, mech.body, h);
+  if (motion.down) goDown(fx, figure, mech.body);
   figure.flash = Math.max(0, figure.flash - h);
   for (const k in figure.shields) {
     const s = figure.shields[k];

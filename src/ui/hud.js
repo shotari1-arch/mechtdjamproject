@@ -3,6 +3,7 @@ import { ENERGY } from '../data/kits.js';
 import { CORES } from '../data/cores.js';
 import { partById } from '../data/parts.js';
 import { PROJECTILES } from '../data/projectiles.js';
+import { DEFEAT } from '../data/tuning.js';
 import { energyMax } from '../sim/body/drive.js';
 import { altitude } from '../sim/body/status.js';
 import { canUseSkill } from '../sim/cores.js';
@@ -51,6 +52,6 @@ export function createHud() {
     bar('skill', 1 - gear.cooldown / core.active.cooldown, mech.slots.head.broken ? 'bad' : canUseSkill(mech) ? '' : 'low');
     set('core', core.name, v => { $('core').textContent = v; $('skill-name').textContent = core.active.name; });
     set('kills', state.kills, v => { $('kills').textContent = v; });
-    set('end', state.defeat, v => $('end-screen').classList.toggle('hidden', !v));
+    set('end', state.defeat && state.downFor > DEFEAT.screen, v => $('end-screen').classList.toggle('hidden', !v));
   };
 }

@@ -62,8 +62,10 @@ for (const by of ['shell', 'blast', 'plasma', 'crush', 'claw', 'laser', 'bullet'
     check(`${by}: a lost ${slot} falls off`, groups.every(gone));
   }
   breakSlot(s, 'chest', wound);
-  updateEffects(fx, s, s.events.splice(0), DT);
-  check(`${by}: a broken chest costs the whole top`, gone('arm1') && gone('launcher') && !d.missing.has('torso:torso'));
+  updateEffects(fx, s, s.events.splice(0), DT); play(s, fx, 60);
+  check(`${by}: a broken chest brings it down in one piece`, !gone('arm1'));
+  play(s, fx, 50);
+  check(`${by}: then it costs the whole top`, gone('arm1') && gone('launcher') && !d.missing.has('torso:torso'));
 }
 // --- Elites: every part has its own shield, which lights, bursts and is gone; then the part flies off ---
 for (const id of ['mauler', 'gunner']) {

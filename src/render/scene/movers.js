@@ -25,9 +25,19 @@ export function drawClouds(g, o, x0, x1, layer) {
   }
 }
 
+// A star of fire along the barrel: one long ray, two at its sides and two short ones across.
+function muzzleStar(g, x, y, { a, size, turn, cold }, k) {
+  const colors = (cold ? ['#2f86c4', '#84e1ed', '#ffffff'] : ['#e46b26', '#f2be4c', '#fffaeb']).map(c => css(c)), L = size * SCALE * (0.55 + 0.45 * k);
+  colors.forEach((c, i) => { for (const [at, far, wide] of [[0, 1, 5], [0.5 + turn * 0.2, 0.55, 3], [-0.6 + turn * 0.2, 0.5, 3], [1.5, 0.26, 3], [-1.5, 0.26, 3]]) {
+    const q = L * far * (1 - i * 0.24), dx = Math.cos(a + at), dy = Math.sin(a + at), w = Math.max(1, Math.round(wide * L / 22 * (1 - i * 0.3)));
+    line(g, x, y, x + dx * q * 0.55, y + dy * q * 0.55, w, c); line(g, x + dx * q * 0.5, y + dy * q * 0.5, x + dx * q, y + dy * q, Math.max(1, w - 2), c);
+  } });
+}
+
 export function drawParticles(g, list, glow) {
   for (const p of list) {
     const k = 1 - p.t / p.life, x = p.x * SCALE, y = p.y * SCALE;
+    if (p.kind === 'muzzle') { muzzleStar(g, x, y, p, k); continue; }
     if (p.kind) {
       if (glow || k < 0.12) continue;
       ring(g, x, y, p.r * SCALE, p.r * SCALE * (p.kind === 'wave' ? 0.13 : 1), k > 0.6 ? 3 : k > 0.3 ? 2 : 1, css(p.cold ? (k > 0.6 ? '#ffffff' : k > 0.3 ? '#84e1ed' : '#2f86c4') : k > 0.6 ? '#fffaeb' : k > 0.3 ? '#efdc9f' : '#c8b069'), 0, TAU, k < 0.45 ? 5 : 0);

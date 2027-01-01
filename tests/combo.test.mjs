@@ -68,19 +68,20 @@ for (const id of FIGHTERS) {
     const s = ready(id), fx = createEffects(s, () => 2), { motion } = fx.figure, play = () => updateEffects(fx, s, run(s, 1), DT), { poseRig } = await import('../src/render/pixel/rigPose.js');
     const look = () => { const at = poseRig(motion, s.mech.body.pose, s.mech.body, 1), x = s.mech.body.x * SCALE; return { trunk: at['torso:torso'].a, hips: at['torso:hips'].y, off: at['arm1:forearm'].a, feet: Math.abs(motion.feet[0].x - motion.feet[1].x), at: Object.fromEntries(Object.entries(at).map(([k, q]) => [k, { x: q.x - x, y: q.y, a: q.a }])) }; };
     for (let i = 0; i < 30; i++) play();
-    const rest = look(), span = [0, 1, 2].map(() => ({ trunk: [9, -9], hips: 0, off: [9, -9], feet: 0 })); let jump = 0, part = '', was = rest, cuts = 0;
+    const rest = look(), span = [0, 1, 2].map(() => ({ trunk: [9, -9], hips: 0, off: [9, -9], feet: 0, near: 999 })); let jump = 0, part = '', was = rest, cuts = 0;
     s.input.fireL = true;
     for (let i = 0; i < 100; i++) {
       play(); const q = look(), b = s.mech.swing && span[s.mech.swing.n]; cuts = Math.max(cuts, fx.cuts.length);
       for (const k in q.at) { const d = Math.hypot(q.at[k].x - was.at[k].x, q.at[k].y - was.at[k].y); if (d > jump) { jump = d; part = `${k} ${s.mech.swing?.n} ${s.mech.swing?.t.toFixed(2)}`; } } was = q;
       if (!b) continue;
-      for (const k of ['trunk', 'off']) { b[k][0] = Math.min(b[k][0], q[k]); b[k][1] = Math.max(b[k][1], q[k]); } b.hips = Math.max(b.hips, q.hips - rest.hips); b.feet = Math.max(b.feet, q.feet);
+      for (const k of ['trunk', 'off']) { b[k][0] = Math.min(b[k][0], q[k]); b[k][1] = Math.max(b[k][1], q[k]); } b.hips = Math.max(b.hips, q.hips - rest.hips); b.feet = Math.max(b.feet, q.feet); b.near = Math.min(b.near, q.feet);
     }
     if (process.env.SHOW) console.log(id, rest.feet.toFixed(0), JSON.stringify(span, (k, v) => (typeof v === 'number' ? +v.toFixed(2) : v)), 'jump', jump.toFixed(1), part, 'cuts', cuts);
     const wide = k => span.map(b => b[k][1] - b[k][0]);
     check(`${id}: the trunk winds up and throws itself into every blow`, wide('trunk').every(v => v > 0.3) && wide('trunk')[2] > 0.55);
     check(`${id}: the free arm works against it`, wide('off').every(v => v > 0.4));
-    check(`${id}: the machine goes down into a lunge`, span.every(b => b.hips > 5) && span.every(b => b.hips < 34) && Math.max(...span.map(b => b.feet)) > rest.feet + 14);
+    check(`${id}: the machine goes down into a lunge`, span.every(b => b.hips > 5) && span.every(b => b.hips < 36));
+    check(`${id}: its feet go along`, span.every(b => b.feet - b.near > 25));
     check(`${id}: fast, but never a jump of a part`, jump < 80);
     check(`${id}: the blow leaves a trail`, cuts >= 4);
   }

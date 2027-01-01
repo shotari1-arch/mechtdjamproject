@@ -12,8 +12,8 @@ import { Clouds, DUST, FIRE, PLASMA, SMOKE } from './clouds.js';
 import { breakFodder, crumble, hitFodder, killFodder, stepFodder } from './fodderDamage.js';
 import { ageGibs, shatter } from './gibs.js';
 import { ICE, IMPACTS, flash, spark } from './impacts.js';
-import { launchLook, stepBeamLook, vortexLook } from './launches.js';
-import { breakSlot, createFigure, hitSlot, muzzleOf, remountFigure, stepFigure, workArm } from './mechDamage.js';
+import { launchLook, muzzleFire, stepBeamLook, vortexLook } from './launches.js';
+import { blowUp, breakSlot, createFigure, hitSlot, muzzleOf, remountFigure, stepFigure, workArm } from './mechDamage.js';
 import { Particles } from './particles.js';
 import { SKILL_EVENTS, stepSkills } from './skills.js';
 import { stepPieces } from './pieces.js';
@@ -64,6 +64,13 @@ function lightEnemy(fx, { enemy, part }, x, y, left) {
   all[part] = { x: x * SCALE, y: y * SCALE, ox: x - unitX(enemy.x), oy: y - unitY(enemy.y), t: 0, left, seed: fx.time * 60 | 0 };
 }
 
+// Metal and paint fly off where something is torn apart.
+function burst(fx, [x, y], { dx, dy }, n = 12) {
+  const r = fx.clouds.rng;
+  for (let i = 0; i < n; i++) fx.rubble.shard(x + (r() - 0.5) * 16, y + (r() - 0.5) * 16, (dx || 0) * 160 + (r() - 0.5) * 420, (dy || 0) * 120 - 60 - r() * 260, 2.6 + r() * 4, i % 3 ? 1 : 5);
+  for (let i = 0; i < 4; i++) fx.clouds.add(FIRE, x, y, (dx || 0) * 90 + (r() - 0.5) * 140, -30 - r() * 90, 9, 40, 0.28, 0.95);
+}
+
 function cellDust(fx, x, y, power) {
   const r = fx.clouds.rng, n = power > 0.9 ? 2 : r() < power ? 1 : 0, S = CELL_UNITS;
   for (let i = 0; i < n; i++) {
@@ -75,7 +82,7 @@ const HANDLERS = {
   ...SKILL_EVENTS,
   SHOT(fx, e, x, y, state) {
     if (e.arm != null) [x, y] = muzzleOf(fx.figure, x, y, e.arm);
-    workArm(fx.figure, e, state.mech.body.kit.mass);
+    workArm(fx.figure, e, state.mech.body.kit.mass); muzzleFire(fx, e, x, y);
     if (launchLook(fx, e, x, y)) return;
     const c = Math.cos(e.angle), s = Math.sin(e.angle), { by, guided, visual } = PROJECTILES[e.kind], cold = isCold(by);
     if (visual.flash) flash(fx, x, y, visual.flash, visual.light === ICE ? ICE : 1);
@@ -165,10 +172,15 @@ const HANDLERS = {
   },
   PART_BROKEN(fx, e, x, y, state) {
     const at = breakSlot(fx, e, state);
-    fx.figure.flash = HIT_FLASH; fx.shake.add(0.2);
+    fx.figure.flash = HIT_FLASH; fx.shake.add(0.3); if (at) burst(fx, at, e);
     if (at) { flash(fx, ...at, 70); spark(fx, ...at, e.dx, e.dy - 0.5, 14, 480, 2.4, isCold(e.by)); fx.clouds.add(isCold(e.by) ? PLASMA : SMOKE, ...at, 0, -20, 8, 40, 0.6, 0.5); }
   },
   MECH_DOWN(fx, e, x, y) { fx.shake.add(0.4); flash(fx, x, y, 150, isCold(e.by) ? ICE : 1); },
+  MECH_BLAST(fx, e, x, y, state) {
+    const [a, b, by] = blowUp(fx, state), r = fx.clouds.rng;
+    IMPACTS.shell(fx, a, b, 0, 1, 120); fx.shake.add(0.6); flash(fx, a, b, 320, isCold(by) ? ICE : 1); burst(fx, [a, b], { dx: 0, dy: -1 }, 26); spark(fx, a, b, 0, -1, 34, 900, 6.28);
+    for (let i = 0; i < 16; i++) fx.clouds.add(i % 2 ? SMOKE : FIRE, a + (r() - 0.5) * 60, b - r() * 30, (r() - 0.5) * 260, -60 - r() * 160, 14, 60, i % 2 ? 1.6 : 0.5, i % 2 ? 0.5 : 0.95);
+  },
 };
 
 export function effectEvent(fx, e, state) {

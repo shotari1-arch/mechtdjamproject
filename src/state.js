@@ -38,7 +38,7 @@ export function createState(previousInput = null) {
     time: 0,
     events: [], // events for render/audio, e.g. { type: 'CLASH', x, y }, { type: 'COLLAPSE', cellsCount }
     hitStop: 0,
-    defeat: false,
+    defeat: false, downFor: 0, // [s] since then
     kills: 0,
     input,
     mech: null,        // created by sim/mech.js spawnMech()
