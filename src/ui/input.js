@@ -6,7 +6,8 @@ const HELD = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', Space: 'up',
   KeyS: 'down', ArrowDown: 'down', KeyJ: 'fireL', KeyK: 'fireR',
 };
-const PRESSED = { ShiftLeft: 'dashPressed', ShiftRight: 'dashPressed', KeyE: 'hoverPressed', KeyQ: 'hoverPressed', KeyR: 'restartPressed', KeyJ: 'fireLPressed', KeyK: 'fireRPressed' };
+// Dash has a second key and the side mouse buttons: pressing Shift five times opens a dialog on Windows.
+const PRESSED = { ShiftLeft: 'dashPressed', ShiftRight: 'dashPressed', KeyF: 'dashPressed', KeyE: 'hoverPressed', KeyQ: 'hoverPressed', KeyR: 'restartPressed', KeyJ: 'fireLPressed', KeyK: 'fireRPressed' };
 const TOUCH_AIM = 1.2; // [s] a tap keeps its target this long after the finger leaves
 
 // getState: the running state (it changes on a restart). commands: { code: fn } for the view.
@@ -30,25 +31,44 @@ export function createInput(canvas, getState, commands) {
   });
   window.addEventListener('blur', () => { held.clear(); pointer.down = false; releaseHeldInput(input()); });
 
-  const move = e => { pointer.x = e.clientX; pointer.y = e.clientY; if (e.pointerType === 'mouse') pointer.mouse = true; else { pointer.tap = TOUCH_AIM; pointer.spot = null; } };
-  canvas.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || pointer.down) move(e); });
-  canvas.addEventListener('pointerdown', e => {
-    unlockAudio(); move(e); pointer.down = true;
-    const key = e.button === 2 ? 'fireR' : 'fireL';
-    input()[key] = input()[key + 'Pressed'] = true;
+  // Touch uses pointer events; the mouse uses mouse events, which report every button even while another is held.
+  canvas.addEventListener('pointermove', e => {
+    if (e.pointerType === 'mouse') pointer.mouse = true;
+    else if (!pointer.down) return;
+    else markTap();
+    pointer.x = e.clientX; pointer.y = e.clientY;
   });
-  window.addEventListener('pointerup', e => { pointer.down = false; input()[e.button === 2 ? 'fireR' : 'fireL'] = false; });
+  const markTap = () => { pointer.tap = TOUCH_AIM; pointer.spot = null; };
+  const press = key => { input()[key] = input()[key + 'Pressed'] = true; };
+  canvas.addEventListener('pointerdown', e => {
+    unlockAudio(); pointer.x = e.clientX; pointer.y = e.clientY;
+    if (e.pointerType === 'mouse') return;
+    pointer.down = true; markTap(); press('fireL');
+  });
+  for (const end of ['pointerup', 'pointercancel']) {
+    window.addEventListener(end, e => { if (e.pointerType !== 'mouse' && pointer.down) { pointer.down = false; input().fireL = false; } });
+  }
+  const BUTTONS = ['fireL', null, 'fireR'];
+  canvas.addEventListener('mousedown', e => {
+    if (!pointer.mouse) return; // a tap also sends mouse events
+    pointer.x = e.clientX; pointer.y = e.clientY;
+    if (e.button > 2) { e.preventDefault(); input().dashPressed = true; } else if (BUTTONS[e.button]) press(BUTTONS[e.button]);
+  });
+  window.addEventListener('mouseup', e => {
+    if (e.button > 2) e.preventDefault(); // no step back in the history
+    else if (BUTTONS[e.button]) input()[BUTTONS[e.button]] = false;
+  });
   window.addEventListener('contextmenu', e => e.preventDefault());
 
   for (const b of document.querySelectorAll('[data-touch]')) { // on-screen buttons
-    const k = b.dataset.touch, press = { dash: 'dashPressed', hover: 'hoverPressed' }[k];
+    const k = b.dataset.touch, order = { dash: 'dashPressed', hover: 'hoverPressed' }[k];
     b.addEventListener('pointerdown', e => {
       e.preventDefault(); unlockAudio();
-      if (press) { input()[press] = true; return; }
+      if (order) { input()[order] = true; return; }
       input()[k] = true;
       if (k.startsWith('fire')) input()[k + 'Pressed'] = true;
     });
-    if (!press) for (const end of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(end, () => { input()[k] = false; });
+    if (!order) for (const end of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(end, () => { input()[k] = false; });
   }
   for (const b of document.querySelectorAll('[data-key]')) {
     b.addEventListener('click', () => { const k = b.dataset.key; if (commands[k]) commands[k](); else input()[PRESSED[k]] = true; b.blur(); });

@@ -30,7 +30,7 @@ Target full-run length: 34-38 minutes (waves scale from ~1.5 min to ~4 min).
 
 - A / D: walk. W, arrow up or Space: jump, then climb on the thrusters while held. S: drop faster. Mouse: aim.
 - Left mouse (J): arm cannon. Right mouse (K): a salvo of guided rockets. A short press is buffered for 0.15 s.
-- Shift: dash in the movement direction, or in the facing direction when no movement key is held (clash window tool, booster-dependent).
+- Shift, F or a side mouse button: dash in the movement direction, or in the facing direction when no movement key is held (clash window tool, booster-dependent).
 - E or Q in the air: hover at the current altitude (W, S or E again ends it). Climbing, hovering and dashing
   share one energy bar; an empty bar overheats the thrusters.
 - C: parts workshop (pauses the game). 1 / 2 / 3: light, medium and heavy build. Z: picture scale. T: auto aim.
