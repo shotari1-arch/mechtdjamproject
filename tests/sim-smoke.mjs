@@ -98,7 +98,7 @@ const B = (col, w, h, row = 0) => ({ col, row, w, h, hp: 60, explosiveCells: [] 
   elite.state = 'telegraph';
   triggerClash(s, elite, 1, 720);
   check('clash sets hit-stop 0.30', Math.abs(s.hitStop - 0.30) < 1e-9);
-  check('clash sets camera zoom timer', s.camera.zoomTimer > 0);
+  check('clash emits one CLASH event', s.events.filter(ev => ev.type === 'CLASH').length === 1);
   check('clash removes exactly one elite part', elite.parts.filter(p => p.broken).length === 1);
   check('clash launches the elite', elite.state === 'launched' && elite.launchedTimer > 0 && elite.vx > 0);
   const cellsBefore = countCells(s);
@@ -166,6 +166,7 @@ await import('./gait.test.mjs');
 await import('./surface.test.mjs');
 await import('./landing.test.mjs');
 await import('./camera.test.mjs');
+await import('./auto-res.test.mjs');
 await import('./loop.test.mjs');
 await import('./mass.test.mjs');
 await import('./flight.test.mjs');

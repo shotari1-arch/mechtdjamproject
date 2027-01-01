@@ -20,7 +20,7 @@ function setup() {
   initProjectiles(state);
   spawnInitial(state);
   state.phase = PHASES.COMBAT;
-  state.camera.x = state.mech.x;
+  renderer.reset();
 }
 setup();
 

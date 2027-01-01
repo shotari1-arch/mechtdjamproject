@@ -6,17 +6,20 @@ const SHAKE = { CLASH: 15, MECH_DOWN: 12, EXPLOSION: 9, IMPACT: 8, COLLAPSE: 7, 
 const STREET_LINE = 0.32;  // the street sits this far below the screen center (82% down)
 const HEADROOM = 0.16;     // a flying mech is held this far above the screen center
 
-// view: { w, h } in CSS pixels.
+export function createCamera() {
+  return { x: SANDBOX.mechStartX, y: SANDBOX.groundY, lift: 0, zoom: 1, shake: 0, zoomTimer: 0 };
+}
+
+// Reads the state, writes only cam. view: { w, h } in CSS pixels.
 export function updateCamera(cam, state, events, view, rdt) {
   const mech = state.mech;
-  if (cam.zoomTimer > 0) {
-    cam.zoomTimer -= rdt;
-    cam.zoomTarget = CLASH.zoom;
-  } else {
-    cam.zoomTarget = 1;
+  for (const ev of events) {
+    cam.shake = Math.max(cam.shake, SHAKE[ev.type] || 0);
+    if (ev.type === 'CLASH') cam.zoomTimer = CLASH.zoomTime;
   }
-  cam.zoom += (cam.zoomTarget - cam.zoom) * Math.min(1, rdt * 9);
-  for (const ev of events) cam.shake = Math.max(cam.shake, SHAKE[ev.type] || 0);
+  const zoomTarget = cam.zoomTimer > 0 ? CLASH.zoom : 1;
+  cam.zoomTimer -= rdt;
+  cam.zoom += (zoomTarget - cam.zoom) * Math.min(1, rdt * 9);
   cam.shake = Math.max(0, cam.shake - rdt * 34);
 
   const halfW = view.w / 2 / cam.zoom;

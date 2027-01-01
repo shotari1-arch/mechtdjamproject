@@ -2,7 +2,8 @@
 // Only reads state and drains state.events. Canvas draws the battlefield, effects and HP bars above objects.
 import { CELL, MAT_EXPLOSIVE, cellTopY, surfaceBelow } from '../sim/buildings.js';
 import { SANDBOX } from '../data/waves.js';
-import { updateCamera } from './camera.js';
+import { createAutoRes, sampleAutoRes } from './autoRes.js';
+import { createCamera, updateCamera } from './camera.js';
 import { createRig, drawMech } from './mechRig.js';
 import { createVfx, handleVfxEvent, updateVfx, drawVfx } from './vfx.js';
 import { drawFodder, drawElite, hpBar } from './enemySprites.js';
@@ -24,63 +25,52 @@ function hash2(a, b) {
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
-  const rig = createRig();
-  const vfx = createVfx();
+  let cam = createCamera(), rig = createRig(), vfx = createVfx();
   let viewW = 0, viewH = 0;
   const stars = [];
   for (let i = 0; i < 130; i++) stars.push({ x: Math.random(), y: Math.random() * 0.55, s: Math.random() * 1.6 + 0.4 });
 
-  // Auto resolution fallback: pixel fill is the bottleneck,
-  // JS is only 2-3 ms/frame). If the hardware cannot hold ~50 fps, the canvas
-  // backing store steps down (1 -> 0.85 -> 0.7 -> 0.55) while CSS size stays
-  // fullscreen. ?dpr=1 in the URL disables the fallback.
-  const autoRes = new URLSearchParams(window.location.search).get('dpr') !== '1';
-  let renderScale = 1;
-  let fpsTime = 0, fpsFrames = 0, fpsLast = performance.now();
+  // ?dpr=1 in the URL pins the canvas to full resolution.
+  const autoResOn = new URLSearchParams(window.location.search).get('dpr') !== '1';
+  const autoRes = createAutoRes();
+  let lastFrame = performance.now();
 
   function resize() {
     viewW = window.innerWidth;
     viewH = window.innerHeight;
-    canvas.width = Math.max(2, Math.round(viewW * renderScale));
-    canvas.height = Math.max(2, Math.round(viewH * renderScale));
+    canvas.width = Math.max(2, Math.round(viewW * autoRes.scale));
+    canvas.height = Math.max(2, Math.round(viewH * autoRes.scale));
   }
   window.addEventListener('resize', resize);
   resize();
 
   function adaptResolution() {
     const now = performance.now();
-    const dt = (now - fpsLast) / 1000;
-    fpsLast = now;
-    if (!autoRes || dt <= 0 || dt > 0.25) return;
-    fpsTime += dt;
-    fpsFrames++;
-    if (fpsTime >= 2) {
-      const avgFps = fpsFrames / fpsTime;
-      if (avgFps < 50 && renderScale > 0.55) {
-        renderScale = Math.max(0.55, renderScale - 0.15);
-        resize();
-      }
-      fpsTime = 0;
-      fpsFrames = 0;
-    }
+    const dt = (now - lastFrame) / 1000;
+    lastFrame = now;
+    if (autoResOn && sampleAutoRes(autoRes, dt)) resize();
   }
 
   function screenToWorld(sx, sy) {
-    const cam = lastCam;
     return {
       x: cam.x + (sx - viewW / 2) / cam.zoom,
       y: cam.y + (sy - viewH / 2) / cam.zoom,
     };
   }
-  const lastCam = { x: SANDBOX.mechStartX, y: SANDBOX.groundY - 320, zoom: 1 };
 
-  function drawBackground(state) {
+  // A new run starts with a fresh camera, rig and effects.
+  function reset() {
+    cam = createCamera();
+    rig = createRig();
+    vfx = createVfx();
+  }
+
+  function drawBackground() {
     const grad = ctx.createLinearGradient(0, 0, 0, viewH);
     grad.addColorStop(0, PALETTE.skyTop);
     grad.addColorStop(1, PALETTE.skyBottom);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, viewW, viewH);
-    const cam = state.camera;
     ctx.fillStyle = '#cfd6ff';
     for (const s of stars) {
       ctx.globalAlpha = 0.35 + s.s * 0.3;
@@ -136,7 +126,6 @@ export function createRenderer(canvas) {
   function drawGrid(state) {
     const grid = state.grid;
     if (!grid) return;
-    const cam = state.camera;
     const halfW = viewW / 2 / cam.zoom + CELL;
     const c0 = Math.max(0, Math.floor((cam.x - halfW) / CELL));
     const c1 = Math.min(grid.cols - 1, Math.ceil((cam.x + halfW) / CELL));
@@ -202,13 +191,11 @@ export function createRenderer(canvas) {
 
   function render(state, events, rdt) {
     adaptResolution();
-    ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
-    updateCamera(state.camera, state, events, { w: viewW, h: viewH }, rdt);
-    lastCam.x = state.camera.x; lastCam.y = state.camera.y; lastCam.zoom = state.camera.zoom;
+    ctx.setTransform(autoRes.scale, 0, 0, autoRes.scale, 0, 0);
+    updateCamera(cam, state, events, { w: viewW, h: viewH }, rdt);
     for (const ev of events) handleVfxEvent(vfx, ev);
     updateVfx(vfx, rdt);
-    drawBackground(state);
-    const cam = state.camera;
+    drawBackground();
     const shX = (Math.random() - 0.5) * cam.shake;
     const shY = (Math.random() - 0.5) * cam.shake;
     ctx.save();
@@ -267,5 +254,5 @@ export function createRenderer(canvas) {
     }
   }
 
-  return { render, screenToWorld, resize };
+  return { render, screenToWorld, reset };
 }

@@ -1,6 +1,6 @@
 // sim/combat.js - projectiles, hitboxes, the clash window, hit-stop, debris damage.
 // Clash: an elite enters TELEGRAPH (0.45 s); a dash or a canClash weapon attack inside the window triggers
-// hitStop 0.30, camera zoom 1.18 for 0.4 s, the elite loses 1 random machine part and takes
+// hitStop 0.30 and a CLASH event (the camera zooms on it), the elite loses 1 random machine part and takes
 // clashBonusKnockback; launchedTimer 0.6: hitting a building destroys a 2x2 cell area and fires recomputeSupport().
 import { ENEMIES } from '../data/enemies.js';
 import { CLASH } from '../data/tuning.js';
@@ -46,7 +46,6 @@ export function eliteInClashWindow(e) {
 export function triggerClash(state, elite, dirX, knockback) {
   const d = ENEMIES.mauler;
   state.hitStop = CLASH.hitStop;
-  state.camera.zoomTimer = CLASH.zoomTime;
   const intact = elite.parts.filter(p => !p.broken);
   if (intact.length > 0) {
     const lost = intact[(Math.random() * intact.length) | 0];
