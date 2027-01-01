@@ -46,6 +46,6 @@ export function createState(previousInput = null) {
     debris: [],        // FallingDebris from sim/buildings.js
     decals: [],        // settled debris, visual only
     pendingBooms: [],  // scheduled EXPLOSIVE detonations { col, row, t }
-    director: { fodderTimer: 0, eliteTimer: 9, fodderAlive: 0 },
+    director: { fodderTimer: 0, eliteTimer: 9 },
   };
 }

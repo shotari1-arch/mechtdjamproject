@@ -15,9 +15,9 @@ export const ENEMIES = {
     clashPartDamage: 25, launchedImpactDamage: 30,
     // Machine parts the elite can lose to a clash (DESIGN.md section 9).
     parts: [
-      { id: 'jaw', name: 'Servo Jaw', hp: 30 },
-      { id: 'maul-arm', name: 'Maul Arm', hp: 30 },
-      { id: 'core', name: 'Plague Core', hp: 40 },
+      { id: 'jaw', name: 'Servo Jaw' },
+      { id: 'maul-arm', name: 'Maul Arm' },
+      { id: 'core', name: 'Plague Core' },
     ],
     visual: { body: '#1d1d2b', implant: '#ff4fd8', accent: '#8a93a6' },
   },

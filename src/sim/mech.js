@@ -78,7 +78,7 @@ export function damageMechSlot(state, slotKey, dmg) {
   if (slot.hp <= 0) {
     slot.hp = 0;
     slot.broken = true;
-    state.events.push({ type: 'PART_BROKEN', x: mech.x, y: mech.y - mech.h / 2, slot: slotKey });
+    state.events.push({ type: 'PART_BROKEN', x: mech.x, y: mech.y - mech.h / 2, slot: slotKey, partId: slot.part.id, facing: mech.facing });
     if (slotKey === 'torso') {
       state.defeat = true;
       mech.dashTimer = 0;

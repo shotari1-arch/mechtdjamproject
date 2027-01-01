@@ -172,6 +172,7 @@ await import('./mass.test.mjs');
 await import('./flight.test.mjs');
 await import('./dash.test.mjs');
 await import('./world.test.mjs');
+await import('./debris-limb.test.mjs');
 await import('./director.test.mjs');
 await import('./data-contract.test.mjs');
 

@@ -276,7 +276,7 @@ export function updateBuildings(state, dt) {
       if (d.mat === MAT_EXPLOSIVE) {
         // Explosive debris detonates where it lands (detonate() emits the event).
         const col = colAtX(d.x + CELL / 2), row = rowAtY(grid, restY - 1);
-        state.pendingBooms.push({ col, row: Math.max(0, row), t: BLAST.debrisDelay });
+        state.pendingBooms.push({ col, row: Math.max(0, row), t: BLAST.delay });
       } else {
         state.decals.push({ x: d.x, y: restY - 7, mat: d.mat, shade: ((colC * 31 + d.height * 17) % 5) / 5 });
         if (state.decals.length > 220) state.decals.shift();

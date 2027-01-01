@@ -1,13 +1,16 @@
-// render/vfx.js - particle pool: sparks, smoke, fire, debris shards; the clash flash.
+// render/vfx.js - particle pool: sparks, smoke, fire, debris shards, lost arms; the clash flash.
 // Driven by events from state.events.
+import { partById } from '../data/parts.js';
+
 const POOL_SIZE = 640;
+const LIMB_LIFE = 12; // seconds before a lost arm fades out
 
 export function createVfx() {
   const pool = [];
   for (let i = 0; i < POOL_SIZE; i++) {
     pool.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 1, size: 2, color: '#fff', grav: 0, drag: 0, shape: 0, grow: 0 });
   }
-  return { pool, cursor: 0, rings: [], flash: 0, flashX: 0, flashY: 0 };
+  return { pool, cursor: 0, rings: [], limbs: [], flash: 0 };
 }
 
 function spawn(vfx, x, y, vx, vy, life, size, color, grav, drag, shape, grow) {
@@ -37,6 +40,34 @@ function dust(vfx, x, y, n, spread) {
   }
 }
 
+// A broken arm tumbles off with its weapon and lies on the surface for a while.
+function dropLimb(vfx, ev) {
+  const part = partById(ev.partId);
+  if (!part || part.slot !== 'arm') return;
+  vfx.limbs.push({
+    x: ev.x, y: ev.y - 20, vx: -ev.facing * 90, vy: -260, angle: ev.facing > 0 ? 0 : Math.PI, spin: -ev.facing * 7,
+    half: (30 + part.visual.length) / 2, color: part.visual.body, life: LIMB_LIFE,
+  });
+}
+
+function updateLimbs(vfx, dt, groundAt) {
+  for (const l of vfx.limbs) {
+    l.life -= dt;
+    if (l.vx === 0 && l.vy === 0) continue;
+    l.vy += 1700 * dt;
+    const floor = groundAt(l.x, l.y) - 4;
+    l.x += l.vx * dt;
+    l.y += l.vy * dt;
+    l.angle += l.spin * dt;
+    if (l.y >= floor) {
+      l.y = floor;
+      l.vx = l.vy = 0;
+      l.angle = Math.round(l.angle / Math.PI) * Math.PI; // lies flat
+    }
+  }
+  vfx.limbs = vfx.limbs.filter(l => l.life > 0);
+}
+
 export function handleVfxEvent(vfx, ev) {
   switch (ev.type) {
     case 'SHOT': {
@@ -59,17 +90,18 @@ export function handleVfxEvent(vfx, ev) {
         spawn(vfx, ev.x, ev.y - 6, (Math.random() - 0.5) * 70, -50 - Math.random() * 80,
           0.8 + Math.random() * 0.5, 8 + Math.random() * 8, 'rgba(70,64,70,0.55)', -120, 1.4, 1, 18);
       }
-      vfx.flash = Math.max(vfx.flash, 0.35); vfx.flashX = ev.x; vfx.flashY = ev.y;
+      vfx.flash = Math.max(vfx.flash, 0.35);
       break;
     }
     case 'CLASH': {
-      vfx.flash = 0.8; vfx.flashX = ev.x; vfx.flashY = ev.y;
+      vfx.flash = 0.8;
       vfx.rings.push({ x: ev.x, y: ev.y, r: 8, life: 0.38, maxLife: 0.38 });
       burst(vfx, ev.x, ev.y, 30, '#fff6c9', 460, 0.5, 3, 300, 0);
       burst(vfx, ev.x, ev.y, 14, '#ffb347', 320, 0.6, 3.4, 380, 0);
       break;
     }
-    case 'PART_LOST': case 'PART_BROKEN': burst(vfx, ev.x, ev.y, 13, '#ff4fd8', 280, 0.55, 3.2, 640, 0); break;
+    case 'PART_BROKEN': dropLimb(vfx, ev); // falls through to the sparks
+    case 'PART_LOST': burst(vfx, ev.x, ev.y, 13, '#ff4fd8', 280, 0.55, 3.2, 640, 0); break;
     case 'MECH_HIT': burst(vfx, ev.x, ev.y, 6, '#ff5a4e', 220, 0.35, 2.6, 420, 0); break;
     case 'LAND': dust(vfx, ev.x, ev.y, 5, 36); break;
     case 'HEAVY_LAND': dust(vfx, ev.x, ev.y, 15, 64); vfx.rings.push({ x: ev.x, y: ev.y, r: 10, life: 0.3, maxLife: 0.3 }); break;
@@ -87,7 +119,7 @@ export function handleVfxEvent(vfx, ev) {
     case 'TELEGRAPH': burst(vfx, ev.x, ev.y, 4, '#ffe95a', 60, 0.4, 2.6, -160, 0); break;
     case 'GNAW': burst(vfx, ev.x, ev.y, 3, '#6b7280', 130, 0.3, 2.2, 500, 0); break;
     case 'IMPACT': dust(vfx, ev.x, ev.y, 12, 60); burst(vfx, ev.x, ev.y, 14, '#5a5148', 280, 0.55, 3.4, 640, 0); break;
-    case 'MECH_DOWN': burst(vfx, ev.x, ev.y, 34, '#ff5a4e', 380, 0.9, 3.8, 420, 0); vfx.flash = 0.6; vfx.flashX = ev.x; vfx.flashY = ev.y; break;
+    case 'MECH_DOWN': burst(vfx, ev.x, ev.y, 34, '#ff5a4e', 380, 0.9, 3.8, 420, 0); vfx.flash = 0.6; break;
     case 'OVERHEAT': {
       for (let i = 0; i < 10; i++) {
         spawn(vfx, ev.x + (Math.random() - 0.5) * 22, ev.y + Math.random() * 10,
@@ -99,7 +131,9 @@ export function handleVfxEvent(vfx, ev) {
   }
 }
 
-export function updateVfx(vfx, dt) {
+// groundAt(x, y): first surface Y under x, from y down.
+export function updateVfx(vfx, dt, groundAt) {
+  updateLimbs(vfx, dt, groundAt);
   if (vfx.flash > 0) vfx.flash = Math.max(0, vfx.flash - dt * 2.4);
   for (const p of vfx.pool) {
     if (!p.active) continue;
@@ -121,6 +155,17 @@ export function updateVfx(vfx, dt) {
 
 // Drawn inside the world transform.
 export function drawVfx(ctx, vfx) {
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 7;
+  for (const l of vfx.limbs) {
+    const dx = Math.cos(l.angle) * l.half, dy = Math.sin(l.angle) * l.half;
+    ctx.globalAlpha = Math.min(1, l.life);
+    ctx.strokeStyle = l.color;
+    ctx.beginPath();
+    ctx.moveTo(l.x - dx, l.y - dy);
+    ctx.lineTo(l.x + dx, l.y + dy);
+    ctx.stroke();
+  }
   for (const p of vfx.pool) {
     if (!p.active) continue;
     const a = Math.max(0, p.life / p.maxLife);

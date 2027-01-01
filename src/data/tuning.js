@@ -40,7 +40,7 @@ export const CLASH = {
   roofImpactVy: 320,       // slowest landing on a roof that counts as an impact
 };
 
-export const BLAST = { delay: 0.08, debrisDelay: 0.01, cellDamage: 90, enemyDamage: 45, radius: 56 };
+export const BLAST = { delay: 0.08, cellDamage: 90, enemyDamage: 45, radius: 56 };
 
 export const DIRECTOR = {
   maxFodder: 15, fodderInterval: 1.5, initialFodder: 3, fodderSpacing: 55, spawnJitter: 60,

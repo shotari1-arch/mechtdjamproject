@@ -115,19 +115,10 @@ export function drawMech(ctx, rig, state, events, dt, groundAt) {
 }
 
 function drawArm(ctx, mech, slot, shoulder, isBack) {
+  if (slot.broken) return; // it lies on the street, see vfx.js
   const weapon = slot.part.weapon;
   const vis = slot.part.visual;
   ctx.lineCap = 'round';
-  if (slot.broken) {
-    // Broken arm dangles from the shoulder.
-    ctx.strokeStyle = '#3a3f4a';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.moveTo(shoulder.x, shoulder.y);
-    ctx.lineTo(shoulder.x - mech.facing * 3, shoulder.y + 24);
-    ctx.stroke();
-    return;
-  }
   const aim = mech.aim;
   const handX = shoulder.x + Math.cos(aim) * 30;
   const handY = shoulder.y + Math.sin(aim) * 30;

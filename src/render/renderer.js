@@ -194,7 +194,8 @@ export function createRenderer(canvas) {
     ctx.setTransform(autoRes.scale, 0, 0, autoRes.scale, 0, 0);
     updateCamera(cam, state, events, { w: viewW, h: viewH }, rdt);
     for (const ev of events) handleVfxEvent(vfx, ev);
-    updateVfx(vfx, rdt);
+    const groundAt = (x, y) => surfaceBelow(state.grid, x, y);
+    updateVfx(vfx, rdt, groundAt);
     drawBackground();
     const shX = (Math.random() - 0.5) * cam.shake;
     const shY = (Math.random() - 0.5) * cam.shake;
@@ -219,7 +220,7 @@ export function createRenderer(canvas) {
       if (e.kind === 'fodder') drawFodder(ctx, state, e);
       else drawElite(ctx, state, e);
     }
-    drawMech(ctx, rig, state, events, rdt, (x, y) => surfaceBelow(state.grid, x, y));
+    drawMech(ctx, rig, state, events, rdt, groundAt);
     drawMechPips(state);
     // Projectiles as short glowing tracers.
     for (const p of state.projectiles) {

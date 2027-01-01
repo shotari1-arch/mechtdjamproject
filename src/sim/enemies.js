@@ -21,7 +21,7 @@ export function spawnElite(state, x, y = SANDBOX.groundY) {
     kind: 'elite', x, y, vx: 0, vy: 0, w: d.w, h: d.h,
     hp: d.hp, maxHp: d.hp, facing: -1,
     state: 'hunt', stateT: 0, cooldown: 1.2, hitDone: false,
-    launchedTimer: 0, parts: d.parts.map(p => ({ id: p.id, name: p.name, hp: p.hp, broken: false })),
+    launchedTimer: 0, parts: d.parts.map(p => ({ id: p.id, name: p.name, broken: false })),
     seed: Math.random() * 10,
   });
 }
@@ -116,8 +116,7 @@ function updateFodder(state, e, dt) {
       Math.abs(e.x - mech.x) < (e.w + mech.w) / 2 && Math.abs((e.y - e.h / 2) - (mech.y - mech.h / 2)) < (e.h + mech.h) / 2) {
     e.contactCd = d.contactInterval;
     damageMechSlot(state, SLOT_KEYS[(Math.random() * SLOT_KEYS.length) | 0], d.contactDamage);
-    e.vx = 120; // bounced off the mech
-    e.x += 6;
+    e.x += 6; // bounced off the mech
   }
   // Reached the hangar: despawn (hangar HP belongs to sim/base.js, out of slice scope).
   if (e.x < SANDBOX.hangarWidth - 30) {

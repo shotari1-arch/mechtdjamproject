@@ -1,7 +1,7 @@
 // tests/world.test.mjs - explosions, falling debris and enemy behavior.
 import { ENEMIES } from '../src/data/enemies.js';
 import { SANDBOX } from '../src/data/waves.js';
-import { CELL, damageCell, debrisDamage, isSolid } from '../src/sim/buildings.js';
+import { CELL, MAT_EXPLOSIVE, damageCell, debrisDamage, isSolid } from '../src/sim/buildings.js';
 import { spawnElite, spawnFodder } from '../src/sim/enemies.js';
 import { block, check, count, run, sandbox } from './helpers.mjs';
 
@@ -24,6 +24,16 @@ const totalHp = s => Object.values(s.mech.slots).reduce((sum, slot) => sum + slo
   damageCell(s, 40, 0, 999);
   run(s, 8);
   check('a blast kills nearby fodder only', s.kills === 1 && s.enemies.length === 1);
+}
+
+{
+  const s = sandbox();
+  s.debris.push({ x: 40 * CELL, y: SANDBOX.groundY - CELL - 30, vy: 0, mat: MAT_EXPLOSIVE, height: 2, hits: new Set() });
+  let landed = -1;
+  const events = run(s, 40, i => { if (landed < 0 && s.pendingBooms.length) landed = i; });
+  const boom = events.find(ev => ev.type === 'EXPLOSION');
+  check('fallen explosives wait 0.08 s on the ground before they go off',
+    landed >= 0 && Math.abs((boom.step - landed) / 60 - 0.08) < 1 / 60);
 }
 
 // --- Falling debris ---
