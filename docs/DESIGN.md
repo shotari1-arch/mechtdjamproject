@@ -181,7 +181,8 @@ marks of anyone else.
 ### State of the build
 
 Fodder has its three parts and leaves wrecks. Simpler than the table above for now: it has no gun, so without legs it
-stays where it is and strikes only what it can reach; without arms it walks on and attacks nothing, it does not ram.
+stays where it is, strikes only what it can reach and runs down within 5 s, so that it never holds a place in the horde
+for good; without arms it walks on and attacks nothing, it does not ram.
 Elites still have one pool of health, come apart without a wreck and keep their old colors. Nothing of the player's side
 leaves a wreck yet, but its count exists (`countWrecks` in `src/sim/wrecks.js`). The boss is a later phase.
 
@@ -228,7 +229,7 @@ and scaled up by a whole number. One building cell is a 32 px tile.
   lower half.
 - Fodder: HP of its parts, the weapon it fires, what it does without both arms and legs, and whether the head is split
   off as a fourth part. Placeholders in the build: torso 30, arms 20, legs 20, so that one direct hit takes a part; no
-  weapon; without arms and legs it lies there until it is finished off; the head belongs to the torso.
+  weapon; without legs it runs down by itself; the head belongs to the torso.
 - Elites: one shield around the body, as now, or one per part like the player's mech; how the machine parts and the armor
   of the mauler and the gunner map to a full set of parts.
 - How parts are rendered. The graphic style of the mechs is not settled, so two options are compared in playtests,

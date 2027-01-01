@@ -23,6 +23,7 @@ export const ENEMIES = {
       { id: 'legs', name: 'Legs', hp: 20, sinks: 13, zones: [[-15, -15, 15, 0]] },
       { id: 'torso', name: 'Torso', hp: 30, vital: true, zones: [[-15, -38, 2, -15], [0, -44, 15, -30]] },
     ],
+    runDown: 5, // [s] without legs a full torso lasts this long
     gnawDamage: 7, gnawInterval: 0.45, contactDamage: 5, contactInterval: 0.8,
     visual: { flame: 'ember', colors: ['#be2e1c', '#802318', '#231415', '#4d4b57', '#98a2ae', '#ffd76a', '#111523', '#a14e2f', '#5f1c15', '#efdc9f'] },
   },

@@ -103,10 +103,21 @@ for (const [id, from, height] of [['legs', 'front', 7], ['arms', 'front', 22], [
 {
   const { s, e } = field();
   lose(s, e, 'arms'); lose(s, e, 'legs');
-  check('without arms and legs it is still alive', count(run(s, 300), 'DEATH') === 0 && s.enemies.length === 1 && s.kills === 0);
+  check('without arms and legs it is still alive', count(run(s, 120), 'DEATH') === 0 && s.enemies.length === 1 && s.kills === 0);
   lose(s, e, 'torso', 'crush');
   const death = run(s, 2).filter(v => v.type === 'DEATH');
   check('only the torso kills it', death.length === 1 && death[0].by === 'crush' && s.kills === 1 && !s.enemies.length);
+}
+
+{ // without legs it runs down by itself, so that it does not hold a place in the horde forever
+  const { s, e } = field(), other = (spawnFodder(s, 1500), s.enemies[1]);
+  lose(s, e, 'legs', 'plasma');
+  const events = run(s, F.runDown * 60 - 30), torso = part(e, 'torso');
+  check('without legs its torso runs down slowly', e.hp > 0 && torso.hp < torso.maxHp * 0.2 && count(events, 'PART_HIT') === 0);
+  const death = run(s, 40).filter(v => v.type === 'DEATH');
+  check('then it dies of the wound that took them and leaves its wreck', death.length === 1 && death[0].enemy === e && death[0].by === 'plasma' && s.wrecks.length === 1 && s.kills === 1);
+  lose(s, other, 'arms');
+  check('without arms it does not run down', (run(s, 120), other.hp === other.maxHp));
 }
 
 // --- Wrecks ---

@@ -1,8 +1,10 @@
 // sim/fodder.js - fodder: small frames that head for the hangar and gnaw through the building cells in their path.
-// Losing a part costs its function and never changes the plan: no legs, no steps; no arms, no attacks.
+// Losing a part costs its function and never changes the plan: no legs, no steps, and it runs down by
+// itself; no arms, no attacks.
 import { ENEMIES } from '../data/enemies.js';
 import { SANDBOX } from '../data/waves.js';
 import { applyGravity, moveAndCollide, damageCell, isSolid, colAtX, rowAtY } from './buildings.js';
+import { hurtEnemy } from './hurt.js';
 import { SLOT_KEYS, damageMechSlot } from './mechHurt.js';
 import { createParts, intact } from './parts.js';
 
@@ -47,6 +49,7 @@ export function updateFodder(state, e, dt) {
       if (walks) e.x += 6; // bounced off the mech
     }
   }
+  if (!walks) hurtEnemy(state, e, e.maxHp / d.runDown * dt, { ...e.wound, part: e.parts.find(p => p.vital), burning: true });
   // Reached the hangar: despawn (hangar HP belongs to sim/base.js, out of slice scope).
   if (e.x < SANDBOX.hangarWidth - 30) {
     e.hp = 0; e.reachedBase = true;
