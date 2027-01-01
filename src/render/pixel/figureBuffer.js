@@ -3,8 +3,9 @@
 import { BAYER, INK, RAMPS, clamp, color, makeCanvas, noise, smoothNoise } from './palette.js';
 import { GLOW, JOINT, MATERIALS, METAL, STEPS } from './materials.js';
 import { CELL_SIZE, HALF, partCell } from './partImages.js';
+import { HEAT } from '../../data/damage.js';
 
-const FLASH = 0xffe0f6ff;
+const FLASH = 0xffe0f6ff, BURN = HEAT.colors.map(color), GLOWING = 4; // from this step on a hot pixel feeds the bloom
 const MATERIAL_VIEW = ['#efdc9f', '#e46b26', '#2f225a', '#4274c3', '#84e1ed', '#fffaeb', '#231415', '#f2be4c', '#339e70', '#e49da7'].map(color);
 export const view = { mode: 0 }; // workshop inspection: 1 = normals, 2 = materials
 
@@ -20,17 +21,18 @@ export class FigureBuffer {
   commit() { this.g.putImageData(this.image, 0, 0); return this.canvas; }
   commitGlow() { this.glowG.putImageData(this.glowImage, 0, 0); return this.glowCanvas; }
 
-  // Draws a part with its joint at (x, y). o: { ramps, side, far: limb on the far side, wear: 0..1, flash, power: of its lights }
+  // Draws a part with its joint at (x, y). o: { ramps, side, far: limb on the far side, wear: 0..1, flash, power: of its lights,
+  // damage: DamageMap, now: time for its hot edges }
   // lights: [{ x, y, z, r, power, kind: 1 fire | 2 thruster | 3 lamp | 4, 5 neon }]
   part(id, x, y, angle, o, lights) {
-    const cell = partCell(id, angle, o.side);
+    const cell = o.damage ? o.damage.cellAt(angle, o.side, o.now) : partCell(id, angle, o.side);
     this.shade(cell, CELL_SIZE, Math.round(x) - this.ox + cell.dx - HALF, Math.round(y) - this.oy + cell.dy - HALF, o,
       lights.filter(l => Math.hypot(l.x - x, l.y - y) < l.r + 34));
   }
 
   // Lights a cell of normals and materials with its corner at buffer pixel (X, Y).
   shade(cell, size, X, Y, o, lights) {
-    const { px: src, outline } = cell, { w, h, px, glow } = this, R = o.ramps, dim = o.far ? 0.56 : 1, wear = o.wear || 0;
+    const { px: src, outline, burn } = cell, { w, h, px, glow } = this, R = o.ramps, dim = o.far ? 0.56 : 1, wear = o.wear || 0;
     for (let i = 0; i < outline.length; i += 2) {
       const a = X + outline[i], b = Y + outline[i + 1];
       if (a >= 0 && b >= 0 && a < w && b < h) { px[b * w + a] = INK; glow[b * w + a] = 0; }
@@ -45,6 +47,8 @@ export class FigureBuffer {
         glow[at] = 0;
         if (o.flash) { px[at] = FLASH; continue; }
         if (view.mode) { px[at] = view.mode === 2 ? MATERIAL_VIEW[m] : (0xff000000 | 200 << 16 | src[e + 1] << 8 | src[e]) >>> 0; continue; }
+        const scorch = burn ? burn[j * size + i] : 0;
+        if (scorch) { px[at] = BURN[scorch - 1]; if (scorch >= GLOWING) glow[at] = px[at]; continue; }
         const threshold = BAYER[(j & 3) << 2 | i & 3];
         if (m === GLOW) {
           const v = clamp((o.power ?? 1) * 6.4 * (o.far ? 0.7 : 1) + threshold, 0, 7) | 0;

@@ -51,10 +51,10 @@ function glowPower(q, body, drive) {
 }
 
 // Draws the mech into the buffer and places the buffer around it.
-// o: { paint, list, wear: { group: 0..1 }, missing: Set of part keys, flash, lights }
+// o: { paint, list, wear: { group: 0..1 }, missing: Set of part keys, flash, lights, damage: PartDamage }
 export function drawMechFigure(buffer, V, body, o) {
   const side = body.facing >= 0 ? 1 : -1, drive = body.base === 'wreck' ? null : body.drive, t = body.time; // a wreck has no thrust
-  const { paint, list, missing } = o, lights = [...o.lights], flames = [], colors = RAMPS[PAINTS[paint].flame], parts = body.kit.parts, ramps = paintRamps(paint);
+  const { paint, list, damage } = o, missing = damage ? damage.missing : o.missing, lights = [...o.lights], flames = [], colors = RAMPS[PAINTS[paint].flame], parts = body.kit.parts, ramps = paintRamps(paint);
   buffer.ox = Math.round(V.mid.x * SCALE) - (buffer.w >> 1); buffer.oy = Math.round(V.mid.y * SCALE) - (buffer.h >> 1); buffer.clear();
   const at = { x: 0, y: 0, angle: 0 };
   if (drive && drive.power > 0.05) { // the pack: flame along the thrust and its light on the back
@@ -72,7 +72,7 @@ export function drawMechFigure(buffer, V, body, o) {
     }
     if (missing && missing.has(q.key)) continue;
     const u = placePart(q, V, body, side, at);
-    buffer.part(q.id, u.x, u.y, u.angle, { ramps, side, far: q.far, wear: o.wear ? o.wear[q.group] : 0, flash: o.flash, power: glowPower(q, body, drive) }, lights);
+    buffer.part(q.id, u.x, u.y, u.angle, { ramps, side, far: q.far, wear: o.wear ? o.wear[q.group] : 0, flash: o.flash, power: glowPower(q, body, drive), damage: damage && damage.maps.get(q.key), now: damage && damage.now }, lights);
   }
   if (drive && drive.slide > 0.1) for (const i of [0, 1]) { // heel jets of a slide
     buffer.flame(V['heel' + i].x * SCALE, V['heel' + i].y * SCALE - 3, -Math.sign(body.moveV || 1), 0.08, 30 * drive.slide * (drive.dash ? 1 : 0.35), 3 * parts.legs.bulk, colors, t + i);
