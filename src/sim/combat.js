@@ -60,7 +60,6 @@ export function triggerClash(state, elite, dirX, knockback) {
   elite.state = 'launched';
   elite.stateT = 0;
   elite.launchedTimer = 0.6;
-  elite.launchDirX = dirX;
   elite.vx = dirX * (knockback || 640);
   elite.vy = -430;
   state.events.push({ type: 'CLASH', x: elite.x, y: elite.y - elite.h / 2 });

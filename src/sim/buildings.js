@@ -186,7 +186,7 @@ function detonate(state, col, row) {
 // AABB vs grid movement for bodies { x (center), y (feet), w, h, vx, vy }.
 export function moveAndCollide(state, b, dt) {
   const grid = state.grid;
-  const res = { grounded: false, hitWall: false, wallDir: 0, landedVy: 0, groundRow: -1 };
+  const res = { grounded: false, hitWall: false, wallDir: 0, wallRow: -1, landedVy: 0, groundRow: -1 };
   // X axis. Row indices grow upward: the feet row has the SMALLER index.
   b.x += b.vx * dt;
   if (b.vx !== 0) {
@@ -194,12 +194,12 @@ export function moveAndCollide(state, b, dt) {
     if (b.vx > 0) {
       const c = colAtX(b.x + b.w / 2 - 1);
       for (let r = rLo; r <= rHi; r++) {
-        if (isSolid(grid, c, r)) { b.x = cellLeftX(c) - b.w / 2; res.hitWall = true; res.wallDir = 1; b.vx = 0; break; }
+        if (isSolid(grid, c, r)) { b.x = cellLeftX(c) - b.w / 2; res.hitWall = true; res.wallDir = 1; res.wallRow = r; b.vx = 0; break; }
       }
     } else {
       const c = colAtX(b.x - b.w / 2);
       for (let r = rLo; r <= rHi; r++) {
-        if (isSolid(grid, c, r)) { b.x = cellLeftX(c) + CELL + b.w / 2; res.hitWall = true; res.wallDir = -1; b.vx = 0; break; }
+        if (isSolid(grid, c, r)) { b.x = cellLeftX(c) + CELL + b.w / 2; res.hitWall = true; res.wallDir = -1; res.wallRow = r; b.vx = 0; break; }
       }
     }
   }

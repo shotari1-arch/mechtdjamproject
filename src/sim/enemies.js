@@ -116,6 +116,31 @@ function eliteMeleeHit(state, e) {
   }
 }
 
+// Lower index of a pair of adjacent cells [n, n + 1] that holds the solid cell
+// nearest to `center` in [lo, hi] and, when there is one, a solid neighbor of it.
+function pairStart(solidAt, lo, hi, center) {
+  let hit = center, best = Infinity;
+  for (let n = lo; n <= hi; n++) {
+    const d = Math.abs(n - center);
+    if (d < best && solidAt(n)) { best = d; hit = n; }
+  }
+  return !solidAt(hit + 1) && solidAt(hit - 1) ? hit - 1 : hit;
+}
+
+// Bottom-left cell of the 2x2 area a launched elite breaks: into the wall it
+// hit, or down into the roof it landed on.
+function impactArea(grid, e, res) {
+  if (res.hitWall) {
+    const wallCol = colAtX(e.x + res.wallDir * (e.w / 2 + 6));
+    const row = pairStart(r => isSolid(grid, wallCol, r),
+      res.wallRow, rowAtY(grid, e.y - e.h + 1), rowAtY(grid, e.y - e.h / 2));
+    return { col: res.wallDir > 0 ? wallCol : wallCol - 1, row };
+  }
+  const col = pairStart(c => isSolid(grid, c, res.groundRow),
+    colAtX(e.x - e.w / 2 + 1), colAtX(e.x + e.w / 2 - 1), colAtX(e.x));
+  return { col, row: Math.max(0, res.groundRow - 1) };
+}
+
 function updateElite(state, e, dt) {
   const d = ENEMIES.mauler;
   const mech = state.mech;
@@ -127,15 +152,7 @@ function updateElite(state, e, dt) {
     const res = moveAndCollide(state, e, dt);
     const hitBuilding = res.hitWall || (res.grounded && res.groundRow >= 0 && res.landedVy > 320);
     if (hitBuilding && e.launchedTimer > 0) {
-      // Building impact: destroy a 2x2 area starting at the elite's leading edge,
-      // extending into the wall it hit (fires recomputeSupport via damageCell).
-      let col = colAtX(e.x - 14);
-      if (res.hitWall) {
-        const dir = e.launchDirX || 1;
-        const wallCol = colAtX(e.x + dir * (e.w / 2 + 6));
-        col = dir > 0 ? wallCol : wallCol - 1;
-      }
-      const row = rowAtY(state.grid, e.y - e.h / 2);
+      const { col, row } = impactArea(state.grid, e, res);
       state.events.push({ type: 'IMPACT', x: e.x, y: e.y - e.h / 2 });
       destroyArea2x2(state, col, row);
       e.hp -= d.launchedImpactDamage;
