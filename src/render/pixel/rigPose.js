@@ -80,7 +80,7 @@ const spineOf = (m, d) => m.gait.pitch - d.swing.lean - d.aimAngle * 0.17 * m.re
 // How it stood in the moment it was destroyed.
 function lastPose(m, body, side) {
   const { at } = m, a = (k, or) => (at[k] ? at[k].a : or), d = body.drive, hips = m.hips || { x: body.x * SCALE, y: d.feetY * SCALE - m.fit.floor };
-  return { ...hips, v: m.lastV * 0.5, vy: Math.max(0, -body.vy * SCALE), spine: a('torso:torso', 0), head: a('head:head', 0), legs: [0, 1].map(i => [a(`leg${i}:thigh`, 0), a(`leg${i}:shin`, 0)]), arms: [0, 1].map(i => [a(`arm${i}:shoulder`, 0), a(`arm${i}:forearm`, 0)]) };
+  return { ...hips, v: m.lastV * 0.5, vy: Math.max(0, -body.vy * SCALE), spine: a('torso:torso', 0), head: a('head:head', 0), legs: [0, 1].map(i => [a(`leg${i}:thigh`, 0), a(`leg${i}:shin`, 0), a(`leg${i}:foot`, 0)]), arms: [0, 1].map(i => [a(`arm${i}:shoulder`, 0), a(`arm${i}:forearm`, 0)]) };
 }
 
 // Writes the joint and the turn { x, y, a } of every part into m.at. V: joints of the body between two steps.
@@ -107,7 +107,7 @@ export function poseRig(m, V, body, side) {
     if (torso.jets.length > 1) hang(pod, spine - clamp(d.plumeX * side * d.power, -1, 1) * 0.5 + Math.sin(m.t * 1.7 + i) * 0.02); // they steer the jets
     else { const t = m.t * 2.2 + i * 2; hang(pod, Math.sin(t * 0.7) * 0.05 + lag * 0.2); if (!wreck) { at[pod].x += side * (clamp(lag * 16, -9, 5) + (i ? -9 : 9)); at[pod].y += Math.sin(t) * 3 - 9; } } // they hover
   }
-  if (wreck) tipOver(down, at, side);
+  if (wreck) tipOver(down, at, side, m.reaches || [pike ? 0 : m.reach, m.reach1]);
   return at;
 }
 
@@ -144,8 +144,8 @@ export const coreOf = (m, side) => pointOf(m.at['torso:torso'], m.fit.torso.core
 function poseLeg(m, side, i, l, hip, slip, wreck, air, put) {
   const set = (k, p, a) => put(`leg${i}:${k}`, p, a), turn = (p, q, v) => wrap(Math.atan2(-(q.y - p.y), side * (q.x - p.x)) - dirOf(v)), { stride } = m;
   if (wreck) {
-    const [a, c] = m.down.pose.legs[i], knee = pointOf({ ...hip, a }, l.thigh, side), end = pointOf({ ...knee, a: c }, l.shin, side);
-    set('thigh', hip, a); set('shin', knee, c); set('foot', end, l.last ? c : c * 0.75); m.feet[i] = end;
+    const [a, c, f] = m.down.pose.legs[i], knee = pointOf({ ...hip, a }, l.thigh, side), end = pointOf({ ...knee, a: c }, l.shin, side);
+    set('thigh', hip, a); set('shin', knee, c); set('foot', end, l.last ? f : c * 0.75); m.feet[i] = end;
     return;
   }
   const f = stride.feet[i], goal = { x: f.ankle.x + (f.mode === 'plant' ? 0 : slip.x), y: f.ankle.y + (f.mode === 'air' ? slip.y : 0) }, bend = lerp(l.bend, 1, stride.active), even = evenOut(stride, l);

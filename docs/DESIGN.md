@@ -157,6 +157,14 @@ a weapon carries it in its arm: barrels that turn inside the drum, a nozzle at t
 arm from another machine wears the weapon over its hand. `tests/weapon-figures.test.mjs` checks that every weapon is painted
 and joined to its arm. On every machine white and blue are plates, dark gray is frame and joints, bare metal is a tool.
 
+The walk is made of steps (`src/render/pixel/stride.js`): a foot is set down, stays where it is while the body passes over it, rolls off
+over the toes and is carried forward in an arc. The hips rise and sink and the trunk turns against the legs in the same rhythm. In the air
+the legs trail, climb and reach for the ground, and the trunk stays within a slight tilt; a landing bends the knees by the weight of the
+machine, throws up dust and springs back. A shot kicks the arm and the trunk back and lights a flash at the muzzle. A blow jerks the part it hits and
+the trunk behind it, and a lost part leaves splinters, sparks and a joint that smokes. A machine whose chest is gone does not burst at once: its
+knees give way, it drops on them, slumps, falls on its face and then blows up (`src/render/pixel/collapse.js`, times: `FALL` in
+`src/data/gaits.js`); its weapon comes to lie on the street. `tests/gait.test.mjs` and `tests/feel.test.mjs` measure all of this.
+
 No machine is stiff: the trunk follows the aim and throws itself into a dash, every shot and every blow rocks it, and near an
 enemy it crouches ready to jump (`src/render/pixel/gait.js`).
 
@@ -197,19 +205,20 @@ buildings are cover until they fall.
 ### Kinds of damage
 
 Values: `src/data/damage.js`. The mark and the break are what a part gets when its shield is gone; the last column is how
-an elite comes apart when it dies. Fodder dies by the break of its torso; what is left of it becomes its wreck (section 8). To try all of them: C, then "Damage range".
+an elite comes apart when it dies, after its fall. Fodder dies by the break of its torso; what is left of it becomes its wreck (section 8). To try all of them: C, then "Damage range".
 
 | Kind | Source | Mark | Break | Enemy death |
 | --- | --- | --- | --- | --- |
 | Shell | cannon, gunners | a wide crater, bent metal, soot and cracks | torn into about three pieces | torn apart, thrown along the shot |
 | Blast | rockets, explosive cells | soot, embers and cracks, also on the neighbors | shattered, nothing stays on the joint | eight charred pieces in all directions |
-| Plasma | cannon, gunners | a molten hole with runs of metal, glows blue and cools to black | a band melts out of the part | an elite dissolves from the top down, fodder halfway: the rest is its wreck |
+| Plasma | cannon, gunners | a hole burnt through the armor: its rim glows blue, metal runs down from it, and it cools to a charred edge | a band melts out of the part | an elite dissolves from the top down, fodder halfway: the rest is its wreck |
 | Crush | mauls, the vortex, rubble, flights into walls | a dent that bends the outline | snaps at the dent | three pieces |
-| Fire | flamer, fuel mortar, burning ground | blisters, soot and embers, licking upward | a molten band | burns and comes apart |
+| Fire | flamer, fuel mortar, burning ground | soot and embers, licking upward; the longer it burns, the more paint is gone down to the metal | never cuts: the part comes off charred but whole | burns and comes apart |
 | Claws | blades, feathers, javelins | parallel gashes | a ragged tear | two pieces |
 | Laser | core beam | a cut that glows from white to red and stays black | wherever the beam has passed | two halves |
 | Bullets | minigun, scatter blast, drones | small black holes with a bright rim | a ragged tear | two pieces |
 
+- Fire and beams hit many times a second, so they do not light up the whole figure in white as the other hits do.
 - The damage of a part is a map in the part's own frame, so it turns with the limb and is lit like the rest.
 - A severed piece falls with everything it carries. The stump stays and sparks. This holds
   for arms, legs and heads; a broken chest costs the whole mech.
@@ -277,6 +286,9 @@ changing its behavior. They hunt the mech, climb and jump, and can be clashed (s
 Two are in the game;
 they take turns, at most one of each at a time:
 
+- Both are built from the painted parts of the player's machines, in violet and black (`src/data/eliteFigures.js`), and use the same
+  skeleton, walk, flinch and fall (`src/render/eliteFigure.js`). The mauler: heavy legs, a huge fist and a blade. The gunner: legs with
+  reversed knees, a gun for an arm and the plasma coil on its shoulder. The muzzle on the picture is the muzzle of the simulation.
 - Mauler: walks up and strikes with its maul.
 - Gunner: the first reanimated frame with a weapon. It stays about 300 px away, backs off when the mech comes close, and
   fires its arm gun and its plasma coil in turn. For 0.8 s a line shows where it aims (red: shell, blue: plasma); for the
@@ -300,7 +312,7 @@ marks of anyone else.
 
 Fodder has its three parts and leaves wrecks. Without legs it gnaws only at the wall right in front of it, and it runs
 down so that it never holds a place in the horde for good.
-Elites come apart without a wreck. They are violet and black, but still have plain shapes instead of painted parts. Nothing of the player's side
+Elites come apart without a wreck. Nothing of the player's side
 leaves a wreck yet, but its count exists (`countWrecks` in `src/sim/wrecks.js`). The boss is a later phase.
 
 ## 9. Clash (the iconic mechanic)
@@ -361,8 +373,9 @@ and scaled up by a whole number. One building cell is a 32 px tile.
   recording of this sandbox looks strong on its own.
 - Days 3-7: the loop and 12 waves - base, economy, waves, garageUI, 3 acts, pylon drops.
 - Days 8-14: content and the boss - full 15 parts, 4 corruptions, 3 elite archetypes, boss.
-- Done ahead of this order: fodder as small mech frames, and its wrecks; the seven painted machines and the painted street.
-- Separate phases of their own, not scheduled yet: painted parts for the elites, the wrecks
-  of elites and of the player's side.
+- Done ahead of this order: fodder as small mech frames, and its wrecks; the seven painted machines, the
+  painted street, and the elites and drones made of painted parts.
+- Separate phases of their own, not scheduled yet: the wrecks of elites and of the
+  player's side.
 - Days 15-22: playtest and balance - full 35-minute runs, economy tuning, first-10-seconds clarity.
 - Days 23-28: juice, bugfix, trailer (60 s, at least 30 s unedited gameplay), itch.io submission.

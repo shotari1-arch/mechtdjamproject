@@ -58,6 +58,13 @@ export async function loadPartImages() {
   });
 }
 
+// The same picture at another size: k times as large. Returns its id.
+export function sizedPart(id, k) {
+  const key = id + '@' + k.toFixed(3), { scale, edge, area, size, u, v } = IMAGES[id];
+  if (!IMAGES[key]) IMAGES[key] = { ...IMAGES[id], scale: scale / k, edge: edge * k, area: area * k * k, size: Math.max(16, Math.ceil(size * k / 2) * 2), u: u * k, v: v * k };
+  return key;
+}
+
 // One part at one angle: per pixel the world normal (x, y), material + 1, tone, wear noise and edge flags,
 // plus the list of outline pixels and the offset from the joint. Least recently used entries are dropped.
 const cache = new Map();

@@ -1,13 +1,16 @@
 // data/weaponFigures.js - how the weapons of the Cores look and where they sit on an arm. Lengths in game pixels.
-// The weapons are painted pieces of data/figures/weapons.js, joined to the painted arms. Only light and the small drone are drawn
+// The weapons are painted pieces of data/figures/weapons.js, joined to the painted arms. Only light is drawn
 // from images: capsules [x0, y0, x1, y1, r0, r1, material, tone] from the hand, along x = where the arm points, y down; later ones
 // on top, a capsule that ends in a point is a blade. Materials: the indices of render/pixel/materials.js - 0 armor, 1 plate,
 // 2 dark, 3 joint, 4 metal, 5 glow, 6 rubber, 7 brass, 9 white. tone: 0..255, 170 is neutral.
 export const WEAPON_FIGURES = {
   images: {
     'hand-saber': [[-3, 0, 70, 0, 3.4, 3.2, 5, 95], [68, 0, 84, 0, 3.2, 0.5, 5, 95], [-2, 0, 78, 0, 2.3, 1.6, 5, 255]],
-    drone: [[-7, 0, 6, 0, 4.6, 4.4, 0], [-9, -4, 7, -5, 1.5, 1.5, 2, 130], [-10, -6, -5, -6, 1.4, 1.4, 4, 210], [4, -6, 9, -6, 1.4, 1.4, 4, 210], [4, 3, 12, 4, 1.5, 1.3, 4, 150], [5, -1, 7, -1, 2.1, 2, 5], [-6, 4, -3, 7, 1.3, 0.8, 3, 130]],
   },
+  // A drone is a pod of the machine that carries it, with a gun of its own. Each piece: its picture, size, place from the middle [px], turn
+  // [rad], aims: it follows the target. jets: where its two flames burn.
+  drone: [{ id: 'hand-gun', size: 0.62, at: [1, 5], turn: 0, aims: true }, { id: 'carrier/pack:pod0', size: 0.86, at: [-3, -2], turn: 0.1 }],
+  jets: [[-9, 5], [-3, 7]],
   // spare: seconds a cut stays in the air. long: how far from the hand it reaches; a pike: as far as its point. cut: its colors from the edge inward.
   trail: { time: 0.17, long: { saber: 84, fists: 46 }, cut: ['#ffffff', '#84e1ed', '#2f86c4'], riposte: ['#ffffff', '#ffd76a', '#e46b26'] },
 };

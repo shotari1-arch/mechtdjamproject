@@ -114,18 +114,3 @@ check('the hit shoves the mech', shotAt(95).s.mech.x < sandbox().mech.x - 0.5);
   run(s, Math.ceil(DIRECTOR.eliteInterval * 60) + 2, () => { for (const e of s.enemies) if (e.kind === 'elite' && !seen.includes(e.id)) seen.push(e.id); });
   check('a mauler comes first, a gunner follows', seen.join() === 'mauler,gunner');
 }
-
-// --- Its picture ---
-{
-  const { POSES } = await import('../src/render/enemyPoses.js');
-  const pose = (e, phase = -3.3) => { const all = []; let part = null; POSES[e.id]((a, b, ra, rb, m) => all.push({ a, b, m, part }), e, phase, id => { part = id; }); return all; };
-  for (const id of ['mauler', 'gunner']) for (const phase of [-3.3, 3.3]) {
-    const s = sandbox(); spawnElite(s, 900, undefined, id);
-    const soles = pose(s.enemies[0], phase).filter(c => c.b.y > -6).map(c => c.b.x);
-    check(`${id}: a standing elite has its feet apart, phase ${phase}`, Math.max(...soles) - Math.min(...soles) > 12);
-  }
-  const { e } = duel(), drawn = () => new Set(pose(e).map(c => c.part).filter(Boolean));
-  check('both guns are drawn', drawn().has('leftArm') && drawn().has('rightArm'));
-  e.parts[0].broken = true;
-  check('a lost gun is missing', !drawn().has('leftArm') && drawn().has('rightArm'));
-}

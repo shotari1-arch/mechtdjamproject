@@ -16,9 +16,9 @@ export function stepCollapse(c, side, h, floor) {
   c.x += c.v * h; c.v *= Math.exp(-(c.falls ? 0.6 : 5) * h);
   if (!c.falls) c.t += h;
   const K = FALL.knees, k = clamp(c.t / K, 0, 1) ** 1.7, slump = smooth(clamp((c.t - K) / FALL.slump, 0, 1)), u = clamp((c.t - FALL.topple[0]) / FALL.topple[1], 0, 1), rock = c.t > K ? Math.exp(-(c.t - K) * 5) * Math.sin((c.t - K) * 17) * 0.1 : 0;
-  const legs = fit.legs.map((l, i) => { const [a, b] = from.legs[i], lag = clamp(k * 1.12 - i * 0.12, 0, 1); return [lerp(a, down(l.thigh, FALL.thigh), lag), l.last ? b : lerp(b, down(l.shin, FALL.shin), lag)]; });
+  const legs = fit.legs.map((l, i) => { const [a, b, f] = from.legs[i], lag = clamp(k * 1.12 - i * 0.12, 0, 1), to = (v, was, goal) => was + wrap(down(v, goal) - was) * lag; return [to(l.thigh, a, FALL.thigh), to(l.shin, b, FALL.shin), l.last ? to(l.last, f, FALL.hock) : 0]; });
   // the lowest joint carries the hips
-  const turned = (v, a) => -(v[0] * Math.sin(a)) + v[1] * Math.cos(a), stands = fit.legs.map((l, i) => (has[i] ? l.hip[1] + Math.max(turned(l.thigh, legs[i][0]) + FALL.knee, turned(l.thigh, legs[i][0]) + turned(l.shin, legs[i][1]) + (l.last ? turned(l.last, legs[i][1]) : 0) + lerp(l.high, 4, k)) : 0)), tall = Math.max(FALL.hips, ...stands);
+  const turned = (v, a) => -(v[0] * Math.sin(a)) + v[1] * Math.cos(a), stands = fit.legs.map((l, i) => (has[i] ? l.hip[1] + Math.max(turned(l.thigh, legs[i][0]) + FALL.knee, turned(l.thigh, legs[i][0]) + turned(l.shin, legs[i][1]) + (l.last ? turned(l.last, legs[i][2]) : 0) + lerp(l.high, 4, k)) : 0)), tall = Math.max(FALL.hips, ...stands);
   if (c.falls) { c.vy += FALL.gravity * h; c.y += c.vy * h; if (c.y >= ground - tall) { c.falls = false; c.hits = c.vy > 200 ? 'knees' : null; } }
   if (!c.falls) c.y = ground - tall;
   const was = c.t - h;
@@ -32,8 +32,8 @@ export function stepCollapse(c, side, h, floor) {
   c.pose = { x: c.x, y: c.y, spine, head: lerp(from.head, FALL.head, slump) + rock * 2, legs, arms, pivot: { x: c.x + side * low[0], y: c.y + low[1] }, turn: c.topple, ground };
 }
 
-// Tips the placed parts over the knees; the shins stay on the street, and nothing sinks into it.
-export function tipOver({ pose, fit }, at, side) {
+// Tips the placed parts over the knees; the shins stay on the street, and nothing sinks into it. reach: of the weapons past the hands.
+export function tipOver({ pose, fit }, at, side, reach) {
   const { pivot, turn, ground } = pose, c = Math.cos(turn), s = Math.sin(turn);
   for (const k in at) {
     if (/^leg\d:(shin|foot)/.test(k)) continue;
@@ -43,4 +43,18 @@ export function tipOver({ pose, fit }, at, side) {
   const torso = at['torso:torso'], chest = { x: torso.x + side * (fit.chest[0] * Math.cos(torso.a) + fit.chest[1] * Math.sin(torso.a)), y: torso.y - fit.chest[0] * Math.sin(torso.a) + fit.chest[1] * Math.cos(torso.a) };
   const sunk = Math.max(0, chest.y + FALL.chest - ground, torso.y + FALL.hips - ground);
   if (sunk) for (const k in at) if (!/^leg\d:(shin|foot)/.test(k)) at[k].y -= sunk;
+  reach.forEach((far, i) => { // an arm that meets the street lies down on it, with its weapon: first the elbow, then the hand
+    const S = at[`arm${i}:shoulder`], E = at[`arm${i}:forearm`], H = at[`arm${i}:hand`], x = E.x, y = E.y, up = layDown(S, E, 0, ground - 3, side);
+    H.x += E.x - x; H.y += E.y - y; S.a += up;
+    if (Math.max(H.y, H.y - Math.sin(H.a) * far) <= ground - 2) return;
+    const turned = layDown(E, H, far, ground - 2, side); E.a += turned; H.a = far ? -Math.atan2(H.y - E.y, (H.x - E.x) * side) : H.a + turned;
+  });
+}
+// Turns `end` around `joint` until what it carries (far: how long that is) lies no lower than `floor`. Returns the turn.
+function layDown(joint, end, far, floor, side) {
+  const dx = (end.x - joint.x) * side, dy = end.y - joint.y, long = Math.hypot(dx, dy), low = dy * (1 + far / (long || 1));
+  if (joint.y + low <= floor && !far) return 0;
+  const sine = clamp((floor - joint.y) / (long + far), -1, 1), a = dx < 0 && !far ? Math.PI + Math.asin(sine) : -Math.asin(sine);
+  end.x = joint.x + side * long * Math.cos(a); end.y = joint.y - long * Math.sin(a);
+  return wrap(a - Math.atan2(-dy, dx));
 }

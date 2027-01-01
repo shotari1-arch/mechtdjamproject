@@ -52,6 +52,25 @@ for (const kind of ['bullet', 'shell', 'crush']) {
   MARKS.crush(m, at({ u: edge, v: 0 }));
   check('a blow pushes the outline in', width(m.HALF) <= before - 2 && DAMAGE.crush.depth > 2);
 }
+{ // plasma burns a hole through the armor: its rim glows blue, cools and stays charred
+  const m = new DamageMap(ID); MARKS.plasma(m, at());
+  const ring = (t, want) => { const c = m.cellAt(0, 1, t); return c.burn.reduce((n, b) => n + (want(b) ? 1 : 0), 0); }, B = HEAT.colors.length, blue = t => ring(t, b => b > B + 3);
+  check('plasma goes through: one can see what is behind', !m.has(0, 0) && m.removed > 90 && m.removed < 380);
+  check('its rim glows blue', blue(0) > 30 && ring(0, b => b > 3 && b <= B) === 0);
+  check('the glow fades and leaves it charred', blue(1) < blue(0) && blue(99) === 0 && ring(99, b => b === 1) > 25);
+  check('a hole alone does not break the part', m.pieces(PIECES.chip).pieces.length === 1);
+}
+{ // fire never cuts: it chars, and the longer it burns the more paint is gone
+  const m = new DamageMap(ID), share = (layer, least) => m.solid.reduce((n, s, k) => n + (s && m[layer][k] > least ? 1 : 0), 0) / area(m), seen = [];
+  for (let i = 1; i <= 40; i++) { MARKS.incendiary(m, at({ u: (rng() - 0.5) * 16, v: (rng() - 0.5) * 16 })); if (i === 2 || i === 12 || i === 40) seen.push([share('soot', 120), share('bare', 0)]); }
+  check('fire chars more and more', seen[0][0] < seen[1][0] && seen[1][0] < seen[2][0] && seen[2][0] > 0.35);
+  check('and burns the paint off to the metal', seen[0][1] < 0.01 && seen[2][1] > 0.05);
+  check('it takes nothing away', m.removed === 0);
+  const p = new DamageMap(ID), deep = [0, 0, 0], all = [0, 0, 0]; for (let i = 0; i < 60; i++) MARKS.incendiary(p, at());
+  p.around(0, 3, DAMAGE.incendiary.radius * 1.5, (k, x, y, d) => { const ring = Math.min(2, d / DAMAGE.incendiary.radius * 2 | 0); all[ring]++; if (p.soot[k] > 200 || p.bare[k]) deep[ring]++; });
+  const burnt = deep.map((n, i) => n / all[i]);
+  check('a long fire chars the middle and only licks the edge, without a hard rim', burnt[0] > 0.85 && burnt[1] > 0.1 && burnt[1] < 0.75 && burnt[2] < 0.1);
+}
 // --- On a figure ---
 const { PartDamage, toWorld } = await import('../src/render/fx/partDamage.js');
 const host = { spark() {}, smoke() {}, shard() {}, dust() {} };
@@ -73,6 +92,11 @@ for (const side of [1, -1]) {
   const d = new PartDamage(host), placed = arm(1);
   for (let i = 0; i < DAMAGE.blast.hits; i++) d.hit('blast', placed, ...toWorld(placed[1], 0, 0), 1, 0, { part: placed[1] });
   check('a blast leaves nothing of the part on its joint', d.missing.has('arm0:forearm') && !d.missing.has('arm0:shoulder') && d.bodies.length >= 4);
+}
+{
+  const d = new PartDamage(host), placed = arm(1);
+  for (let i = 0; i < 60; i++) d.hit('incendiary', placed, ...toWorld(placed[1], 0, 0), 1, 0, { part: placed[1], breaks: i === 30 });
+  check('no fire cuts a part off', d.bodies.length === 0 && d.missing.size === 0);
 }
 { // parts standing on a shattered or severed carrier may not stay in the air
   const body = [['duelist/torso:hips', 'torso:hips', 0], ['duelist/torso:torso', 'torso:torso', -12], ['duelist/head:head', 'head:head', -45]]

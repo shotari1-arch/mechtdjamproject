@@ -1,56 +1,57 @@
 // render/enemyFigures.js - elites in the pixel buffer, lit like the mech, and the marks over every enemy. Only reads
-// state. Fodder: fodderFigure.js. An elite is drawn from its part list - a lost part is visibly missing.
+// state and the figures of the elites (eliteFigure.js). Fodder: fodderFigure.js. A lost part is visibly missing.
 import { ENEMIES } from '../data/enemies.js';
 import { PROJECTILES } from '../data/projectiles.js';
 import { SANDBOX } from '../data/waves.js';
 import { canShoot, muzzle } from '../sim/gunner.js';
 import { vitalOf } from '../sim/parts.js';
-import { POSES } from './enemyPoses.js';
+import { placeElite } from './eliteFigure.js';
 import { ICE } from './fx/impacts.js';
 import { buildRamps } from './pixel/materials.js';
 import { FigureBuffer } from './pixel/figureBuffer.js';
 import { clamp, css, lerp } from './pixel/palette.js';
 import { drawShield } from './pixel/shields.js';
-import { ShapeCell } from './pixel/shapeCell.js';
 import { drawShadow } from './pixel/sprites.js';
 import { line } from './pixel/draw.js';
 import { PER_STREET, pxX, pxY } from './space.js';
 
 const ramps = {};
 export const rampsOf = id => ramps[id] || (ramps[id] = buildRamps(ENEMIES[id].visual));
-const SIZE = 176, WORN = [0.3, 0.9]; // WORN: of a part whose armor is hit, from almost whole to almost gone
+const SIZE = 256, WORN = [0.2, 0.6]; // WORN: of a part whose armor is hit, from almost whole to almost gone
 const tagOf = (e, id) => e.parts.findIndex(p => p.id === id) + 1; // what its pixels are marked with
-let tools = null;
-
 const wearOf = p => (p.hp < p.maxHp && !p.broken ? lerp(WORN[1], WORN[0], p.hp / p.maxHp) : 0);
+let buffer = null;
 
-// Draws an elite into the shared buffer. o: { flash, lights, lost }
-function paint(e, t, { flash, lights, lost }) {
-  const { cell, buffer } = tools || (tools = { cell: new ShapeCell(SIZE), buffer: new FigureBuffer(SIZE, SIZE) }), size = SIZE, x = pxX(e.x), y = pxY(e.y);
-  const base = size / 2 - 10, turn = e.state === 'launched' ? Math.sign(e.vx || 1) * 0.5 : 0, c = Math.cos(turn), s = Math.sin(turn), mid = -e.h * PER_STREET / 2, side = e.facing < 0 ? -1 : 1;
-  const place = p => { const px = p.x * side, py = p.y - mid; return { x: px * c - py * s, y: px * s + py * c + mid + base }; };
-  cell.begin();
-  POSES[e.id]((a, b, ra, rb, m) => cell.capsule(place(a), place(b), ra, rb, m), e, x * side / 76 + e.seed, part => { cell.tag = tagOf(e, part); }, lost);
-  cell.finish();
-  buffer.clear(); buffer.ox = Math.round(x) - size / 2; buffer.oy = Math.round(y) - size / 2 - base;
-  buffer.shade(cell, size, 0, 0, { ramps: rampsOf(e.id), flash, wears: [0, ...e.parts.map(wearOf)], power: 0.75 + 0.25 * Math.sin(t * 5 + e.seed) }, lights);
-  return { cell, buffer, size };
+// Draws an elite into the shared buffer. figure: see eliteFigure.js. o: { flash, lights, lost }
+function paint(figure, e, t, { flash, lights, lost }) {
+  buffer = buffer || new FigureBuffer(SIZE, SIZE);
+  buffer.clear(); buffer.ox = Math.round(pxX(e.x)) - SIZE / 2; buffer.oy = Math.round(pxY(e.y)) - Math.round(SIZE * 0.72);
+  const placed = placeElite(figure, e, lost), wear = Object.fromEntries(e.parts.map(p => [p.id, wearOf(p)])), down = figure.body.base === 'wreck';
+  const charge = e.state === 'telegraph' ? 0.5 + 0.5 * clamp(e.stateT / ENEMIES[e.id].telegraphTime, 0, 1) : 0.6 + 0.2 * Math.sin(t * 5 + e.seed), o = { ramps: rampsOf(e.id), crisp: true, flash, power: down ? 0.2 + 0.2 * Math.sin(t * 24) : charge };
+  for (const p of placed) buffer.part(p.q.id, p.x, p.y, p.angle, { ...o, side: p.side, wear: wear[p.q.part], damage: figure.damage && figure.damage.maps.get(p.q.key), now: figure.damage && figure.damage.now }, lights);
+  return placed;
 }
+const cellOf = (figure, p, bare) => buffer.locate(p.q.id, p.x, p.y, p.angle, { side: p.side, damage: !bare && figure.damage && figure.damage.maps.get(p.q.key), now: figure.damage && figure.damage.now });
 
 // The last picture of an elite, for shatter() in fx/gibs.js. part: id of a part it has just lost.
-export function enemyPicture(e, t, part = null) {
-  const { cell, buffer, size } = paint(e, t, { lights: [], lost: part }); // by moonlight: the light of the blast would stay on the pieces
-  return { px: buffer.px.slice(), own: cell.own.slice(), size, ox: buffer.ox, oy: buffer.oy, part: part ? tagOf(e, part) : 0 };
+export function enemyPicture(figure, e, t, part = null) {
+  const placed = paint(figure, e, t, { lights: [], lost: part }), own = new Uint8Array(SIZE * SIZE); // by moonlight: the light of the blast would stay on the pieces
+  for (const p of placed) {
+    const { cell, size, X, Y } = cellOf(figure, p), tag = tagOf(e, p.q.part);
+    for (let j = cell.y0; j <= cell.y1; j++) for (let i = cell.x0; i <= cell.x1; i++) if (cell.px[(j * size + i) * 6 + 2] && X + i >= 0 && X + i < SIZE && Y + j >= 0 && Y + j < SIZE) own[(Y + j) * SIZE + X + i] = tag;
+  }
+  return { px: buffer.px.slice(), own, size: SIZE, ox: buffer.ox, oy: buffer.oy, part: part ? tagOf(e, part) : 0 };
 }
 
 // Draws one elite; o: { flash, lights, shields: { part: see drawShield }, veil: the buffer for the shields, which the
 // renderer puts over the explosions }. Nothing outside the view [x0, x1].
-export function drawEnemy(g, glow, e, t, o, x0, x1) {
+export function drawEnemy(g, glow, figure, e, t, o, x0, x1) {
   const x = pxX(e.x), y = pxY(e.y), half = SIZE / 2;
-  if (x < x0 - half || x > x1 + half) return;
-  const { cell, buffer, size } = paint(e, t, o);
-  for (const id in o.shields) drawShield(o.veil, [{ cell: cell.only(tagOf(e, id)), size, X: buffer.ox - o.veil.ox, Y: buffer.oy - o.veil.oy }], o.shields[id]);
-  drawShadow(g, x, pxY(SANDBOX.groundY), e.w * PER_STREET * 0.5 * clamp(1 + y / 200, 0, 1));
+  if (!figure || x < x0 - half || x > x1 + half) return;
+  const placed = paint(figure, e, t, o);
+  for (const id in o.shields) drawShield(o.veil, placed.filter(p => p.q.part === id).map(p => cellOf(figure, p, true)).map(c => ({ ...c, X: c.X + buffer.ox - o.veil.ox, Y: c.Y + buffer.oy - o.veil.oy })), o.shields[id]);
+  const { scale } = figure.spec;
+  figure.motion.feet.forEach((q, i) => { if (figure.body.legs[i]) drawShadow(g, q.x * scale, pxY(SANDBOX.groundY), 17 * clamp(1 + y / 200, 0, 1)); });
   const image = buffer.commit();
   g.drawImage(image, buffer.ox, buffer.oy);
   glow.globalCompositeOperation = 'destination-out'; glow.drawImage(image, buffer.ox, buffer.oy); glow.globalCompositeOperation = 'source-over';
@@ -59,7 +60,7 @@ export function drawEnemy(g, glow, e, t, o, x0, x1) {
 
 // What is left of the chest above the head, blue while its shield holds, one pip per part, and the telegraph: a cross flash on the weapon (section 9).
 export function drawEnemyMarks(g, glow, e, t, x0, x1) {
-  const x = Math.round(pxX(e.x)), top = Math.round(pxY(e.y - e.h)), w = Math.round(e.w * PER_STREET), chest = vitalOf(e), frac = clamp((chest.hp + chest.shield) / (chest.maxHp + chest.maxShield), 0, 1);
+  const x = Math.round(pxX(e.x)), top = Math.round(pxY(e.y - e.h - (ENEMIES[e.id]?.crown || 0))), w = Math.round(e.w * PER_STREET), chest = vitalOf(e), frac = clamp((chest.hp + chest.shield) / (chest.maxHp + chest.maxShield), 0, 1);
   if (x < x0 || x > x1) return;
   const h = e.kind === 'elite' ? 4 : 2, y = top - (e.kind === 'elite' ? 20 : 8);
   if (e.kind === 'elite' || frac < 1) {

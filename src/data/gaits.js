@@ -24,6 +24,6 @@ export const STRIDE = {
   air: { up: [[0.34, 0.66], [-0.26, 0.9]], top: [[0.24, 0.76], [-0.22, 0.82]], down: [[0.16, 0.93], [-0.16, 0.88]], dash: [[0.2, 0.84], [-0.5, 0.8]], back: [[0.52, 0.8], [0.1, 0.84]], brake: [[0.42, 0.86], [-0.06, 0.8]] },
 };
 // How a machine goes down. knees: [s] until it drops on them, slump: then the trunk sinks, topple: [starts, takes],
-// blast: when what is left of it goes up, as in DEFEAT of data/tuning.js. thigh, shin: where they point on its knees, spine: turn of the trunk on its knees
+// blast: when what is left of it goes up, as in DEFEAT of data/tuning.js. thigh, shin, hock: where they point on its knees, spine: turn of the trunk on its knees
 // and slumped, turn: how far it tips, knee, hips, chest: half their thickness, gravity: [px/s^2].
-export const FALL = { knees: 0.42, slump: 0.5, topple: [0.95, 0.55], blast: 1.62, thigh: -1.35, shin: -3.0, spine: [-0.12, -0.42], head: -0.6, turn: 1.12, knee: 7, hips: 15, chest: 24, gravity: 900 };
+export const FALL = { knees: 0.42, slump: 0.5, topple: [0.95, 0.55], blast: 1.62, thigh: -1.35, shin: -3.0, hock: -0.06, spine: [-0.12, -0.42], head: -0.6, turn: 1.12, knee: 7, hips: 15, chest: 24, gravity: 900 };

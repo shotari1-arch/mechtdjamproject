@@ -140,6 +140,7 @@ await import('./director.test.mjs');
 await import('./body.test.mjs');
 await import('./gait.test.mjs');
 await import('./feel.test.mjs');
+await import('./elite-figures.test.mjs');
 await import('./combo.test.mjs');
 await import('./life.test.mjs');
 await import('./balance.test.mjs');
@@ -152,6 +153,7 @@ await import('./shields.test.mjs');
 await import('./mech-shields.test.mjs');
 await import('./damage.test.mjs');
 await import('./feel.test.mjs');
+await import('./elite-figures.test.mjs');
 await import('./data-contract.test.mjs');
 
 console.log(`smoke ok (${counter.passed} checks)`);

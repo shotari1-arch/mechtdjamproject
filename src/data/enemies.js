@@ -45,11 +45,12 @@ export const ENEMIES = {
       { id: 'head', name: 'Head', hp: 35, shield: 35, zones: [[2, -84, 28, -66]] },
       { id: 'chest', name: 'Chest', hp: 150, shield: 90, vital: true, zones: [[-24, -72, 8, -32]] },
     ],
-    visual: { flame: 'ember', colors: ['#783d9e', '#5d3fa0', '#2f225a', '#4d4b57', '#98a2ae', '#dd4ade', '#111523', '#8776d1', '#48254e', '#e9a8f5'] },
+    visual: { flame: 'ember', colors: ['#783d9e', '#5d3fa0', '#2f225a', '#4d4b57', '#98a2ae', '#dd4ade', '#111523', '#8776d1', '#48254e', '#e9a8f5'],
+      ramps: { white: ['#08060f', '#130f1e', '#241d36', '#42385e', '#8c80b0'], armor: ['#260a48', '#5a1fa4', '#9a48e8', '#c88cff', '#f6e4ff'], dark: ['#08070f', '#14101f', '#241c36', '#3b3054', '#75689a'], metal: ['#16131f', '#332e44', '#5f5876', '#9a92b4', '#e6e0f4'] } },
   },
   // Keeps its distance and shoots. Each gun is an arm: without that arm the attack is gone too.
   gunner: {
-    ...ELITE, id: 'gunner', name: 'Gunner', core: 'gunslinger', speed: 92, w: 50, h: 84,
+    ...ELITE, id: 'gunner', name: 'Gunner', core: 'gunslinger', speed: 92, w: 50, h: 84, crown: 18, // crown: what of its picture stands over its hit box
     skillRange: [0, 430], firstSkill: 5,
     telegraphTime: 0.8, lockTime: 0.3, // [s] it takes aim; for the last lockTime the aim no longer follows the mech
     attackTime: 0.3, recoverTime: 0.4, cooldownTime: 0.7,
@@ -58,16 +59,17 @@ export const ENEMIES = {
     // Used in turn. pivot: of the gun, from the feet, facing right; length: from there to the muzzle.
     shots: [
       { part: 'leftArm', kind: 'slug', pivot: [6, -56], length: 46 },
-      { part: 'rightArm', kind: 'bolt', pivot: [-13, -80], length: 30 },
+      { part: 'rightArm', kind: 'bolt', pivot: [-10, -90], length: 32 },
     ],
     parts: [
       { id: 'leftArm', name: 'Gun Arm', ...ARM, zones: [[6, -62, 34, -46]] },
-      { id: 'rightArm', name: 'Plasma Coil', ...ARM, zones: [[-26, -84, 2, -70]] },
+      { id: 'rightArm', name: 'Plasma Coil', ...ARM, zones: [[-26, -98, 4, -76]] },
       { id: 'leftLeg', name: 'Near Leg', pair: 'rightLeg', ...LEG, zones: [[0, -40, 24, 0]] },
       { id: 'rightLeg', name: 'Far Leg', pair: 'leftLeg', ...LEG, zones: [[-24, -40, 0, 0]] },
       { id: 'head', name: 'Head', hp: 35, shield: 35, zones: [[6, -80, 28, -62]] },
       { id: 'chest', name: 'Chest', hp: 110, shield: 70, vital: true, zones: [[-24, -70, 8, -40]] },
     ],
-    visual: { flame: 'ice', colors: ['#4b3688', '#783d9e', '#231a3c', '#4d4b57', '#8b9aa0', '#dd4ade', '#111523', '#8776d1', '#2f225a', '#c9d2d6'] },
+    visual: { flame: 'ice', colors: ['#4b3688', '#783d9e', '#231a3c', '#4d4b57', '#8b9aa0', '#dd4ade', '#111523', '#8776d1', '#2f225a', '#c9d2d6'],
+      ramps: { white: ['#220a42', '#4c1e8c', '#7e40cc', '#ae7af2', '#ecd8ff'], armor: ['#060509', '#100d17', '#1f192b', '#3a304c', '#7e7196'], dark: ['#08070f', '#14101f', '#241c36', '#3b3054', '#75689a'], metal: ['#16131f', '#332e44', '#5f5876', '#9a92b4', '#e6e0f4'] } },
   },
 };

@@ -26,6 +26,7 @@ import { drawBeam, drawProjectiles } from './scene/shots.js';
 import { drawBackdrop, drawBackdropGlow, drawFront } from './scene/sky.js';
 import { createStamps, drawStreet, drawWet } from './scene/street.js';
 import { pxX, pxY } from './space.js';
+import { drawDrone } from './droneFigure.js';
 import { createMagnifier } from './magnifier.js';
 import { createWorkshop, drawSkeleton } from './workshopView.js';
 
@@ -45,7 +46,7 @@ export function createRenderer(canvas) {
   // A new run starts with a fresh city, effects and camera.
   function reset(state) {
     cam = createCamera(state.mech.body); city = createCity(state.grid); lamps = createLamps(); stamps = createStamps();
-    fx = createEffects(state, (c, r) => tileKind(city, c, r), (e, part) => enemyPicture(e, fx.time, part), wreckPicture);
+    fx = createEffects(state, (c, r) => tileKind(city, c, r), (e, part) => fx.elites.has(e) && enemyPicture(fx.elites.get(e), e, fx.time, part), wreckPicture);
     resize();
   }
   window.addEventListener('resize', () => { if (cam) resize(); });
@@ -91,9 +92,7 @@ export function createRenderer(canvas) {
     pieces = overPicture(pieces);
     const ramps = paintRamps(look.paints.leftArm), colors = RAMPS[PAINTS[look.paints.leftArm].flame]; // they come out of the left arm
     for (const d of state.drones) {
-      const x = pxX(d.x), y = pxY(d.y), side = d.facing, tilt = -clamp(d.vx * side / 500, -0.5, 0.5);
-      for (const k of [-7, 6]) pieces.flame(x + k, y + 3, -d.vx / 900, 1, 9, 1.8, colors, fx.time + d.seed + k);
-      pieces.part('drone', x, y, tilt, { ramps, side, power: d.cd < 0.1 || state.focus.enemy ? 1 : 0.5 }, lightsNear(L, x, y, ENEMY_LIGHTS));
+      drawDrone(pieces, d, { ramps, colors, t: fx.time, power: d.cd < 0.1 || state.focus.enemy ? 1 : 0.5 }, lightsNear(L, pxX(d.x), pxY(d.y), ENEMY_LIGHTS));
     }
     g.drawImage(pieces.commit(), cam.kx, cam.ky); glow.drawImage(pieces.commitGlow(), cam.kx, cam.ky);
   }
@@ -138,9 +137,10 @@ export function createRenderer(canvas) {
       const push = Math.round(fx.enemyPush.get(e) || 0); // it jerks under every hit
       if (push) { g.translate(push, 0); glow.translate(push, 0); }
       if (e.kind === 'fodder') drawFodder(g, glow, e, fx.time, { ...o, damage: (fx.fodder.get(e) || {}).damage }, x0, x1);
-      else drawEnemy(g, glow, e, fx.time, { ...o, shields: fx.enemyShields.get(e), veil }, x0, x1);
+      else drawEnemy(g, glow, fx.elites.get(e), e, fx.time, { ...o, shields: fx.enemyShields.get(e), veil }, x0, x1);
       if (push) { g.translate(-push, 0); glow.translate(-push, 0); }
     }
+    for (const { enemy: e, figure: f } of fx.falls) drawEnemy(g, glow, f, e, fx.time, { lights: lightsNear(L, pxX(e.x), pxY(e.y - e.h / 2), ENEMY_LIGHTS) }, x0, x1);
     drawPieces([...fx.fodder.values()].map(f => f.damage), { ramps: rampsOf('fodder') }, L, glow); drawGibs(g, glow, fx.gibs, x0, x1);
     drawMech(state, L, glow, alpha); drawDrones(state, L, glow); drawCuts(g, fx.cuts, WEAPON_FIGURES.trail);
     drawFires(g, fx.fires, fx.time, x0, x1, false); drawShards(g, fx.rubble, x0, x1); drawProjectiles(g, state.projectiles, false); beam(g, state, false);

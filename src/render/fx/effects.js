@@ -9,6 +9,7 @@ import { createMechWorld } from '../../sim/mechWorld.js';
 import { SCALE, clamp } from '../pixel/palette.js';
 import { WORLD_UNITS, unitX, unitY } from '../space.js';
 import { Clouds, DUST, FIRE, PLASMA, SMOKE } from './clouds.js';
+import { dropElite, hitElite, kickElite, loseElitePart, stepElites } from './eliteDamage.js';
 import { breakFodder, crumble, hitFodder, killFodder, stepFodder } from './fodderDamage.js';
 import { ageGibs, shatter } from './gibs.js';
 import { ICE, IMPACTS, flash, spark } from './impacts.js';
@@ -21,6 +22,7 @@ import { Rubble } from './rubble.js';
 import { Shake } from './shake.js';
 
 const STEP = 1 / 60, WIND = 14, FLASH_TIME = 0.22, GHOST_TIME = 0.22, HIT_FLASH = 0.06, MAX_GIBS = 70;
+const STREAMS = new Set(['incendiary', 'laser']); // they hit many times a second: a white flash for each would hide what they do
 
 // tileKind(col, row): what the cell was made of, for the look of its shards. picture(enemy, part): its last picture,
 // with a lost machine part still on (see shatter() in gibs.js); without it elites vanish when they die. bake(body): the
@@ -31,6 +33,7 @@ export function createEffects(state, tileKind, picture = null, bake = null) {
     time: 0, rest: 0, world, rubble, tileKind, picture, bake, clouds: new Clouds(), particles: new Particles(), shake: new Shake(),
     flashes: [], cuts: [], fires: [], burstLamps: [], ghosts: [], gibs: [], enemyFlash: new WeakMap(), enemyPush: new WeakMap(), // enemy -> [px] how far a hit has thrown its picture
     enemyShields: new WeakMap(), // elite -> { part: see drawShield in pixel/shields.js }
+    elites: new Map(), falls: [], // see eliteDamage.js
     fodder: new Map(), wreckPieces: new Map(), // see fodderDamage.js
     groundAt: x => -rubble.heightAt(x),
     floorAt: (x, y) => Math.min(world.surface(x, y - 24), -rubble.heightAt(x)),
@@ -78,11 +81,22 @@ function cellDust(fx, x, y, power) {
   }
 }
 
+// What is left of an enemy that is destroyed.
+function comeApart(fx, e, x, y) {
+  const r = fx.clouds.rng, elite = e.kind === 'elite', cold = isCold(e.by), n = (elite ? 6 : 2) * (e.by === 'blast' ? 2 : 1);
+  if (e.kind === 'fodder') killFodder(fx, e); else tearApart(fx, e, e.by);
+  spark(fx, x, y, 0, -1, elite ? 16 : 6, 460, 4, cold);
+  if (cold) for (let i = 0; i < n * 3; i++) fx.clouds.add(PLASMA, x + (r() - 0.5) * 30, y + (r() - 0.5) * 50, 0, -30 - r() * 70, 5, -4, DAMAGE.plasma.gibs.melt * r(), 0.9);
+  else     for (let i = 0; i < n; i++) fx.clouds.add(SMOKE, x + (r() - 0.5) * 30, y + (r() - 0.5) * 40, (r() - 0.5) * 90, -20 - r() * 40, 9, 40, 0.7 + r() * 0.5, 0.4);
+  if (elite) { flash(fx, x, y, 130, cold ? ICE : 1); fx.shake.add(0.2); }
+  if (elite) { burst(fx, [x, y], { dx: 0, dy: -1 }, 16); for (let i = 0; i < 9; i++) fx.clouds.add(FIRE, x + (r() - 0.5) * 50, y - r() * 24, (r() - 0.5) * 220, -40 - r() * 120, 11, 52, 0.42, 0.95); }
+}
+
 const HANDLERS = {
   ...SKILL_EVENTS,
   SHOT(fx, e, x, y, state) {
     if (e.arm != null) [x, y] = muzzleOf(fx.figure, x, y, e.arm);
-    workArm(fx.figure, e, state.mech.body.kit.mass); muzzleFire(fx, e, x, y);
+    workArm(fx.figure, e, state.mech.body.kit.mass); if (e.arm == null) kickElite(fx, e, state.enemies); muzzleFire(fx, e, x, y);
     if (launchLook(fx, e, x, y)) return;
     const c = Math.cos(e.angle), s = Math.sin(e.angle), { by, guided, visual } = PROJECTILES[e.kind], cold = isCold(by);
     if (visual.flash) flash(fx, x, y, visual.flash, visual.light === ICE ? ICE : 1);
@@ -141,8 +155,10 @@ const HANDLERS = {
   },
   PART_HIT(fx, e, x, y) {
     const fodder = e.enemy.kind === 'fodder';
+    if (!fodder) hitElite(fx, e);
     if (e.layer === 'shield') { if (e.left > 0) { lightEnemy(fx, e, x, y, e.left); shieldLight(fx, [x, y], false); } return; }
-    fx.enemyFlash.set(e.enemy, HIT_FLASH); fx.enemyPush.set(e.enemy, clamp((fx.enemyPush.get(e.enemy) || 0) + Math.sign(e.dx) * (1.2 + Math.min(5, (e.amount || 0) / 9)), -7, 7));
+    if (!STREAMS.has(e.by)) fx.enemyFlash.set(e.enemy, HIT_FLASH);
+    fx.enemyPush.set(e.enemy, clamp((fx.enemyPush.get(e.enemy) || 0) + Math.sign(e.dx) * (1.2 + Math.min(5, (e.amount || 0) / 9)), -7, 7));
     if (fodder) hitFodder(fx, e); else if (e.left > 0) { spark(fx, x, y, -e.dx, -e.dy - 0.5, 8, 420, 2.4); fx.clouds.add(SMOKE, x, y, 0, -20, 5, 26, 0.5, 0.35); }
   },
   SHIELD_BROKEN(fx, e, x, y, state) {
@@ -150,16 +166,15 @@ const HANDLERS = {
   },
   PART_LOST(fx, e, x, y) {
     spark(fx, x, y, 0, -1, 14, 520, 3, isCold(e.by));
-    if (e.enemy.kind === 'fodder') breakFodder(fx, e); else tearApart(fx, e, 'crush', e.part);
+    if (e.enemy.kind === 'fodder') { breakFodder(fx, e); return; }
+    tearApart(fx, e, 'crush', e.part);
+    const at = loseElitePart(fx, e);
+    if (at) { burst(fx, at, e, 8); flash(fx, ...at, 64); }
   },
   WRECK_CRUMBLE(fx, e) { crumble(fx, e.wreck); },
   DEATH(fx, e, x, y) {
-    const r = fx.clouds.rng, elite = e.kind === 'elite', cold = isCold(e.by), n = (elite ? 6 : 2) * (e.by === 'blast' ? 2 : 1);
-    if (e.kind === 'fodder') killFodder(fx, e); else tearApart(fx, e, e.by);
-    spark(fx, x, y, 0, -1, elite ? 16 : 6, 460, 4, cold);
-    if (cold) for (let i = 0; i < n * 3; i++) fx.clouds.add(PLASMA, x + (r() - 0.5) * 30, y + (r() - 0.5) * 50, 0, -30 - r() * 70, 5, -4, DAMAGE.plasma.gibs.melt * r(), 0.9);
-    else     for (let i = 0; i < n; i++) fx.clouds.add(SMOKE, x + (r() - 0.5) * 30, y + (r() - 0.5) * 40, (r() - 0.5) * 90, -20 - r() * 40, 9, 40, 0.7 + r() * 0.5, 0.4);
-    if (elite) { flash(fx, x, y, 130, cold ? ICE : 1); fx.shake.add(0.2); }
+    if (e.kind === 'elite' && dropElite(fx, e)) { spark(fx, x, y, e.dx || 0, -1, 18, 560, 3, isCold(e.by)); flash(fx, x, y, 90, isCold(e.by) ? ICE : 1); fx.shake.add(0.16); return; }
+    comeApart(fx, e, x, y);
   },
   OVERHEAT(fx, e, x, y) {
     const r = fx.clouds.rng;
@@ -168,7 +183,7 @@ const HANDLERS = {
   MECH_HIT(fx, e, x, y, state) {
     const at = hitSlot(fx, e, state), bare = e.layer === 'armor';
     if (e.heavy) fx.shake.add(0.12);
-    if (bare) { fx.figure.flash = HIT_FLASH; if (at) spark(fx, ...at, -e.dx, -0.5, 8, 420, 2.4); } else if (e.left > 0) shieldLight(fx, at, false);
+    if (bare) { if (!STREAMS.has(e.by)) fx.figure.flash = HIT_FLASH; if (at) spark(fx, ...at, -e.dx, -0.5, 8, 420, 2.4); } else if (e.left > 0) shieldLight(fx, at, false);
   },
   PART_BROKEN(fx, e, x, y, state) {
     const at = breakSlot(fx, e, state);
@@ -227,6 +242,7 @@ function step(fx, state, h) {
   while (fx.ghosts.length && fx.ghosts[0].t >= GHOST_TIME) fx.ghosts.shift();
   stepFigure(fx, state, h);
   stepFodder(fx, state, h);
+  stepElites(fx, state, h, (ev, at) => comeApart(fx, ev, ...(at || [unitX(ev.x), unitY(ev.y)])));
   stepPieces(fx.gibs, h, (x, y) => fx.floorAt(x / SCALE, y / SCALE) * SCALE);
   fx.gibs = ageGibs(fx.gibs, h);
   for (const e of state.enemies) {

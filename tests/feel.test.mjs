@@ -67,12 +67,13 @@ for (const id in FRAMES) {
   const { s, fx, play } = stage(id), rest = play(1), body = s.mech.body; s.input.right = true; play(40); s.input.right = false;
   s.mech.slots.chest.shield = 0; damageMechSlot(s, 'chest', 9999, null, { by: 'shell', dx: -1, dy: 0 });
   const arms = () => [...fx.figure.damage.missing].filter(k => /^arm/.test(k)).length, seen = []; let jump = 0, last = null;
-  play(Math.round(FALL.blast * 60) + 30, (q, i) => { if (last) jump = Math.max(jump, Math.abs(q['torso:torso'].y - last['torso:torso'].y)); last = q; seen.push({ y: q['torso:torso'].y - rest['torso:torso'].y, a: q['torso:torso'].a, arms: arms(), knee: Math.max(q['leg0:shin'].y, q['leg1:shin'].y) }); });
+  play(Math.round(FALL.blast * 60) + 30, (q, i) => { if (last) jump = Math.max(jump, Math.abs(q['torso:torso'].y - last['torso:torso'].y)); last = q; const m = fx.figure.motion, h = m.at['arm0:hand']; seen.push({ tip: h.y - Math.sin(h.a) * (id === 'grasshopper' ? 0 : m.reach), y: q['torso:torso'].y - rest['torso:torso'].y, a: q['torso:torso'].a, arms: arms(), knee: Math.max(q['leg0:shin'].y, q['leg1:shin'].y) }); });
   const at = t => seen[Math.round(t * 60)], down = seen.findIndex(q => q.arms > 0); show(id, 'knees', at(0.5).y, at(0.5).knee, 'slump', at(0.9).a, 'flat', at(FALL.blast - 0.05).a, at(FALL.blast - 0.05).y, 'blast', down / 60, 'jump', jump);
   check(`${id}: its knees give way first`, at(0.1).y < 22 && at(0.5).y > 14 && at(0.5).knee > -16 && Math.abs(at(0.5).a) < 0.5);
   check(`${id}: it slumps and falls on its face`, at(0.9).a < -0.3 && at(FALL.blast - 0.05).a < -1.3 && at(FALL.blast - 0.05).y > at(0.5).y + 7);
   check(`${id}: only then it blows up`, down / 60 > FALL.blast - 0.1 && down / 60 < FALL.blast + 0.2);
   check(`${id}: nothing of it jumps on the way`, jump < 16);
+  check(`${id}: its weapon lies on the street, not in it`, seen.every((q, i) => i > FALL.blast * 60 || q.tip < 4));
   check(`${id}: no part of it lies under the street`, play(20)['torso:torso'].y < 2 && body.base === 'wreck');
 }
 check('the end screen waits for the blast', DEFEAT.screen > DEFEAT.blast && Math.abs(DEFEAT.blast - FALL.blast) < 0.01);

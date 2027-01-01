@@ -91,19 +91,19 @@ export const MARKS = {
     for (let i = 0; i < D.cracks; i++) { const a = (i + rng()) / D.cracks * TAU; crack(map, jagged(u + Math.cos(a) * 5, v + Math.sin(a) * 5, a, 6 + rng() * 9, 1.5, rng)); }
     for (let i = 0; i < D.embers; i++) { const a = rng() * TAU, r = 3 + rng() * D.radius * 0.8; map.around(u + Math.cos(a) * r, v + Math.sin(a) * r, 0.7, k => map.warm(k, now + HEAT.span * (0.5 + rng() * 0.9))); }
   },
-  // A molten hole whose metal runs down. down: where the ground is, in the part's frame.
+  // A hole burnt right through, with a molten rim whose metal runs down. down: where the ground is, in the part's frame.
   plasma(map, { u, v, rng, now, down = [0, -1] }) {
-    const D = DAMAGE.plasma, seed = rng() * 99 | 0, bite = open(map, u, v, D.radius * 0.8), span = HEAT.span * 1.5;
-    map.around(u, v, D.radius * 2, (k, x, y, d) => {
-      const r = D.radius * (0.6 + 0.8 * smoothNoise(x / 3 + 50, y / 3 + 50, seed)), q = d / r;
-      if (q < 0.62) { hollow(map, k, bite, 0); map.warm(k, now + span * 0.55 * (1 - q), 1); }
-      else if (q < 1) { map.soot[k] = 255; map.warm(k, now + span * (1.1 - (q - 0.62) * 0.9), 1); }
-      else { const f = 1 - (d - r) / (D.radius * 2 - r); darken(map, k, 0.7 * f); map.warm(k, now + span * 0.4 * f, 1); }
-    });
+    const D = DAMAGE.plasma, seed = rng() * 99 | 0, span = HEAT.span * 1.5, far = D.hole * 1.2 + D.rim + D.soot;
     for (let i = 0; i < D.drips; i++) { // runs of melted metal, hottest at the end
-      const side = ((i + rng()) / D.drips - 0.5) * 2 * D.radius, length = D.run * (0.4 + rng() * 0.8);
-      for (let t = 0; t < length; t += 0.4) map.around(u + down[1] * side + down[0] * (D.radius * 0.5 + t), v - down[0] * side + down[1] * (D.radius * 0.5 + t), t > length - 1.2 ? 1.1 : 0.7, k => { map.soot[k] = 255; map.warm(k, now + span * (0.5 + 0.6 * t / length), 1); });
+      const side = ((i + rng()) / D.drips - 0.5) * 1.7 * D.hole, length = D.run * (0.4 + rng() * 0.8);
+      for (let t = 0; t < length; t += 0.4) map.around(u + down[1] * side + down[0] * (D.hole * 0.7 + t), v - down[0] * side + down[1] * (D.hole * 0.7 + t), t > length - 1.2 ? 1.1 : 0.7, k => { map.soot[k] = 255; map.warm(k, now + span * (0.55 + 0.5 * t / length), 1); });
     }
+    map.around(u, v, far, (k, x, y, d) => {
+      const r = D.hole * (0.84 + 0.32 * smoothNoise(x / 3 + 50, y / 3 + 50, seed));
+      if (d < r) map.remove(k);
+      else if (d < r + D.rim) { map.soot[k] = 255; map.bare[k] = 0; map.warm(k, now + span * (1.15 - 0.5 * (d - r) / D.rim), 1); }
+      else { const f = 1 - (d - r - D.rim) / (far - r - D.rim); darken(map, k, 0.95 * f); map.warm(k, now + span * 0.4 * f, 1); }
+    });
   },
   // Parallel gashes through the paint along (x, y).
   claw(map, { u, v, x, y, rng }) {
@@ -116,13 +116,18 @@ export const MARKS = {
       }
     }
   },
-  // Fire licks up the part: blistered paint and soot, embers in it. up: away from the ground, in the part's frame.
+  // Fire licks up the part and never cuts it: soot, then blistered paint that burns off to the metal, embers in it. The patches
+  // belong to the part, so a fire that goes on makes them grow. up: away from the ground, in the part's frame.
   incendiary(map, { u, v, rng, now, down = [0, -1] }) {
-    const D = DAMAGE.incendiary, seed = rng() * 99 | 0;
-    map.around(u - down[0] * 3, v - down[1] * 3, D.radius, (k, x, y, d) => {
-      const n = smoothNoise(x / 2.4 + 50, y / 2.4 + 50, seed), q = 1 - d / D.radius;
-      darken(map, k, map.soot[k] / 255 + q * 0.5 * (0.3 + n)); map.tu[k] = (n - 0.5) * 90 * q;
-      if (n > 0.62) map.warm(k, now + HEAT.span * 0.6 * q * n);
+    const D = DAMAGE.incendiary, U = u - down[0] * 3, V = v - down[1] * 3;
+    map.around(U, V, D.radius * 1.4, (k, x, y, d) => {
+      const n = smoothNoise((U + x) / 2.4 + 50, (V + y) / 2.4 + 50, 17), q = 1 - d / (D.radius * (0.6 + 0.8 * smoothNoise((U + x) / 6 + 50, (V + y) / 6 + 50, 23)));
+      if (q <= 0) return;
+      const burnt = Math.min(map.soot[k] / 255 + q * D.char * (0.3 + n), 0.3 + q * 2); // the edge is only licked, however long it burns
+      map.tu[k] = (n - 0.5) * 90 * q;
+      if (burnt > 0.9 && n > D.paint) { map.bare[k] = n > D.paint + 0.12 ? BRIGHT : INNER; map.soot[k] = 110; } // the paint is gone here
+      else if (!map.bare[k]) darken(map, k, n < 0.34 ? burnt : Math.min(burnt, 0.9));
+      if (n > 0.56) map.warm(k, now + HEAT.span * 0.6 * q * n);
     });
     for (let i = 0; i < D.embers; i++) { const a = rng() * TAU, r = rng() * D.radius; map.around(u + Math.cos(a) * r, v + Math.sin(a) * r, 0.7, k => map.warm(k, now + HEAT.span * (0.3 + rng() * 0.6))); }
   },
@@ -146,7 +151,7 @@ export const MARKS = {
   },
 };
 
-// The last hit. A beam needs no break: it has already gone through.
+// The last hit. A beam needs no break: it has already gone through. Fire has none: it only burns.
 export const BREAKS = {
   bullet(map, { u, v, rng }) { across(map, u, v, shortWay(map) + (rng() - 0.5) * 0.5, 1.9, rng); },
   shell(map, { u, v, rng }) { const a = rng() * TAU; for (let i = 0; i < 3; i++) tear(map, jagged(u, v, a + i / 3 * TAU + (rng() - 0.5) * 0.5, through(map), 1.1, rng)); },
@@ -163,7 +168,6 @@ export const BREAKS = {
       else if (w < r + 4) { map.soot[k] = 255; map.warm(k, now + span * (1.1 - (w - r) * 0.2), 1); }
     });
   },
-  incendiary(map, o) { BREAKS.plasma(map, o); },
   claw(map, { u, v, rng }) { across(map, u, v, shortWay(map) + (rng() - 0.5) * 0.8, 1.6, rng); },
   blast(map, { u, v, rng, now }) { // shatters along the borders between random seeds, denser near the blast
     const { edge } = IMAGES[map.id], seeds = [];

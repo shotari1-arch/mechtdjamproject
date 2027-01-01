@@ -91,3 +91,20 @@ for (const id of ['mauler', 'gunner']) {
   for (let i = 0; i < 40; i++) shake.step(DT);
   check('and fades out', shake.trauma === 0 && Math.abs(shake.offset.x) === 0);
 }
+{ // --- A stream of fire or a beam must not hide what it does under a lasting white flash ---
+  for (const [by, want] of [['incendiary', false], ['laser', false], ['shell', true]]) {
+    const s = sandbox([], 'duelist'); run(s, 30); s.enemies = []; spawnElite(s, s.mech.x + 300); const e = s.enemies[0], fx = createEffects(s, () => 2, () => null);
+    for (const p of e.parts) { p.shield = 0; p.hp = p.maxHp = 1e5; }
+    hurtEnemy(s, e, 5, { by, dx: 1, dy: 0, part: e.parts[0] }); updateEffects(fx, s, s.events.splice(0), DT);
+    check(`${by}: ${want ? 'the elite flashes' : 'no flash over the elite'}`, (fx.enemyFlash.get(e) > 0) === want);
+    s.mech.slots.chest.shield = 0; damageMechSlot(s, 'chest', 1, null, { by, dx: 1, dy: 0 }); updateEffects(fx, s, s.events.splice(0), DT);
+    check(`${by}: ${want ? 'the mech flashes' : 'no flash over the mech'}`, (fx.figure.flash > 0) === want);
+  }
+}
+{ // --- An arm that burns out falls charred but in one piece ---
+  const s = sandbox([], 'duelist'), fx = createEffects(s, () => 2, () => null), d = () => fx.figure.damage; run(s, 30); s.enemies = []; updateEffects(fx, s, s.events.splice(0), DT);
+  const wound = { by: 'incendiary', dx: 1, dy: 0 }; s.mech.slots.leftArm.shield = 0; s.mech.slots.leftArm.hp = 20; const maps = new Set();
+  for (let i = 0; i < 12 && !s.mech.slots.leftArm.broken; i++) { damageMechSlot(s, 'leftArm', 2, null, wound); updateEffects(fx, s, s.events.splice(0), DT); for (const [k, m] of d().maps) if (k.startsWith('arm0')) maps.add(m); }
+  check('a burnt-out arm comes off', s.mech.slots.leftArm.hp <= 0 && [...d().missing].some(k => k.startsWith('arm0')));
+  check('fire has charred it and cut nothing', maps.size > 0 && [...maps].every(m => m.removed === 0) && [...maps].some(m => m.soot.some(v => v > 120)));
+}
