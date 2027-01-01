@@ -47,6 +47,6 @@ export function createState(previousInput = null) {
     projectiles: [],   // pooled by sim/projectiles.js initProjectiles()
     debris: [],        // FallingDebris from sim/buildings.js
     pendingBooms: [],  // scheduled EXPLOSIVE detonations { col, row, t }
-    director: { fodderTimer: 0, eliteTimer: 9 },
+    director: { fodderTimer: 0, eliteTimer: 9, elites: 0 },
   };
 }

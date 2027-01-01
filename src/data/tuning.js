@@ -15,7 +15,8 @@ export const BLAST = { delay: 0.08, cellDamage: 90, enemyDamage: 45, radius: 56 
 
 export const DIRECTOR = {
   maxFodder: 15, fodderInterval: 1.5, initialFodder: 3, fodderSpacing: 55, spawnJitter: 60,
-  eliteInterval: 30, firstElite: 7,
+  eliteInterval: 18, firstElite: 7,
+  eliteOrder: ['mauler', 'gunner'], // in turn, at most one of each at a time
   eliteDropHeight: 900,    // above the street, out of frame
   eliteDropOffsets: [260, 200, -200, -260, 150, -150], // from the mech, best first
   eliteClimb: 4,           // cells an elite can clear in one jump

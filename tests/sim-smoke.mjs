@@ -135,6 +135,7 @@ await import('./effects.test.mjs');
 await import('./director.test.mjs');
 await import('./body.test.mjs');
 await import('./projectiles.test.mjs');
+await import('./gunner.test.mjs');
 await import('./shields.test.mjs');
 await import('./damage.test.mjs');
 await import('./data-contract.test.mjs');

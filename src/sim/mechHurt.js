@@ -1,7 +1,7 @@
 // sim/mechHurt.js - the mech takes damage: slot HP, loss of function, the shove and the fall.
-import { applyHit, freeze, knockDown } from './body/hits.js';
+import { applyHit, freeze, hitTest, knockDown } from './body/hits.js';
 import { airborne } from './body/status.js';
-import { syncMech } from './mechWorld.js';
+import { syncMech, toBodyX, toBodyY } from './mechWorld.js';
 
 export const SLOT_KEYS = ['leftArm', 'rightArm', 'legs', 'torso', 'booster'];
 
@@ -36,4 +36,21 @@ export function damageMechSlot(state, slotKey, dmg, impulse = null, wound = { by
   applyHit(body, J);
   if (airborne(body)) body.vy -= J.y * 0.5;
   freeze(body, 0.045);
+}
+
+// The slot a shot reaches at this joint of the body (see BONES in data/rig.js). back: it came from behind.
+function slotAt(mech, joint, back) {
+  const limb = /^(elbow|hand)0/.test(joint) ? 'rightArm' : /^(elbow|hand)1/.test(joint) ? 'leftArm' : /^(knee|ankle|toe)/.test(joint) ? 'legs' : back && joint !== 'head' ? 'booster' : 'torso';
+  return mech.slots[limb].broken ? 'torso' : limb; // what is broken no longer stops a shot
+}
+
+// A shot on its way from a to b, in street pixels. Returns whether it hit the mech.
+export function shootMech(state, type, a, b) {
+  const mech = state.mech;
+  if (!mech || state.defeat || Math.abs(b.x - mech.x) > mech.h || Math.abs(b.y - mech.y + mech.h / 2) > mech.h) return false;
+  const at = p => ({ x: toBodyX(p.x), y: toBodyY(state, p.y) }), hit = hitTest(mech.body, at(a), at(b));
+  if (!hit) return false;
+  const n = Math.hypot(b.x - a.x, b.y - a.y) || 1, dx = (b.x - a.x) / n, dy = (b.y - a.y) / n;
+  damageMechSlot(state, slotAt(mech, hit.joint, dx * mech.facing > 0), type.harm, { x: dx * type.momentum, y: dy * type.momentum }, { by: type.by, dx, dy });
+  return true;
 }

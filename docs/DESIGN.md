@@ -70,6 +70,12 @@ Flight and impact only read this table; every hit event carries the kind, the di
 | Shell (arm cannon) | shell | heavy and slow to reload, a wide blast: walls and crowds |
 | Rocket (launcher) | blast | a guided salvo of six, can clash |
 | Plasma (arm cannon) | plasma | ignores 40% of an elite's armor and burns for 2.5 s; hardly any blast |
+| Slug (gunner's arm) | shell | slow enough to step aside, takes 17 from a shield |
+| Bolt (gunner's coil) | plasma | slower still, takes 14 |
+
+A hostile projectile hits the part of the mech it reaches: legs, an arm, the torso, or the booster when it comes from
+behind. A broken part no longer stops it, the torso takes the hit. It flies through the horde and stops at walls, so
+buildings are cover until they fall.
 
 ### Kinds of damage
 
@@ -78,9 +84,9 @@ an enemy dies. To try all of them: C, then "Damage range".
 
 | Kind | Source | Mark | Break | Enemy death |
 | --- | --- | --- | --- | --- |
-| Shell | cannon | a wide crater, bent metal, soot and cracks | torn into about three pieces | torn apart, thrown along the shot |
+| Shell | cannon, gunners | a wide crater, bent metal, soot and cracks | torn into about three pieces | torn apart, thrown along the shot |
 | Blast | rockets, explosive cells | soot, embers and cracks, also on the neighbors | shattered, nothing stays on the joint | eight charred pieces in all directions |
-| Plasma | cannon | a molten hole with runs of metal, glows blue and cools to black | a band melts out of the part | dissolves from the top down |
+| Plasma | cannon, gunners | a molten hole with runs of metal, glows blue and cools to black | a band melts out of the part | dissolves from the top down |
 | Crush | mauls, rubble, flights into walls | a dent that bends the outline | snaps at the dent | three pieces |
 | Claws | husks | parallel gashes | a ragged tear | two pieces |
 | Laser | range only | a cut that glows from white to red and stays black | wherever the beam has passed | two halves |
@@ -116,7 +122,12 @@ and settle as visual rubble (no collision with settled debris). Full algorithm: 
 - Elites (3 archetypes): zombie-machine hybrids. They hunt the mech, climb and jump, and fight in
   melee clashes. Their machine parts are loot and armor: each intact part lowers the weapon damage that
   gets through (`armor` in `src/data/enemies.js`), so a clash is the fast way to kill one. Falling rubble
-  ignores the armor.
+  ignores the armor. Two are in: they take turns, at most one of each at a time.
+  - Mauler: walks up and strikes with its maul.
+  - Gunner: stays about 300 px away, backs off when the mech comes close, and fires its arm gun and its plasma coil in
+    turn. For 0.8 s a line shows where it aims (red: shell, blue: plasma); for the last 0.3 s the line is solid and no
+    longer follows the mech. Each gun is a machine part: a clash that tears it off takes that attack away, without both
+    it strikes like a mauler. Behind a wall it waits 2 s, then shoots the wall down.
 - Boss (wave 12): phases driven by its destroyed parts; killing it drops a signature part.
   The boss gets its own spec section before implementation (open point, section 12).
 

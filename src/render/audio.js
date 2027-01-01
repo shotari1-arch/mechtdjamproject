@@ -1,5 +1,6 @@
 // render/audio.js - procedural Web Audio API: footsteps, shots, clash, collapses.
 // Driven by events from state.events.
+import { PROJECTILES } from '../data/projectiles.js';
 import { LANDING } from '../data/kits.js';
 
 let actx = null;
@@ -59,15 +60,16 @@ function noise(dur, filterType, f0, f1, gain, delay) {
 
 export function handleAudioEvent(ev) {
   if (!actx) return;
+  const by = PROJECTILES[ev.kind]?.by; // what was fired or blew up
   switch (ev.type) {
     case 'SHOT':
-      if (ev.kind === 'plasma') { tone(880, 190, 0.24, 'sawtooth', 0.08); tone(1320, 240, 0.2, 'sine', 0.1); noise(0.14, 'bandpass', 2600, 700, 0.08); }
-      else if (ev.kind === 'shell') { tone(150, 38, 0.28, 'sawtooth', 0.2); noise(0.3, 'lowpass', 2200, 120, 0.28); }
+      if (by === 'plasma') { tone(880, 190, 0.24, 'sawtooth', 0.08); tone(1320, 240, 0.2, 'sine', 0.1); noise(0.14, 'bandpass', 2600, 700, 0.08); }
+      else if (by === 'shell') { tone(150, 38, 0.28, 'sawtooth', 0.2); noise(0.3, 'lowpass', 2200, 120, 0.28); }
       else noise(0.16, 'bandpass', 700, 2100, 0.08);
       break;
     case 'BLAST':
-      if (ev.kind === 'plasma') { noise(0.4, 'bandpass', 3200, 500, 0.12); tone(420, 90, 0.25, 'triangle', 0.1); }
-      else if (ev.kind === 'shell') { noise(0.45, 'lowpass', 700, 60, 0.26); tone(95, 34, 0.35, 'sine', 0.2); }
+      if (by === 'plasma') { noise(0.4, 'bandpass', 3200, 500, 0.12); tone(420, 90, 0.25, 'triangle', 0.1); }
+      else if (by === 'shell') { noise(0.45, 'lowpass', 700, 60, 0.26); tone(95, 34, 0.35, 'sine', 0.2); }
       else noise(0.22, 'lowpass', 900, 120, 0.12);
       break;
     case 'RAM': noise(0.2, 'lowpass', 700, 100, 0.2); tone(110, 45, 0.18, 'square', 0.1); break;

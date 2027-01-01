@@ -4,6 +4,7 @@ import { SANDBOX } from '../data/waves.js';
 import { CLASH, DIRECTOR } from '../data/tuning.js';
 import { applyGravity, moveAndCollide, destroyArea2x2, isSolid, colAtX, rowAtY } from './buildings.js';
 import { hurtEnemy } from './hurt.js';
+import { canShoot, updateGunner } from './gunner.js';
 import { damageMechSlot } from './mechHurt.js';
 
 export function spawnElite(state, x, y = SANDBOX.groundY, id = 'mauler') {
@@ -110,6 +111,7 @@ export function updateElite(state, e, dt) {
   if (!mech || state.defeat) { e.vx = 0; moveAndCollide(state, e, dt); return; }
   const dx = mech.x - e.x;
   e.facing = dx >= 0 ? 1 : -1;
+  if (canShoot(e)) { updateGunner(state, e, dt); return; }
 
   switch (e.state) {
     case 'hunt': {

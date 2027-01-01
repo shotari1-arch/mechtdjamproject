@@ -1,11 +1,12 @@
 // sim/projectiles.js - the projectile pool: flight, guidance and impacts. What a projectile does is data
-// (data/projectiles.js): flight and impact only read its entry.
+// (data/projectiles.js): flight and impact only read its entry. A hostile one flies at the mech and through the horde.
 import { ENEMIES } from '../data/enemies.js';
 import { LAUNCHER, UNIT, WEAPON_EFFECT } from '../data/kits.js';
 import { PROJECTILES } from '../data/projectiles.js';
 import { damageCell, isSolid, colAtX, rowAtY, CELL, cellLeftX, cellTopY } from './buildings.js';
 import { eliteInClashWindow, triggerClash } from './clash.js';
 import { hurtEnemy, ignite } from './hurt.js';
+import { shootMech } from './mechHurt.js';
 
 const POOL_SIZE = 160;
 
@@ -14,18 +15,18 @@ export function initProjectiles(state) {
   for (let i = 0; i < POOL_SIZE; i++) {
     state.projectiles.push({
       active: false, kind: 'shell', x: 0, y: 0, vx: 0, vy: 0, t: 0, life: 0, index: 0, target: null,
-      canClash: false, clashBonusKnockback: 0,
+      canClash: false, clashBonusKnockback: 0, hostile: false,
     });
   }
 }
 
 // kind: key of PROJECTILES. weapon: what fired it, for its clash. target: { x, y, enemy? } for guided ones.
-export function spawnProjectile(state, kind, x, y, angle, weapon = {}, { index = 0, target = null } = {}) {
+export function spawnProjectile(state, kind, x, y, angle, weapon = {}, { index = 0, target = null, hostile = false } = {}) {
   const p = state.projectiles.find(q => !q.active);
   if (!p) return null;
   const { launchSpeed, life = Infinity } = PROJECTILES[kind], speed = launchSpeed * UNIT;
   return Object.assign(p, {
-    active: true, kind, x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, t: 0, index, target, life,
+    active: true, kind, x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, t: 0, index, target, life, hostile,
     canClash: !!weapon.canClash, clashBonusKnockback: weapon.clashBonusKnockback || 0,
   });
 }
@@ -98,6 +99,7 @@ function explode(state, p, victim) {
   for (const [c, r, damage] of hits) {
     damageCell(state, c, r, damage, (cellLeftX(c) + CELL / 2 - x) * push, (cellTopY(grid, r) + CELL / 2 - y) * push);
   }
+  if (p.hostile) return;
   if (victim) strike(state, p, victim, type, type.power * E.direct * E.enemies);
   for (const e of state.enemies) {
     if (e === victim || e.hp <= 0) continue;
@@ -111,8 +113,10 @@ function fly(state, p, dt) {
   const grid = state.grid;
   const n = Math.max(1, Math.ceil(Math.hypot(p.vx, p.vy) * dt / (15 * UNIT)));
   for (let i = 0; i < n; i++) {
+    const from = { x: p.x, y: p.y };
     p.x += p.vx * dt / n; p.y += p.vy * dt / n;
-    const e = enemyAt(state, p.x, p.y, WEAPON_EFFECT.hitRadius * UNIT);
+    if (p.hostile && shootMech(state, PROJECTILES[p.kind], from, p)) { explode(state, p, null); return; }
+    const e = !p.hostile && enemyAt(state, p.x, p.y, WEAPON_EFFECT.hitRadius * UNIT);
     if (e || isSolid(grid, colAtX(p.x), rowAtY(grid, p.y)) || p.y > grid.groundY) { explode(state, p, e); return; }
   }
 }

@@ -22,14 +22,13 @@ export function spawnInitial(state) {
   state.director.eliteTimer = DIRECTOR.firstElite; // early, so the clash can be tested
 }
 
-// Sandbox director: endless fodder trickle (capped), one elite roughly every 30 s.
+// Sandbox director: endless fodder trickle (capped), the elites in turn.
 function updateDirector(state, dt) {
   const dir = state.director;
-  let fodder = 0, eliteAlive = false;
+  let fodder = 0;
   for (const e of state.enemies) {
     if (e.hp <= 0) continue;
     if (e.kind === 'fodder') fodder++;
-    else if (e.kind === 'elite') eliteAlive = true;
   }
   dir.fodderTimer -= dt;
   if (dir.fodderTimer <= 0) {
@@ -39,7 +38,8 @@ function updateDirector(state, dt) {
   dir.eliteTimer -= dt;
   if (dir.eliteTimer <= 0) {
     dir.eliteTimer = DIRECTOR.eliteInterval;
-    if (!eliteAlive) spawnElite(state, eliteDropX(state), SANDBOX.groundY - DIRECTOR.eliteDropHeight);
+    const id = DIRECTOR.eliteOrder[dir.elites++ % DIRECTOR.eliteOrder.length];
+    if (!state.enemies.some(e => e.id === id && e.hp > 0)) spawnElite(state, eliteDropX(state), SANDBOX.groundY - DIRECTOR.eliteDropHeight, id);
   }
 }
 
