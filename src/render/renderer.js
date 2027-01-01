@@ -4,7 +4,8 @@ import { PAINTS } from '../data/paints.js';
 import { groundAt } from '../sim/body/ground.js';
 import { viewPose } from '../sim/body/body.js';
 import { createCamera, defaultZoom, resizeCamera, screenToWorld, updateCamera, ZOOMS } from './camera.js';
-import { drawEnemy, drawEnemyMarks, enemyPicture } from './enemyFigures.js';
+import { drawEnemy, drawEnemyMarks, enemyPicture, rampsOf } from './enemyFigures.js';
+import { drawFodder, wreckPicture } from './fodderFigure.js';
 import { createEffects, updateEffects } from './fx/effects.js';
 import { SLOTS } from './fx/mechDamage.js';
 import { collectLights, lightsNear } from './lights.js';
@@ -41,7 +42,7 @@ export function createRenderer(canvas) {
   // A new run starts with a fresh city, effects and camera.
   function reset(state) {
     cam = createCamera(state.mech.body); city = createCity(state.grid); lamps = createLamps(); stamps = createStamps();
-    fx = createEffects(state, (c, r) => tileKind(city, c, r), (e, part) => enemyPicture(e, fx.time, part));
+    fx = createEffects(state, (c, r) => tileKind(city, c, r), (e, part) => enemyPicture(e, fx.time, part), wreckPicture);
     resize();
   }
   window.addEventListener('resize', () => { if (cam) resize(); });
@@ -71,10 +72,16 @@ export function createRenderer(canvas) {
     g.drawImage(image, figure.ox, figure.oy);
     glow.globalCompositeOperation = 'destination-out'; glow.drawImage(image, figure.ox, figure.oy); glow.globalCompositeOperation = 'source-over'; // covers the lights behind, adds its own
     glow.globalAlpha = 0.4; glow.drawImage(figure.commitGlow(), figure.ox, figure.oy); glow.globalAlpha = 1;
-    if (!f.damage.bodies.some(b => b.x > cam.kx - 60 && b.x < cam.kx + cam.w + 60)) return;
-    if (!pieces || pieces.w !== cam.w || pieces.h !== cam.h) pieces = new FigureBuffer(cam.w, cam.h); // what came off
+    drawPieces([f.damage], paintRamps(look.paint), L, glow);
+  }
+
+  // What came off the figures and still moves. damages: PartDamage[]
+  function drawPieces(damages, ramps, L, glow) {
+    const seen = damages.filter(d => d.bodies.some(b => b.x > cam.kx - 60 && b.x < cam.kx + cam.w + 60));
+    if (!seen.length) return;
+    if (!pieces || pieces.w !== cam.w || pieces.h !== cam.h) pieces = new FigureBuffer(cam.w, cam.h);
     pieces.clear(); pieces.ox = cam.kx; pieces.oy = cam.ky;
-    f.damage.draw(pieces, { ramps: paintRamps(look.paint), wear: WORN }, (x, y) => lightsNear(L, x, y, ENEMY_LIGHTS));
+    for (const d of seen) d.draw(pieces, { ramps, wear: WORN }, (x, y) => lightsNear(L, x, y, ENEMY_LIGHTS));
     g.drawImage(pieces.commit(), cam.kx, cam.ky); glow.drawImage(pieces.commitGlow(), cam.kx, cam.ky);
   }
 
@@ -102,8 +109,13 @@ export function createRenderer(canvas) {
     toWorld(g); g.globalCompositeOperation = 'lighter'; drawLampCones(g, lamps, x0, x1); g.globalCompositeOperation = 'source-over';
     drawClouds(g, fx.clouds, x0, x1, 0);
     for (const d of fx.ghosts) g.drawImage(d.image, d.x, d.y);
-    for (const e of state.enemies) drawEnemy(g, glow, e, fx.time, { flash: (fx.enemyFlash.get(e) || 0) > 0, shield: enemyShield(e), lights: lightsNear(L, pxX(e.x), pxY(e.y - e.h / 2), ENEMY_LIGHTS) }, x0, x1);
-    drawGibs(g, glow, fx.gibs, x0, x1);
+    for (const bodies of fx.wreckPieces.values()) drawGibs(g, glow, bodies, x0, x1);
+    for (const e of state.enemies) {
+      const o = { flash: (fx.enemyFlash.get(e) || 0) > 0, lights: lightsNear(L, pxX(e.x), pxY(e.y - e.h / 2), ENEMY_LIGHTS) };
+      if (e.kind === 'fodder') drawFodder(g, glow, e, fx.time, { ...o, damage: (fx.fodder.get(e) || {}).damage }, x0, x1);
+      else drawEnemy(g, glow, e, fx.time, { ...o, shield: enemyShield(e) }, x0, x1);
+    }
+    drawPieces([...fx.fodder.values()].map(f => f.damage), rampsOf('fodder'), L, glow); drawGibs(g, glow, fx.gibs, x0, x1);
     drawMech(state, L, glow, alpha);
     drawFires(g, fx.fires, fx.time, x0, x1, false); drawShards(g, fx.rubble, x0, x1); drawProjectiles(g, state.projectiles, false);
     drawClouds(g, fx.clouds, x0, x1, 1); drawClouds(g, fx.clouds, x0, x1, 2); drawParticles(g, fx.particles.list, false); drawFlashes(g, fx.flashes);

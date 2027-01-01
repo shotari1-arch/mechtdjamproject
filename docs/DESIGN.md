@@ -83,22 +83,22 @@ buildings are cover until they fall.
 ### Kinds of damage
 
 Values: `src/data/damage.js`. The mark and the break are what a part gets when its shield is gone; the last column is how
-an enemy comes apart when it dies; what is left of it becomes its wreck (section 8). To try all of them: C, then "Damage range".
+an elite comes apart when it dies. Fodder dies by the break of its torso; what is left of it becomes its wreck (section 8). To try all of them: C, then "Damage range".
 
 | Kind | Source | Mark | Break | Enemy death |
 | --- | --- | --- | --- | --- |
 | Shell | cannon, gunners | a wide crater, bent metal, soot and cracks | torn into about three pieces | torn apart, thrown along the shot |
 | Blast | rockets, explosive cells | soot, embers and cracks, also on the neighbors | shattered, nothing stays on the joint | eight charred pieces in all directions |
-| Plasma | cannon, gunners | a molten hole with runs of metal, glows blue and cools to black | a band melts out of the part | dissolves from the top down |
+| Plasma | cannon, gunners | a molten hole with runs of metal, glows blue and cools to black | a band melts out of the part | an elite dissolves from the top down, fodder halfway: the rest is its wreck |
 | Crush | mauls, rubble, flights into walls | a dent that bends the outline | snaps at the dent | three pieces |
-| Claws | fodder, until its rework (section 8) | parallel gashes | a ragged tear | two pieces |
+| Claws | fodder | parallel gashes | a ragged tear | two pieces |
 | Laser | range only | a cut that glows from white to red and stays black | wherever the beam has passed | two halves |
 | Bullets | range only | small black holes with a bright rim | a ragged tear | two pieces |
 
 - The damage of a part is a map in the part's own frame, so it turns with the limb and is lit like the rest.
 - A severed piece falls with everything it carries. The stump stays and sparks. Broken legs, booster and torso are only
   marked, they still carry the mech; a broken torso costs the head, the arms and the launcher.
-- In the current build an elite has one shield around its whole body, its HP, and fodder has none.
+- In the current build an elite has one shield around its whole body, its HP. Fodder has none: the first hit reaches the part.
 - A hit sends a wave over the shield (`src/render/pixel/shields.js`): blue while it is strong, orange below 35%.
 - Marks, pieces and shields are visual only. HP and loss of function stay in the simulation.
 
@@ -144,6 +144,13 @@ and break through the building cells in their path, so they cause collapses them
 These states are loss of function, like a broken slot of the player's mech: fodder does not change its plan because of
 them. The visible damage comes from the same damage engine as on the player's mech.
 
+How a hit works (data: `parts` in `src/data/enemies.js`, logic: `src/sim/parts.js`, `src/sim/hurt.js`):
+
+- Every part has its own HP and its own hit zones. A direct hit damages only the part nearest to the place of the hit. A
+  blast reaches every part, each by its own distance. Burning stays on the part that was lit.
+- A broken part no longer stops a hit, the torso takes it. Only the torso kills: fodder without arms and legs is alive.
+- The head is a zone of the torso. Given to a part of its own in the data, it takes its own hits.
+
 ### Elites
 
 A full set of parts, like the player's mech. Elites and bosses are the only enemies whose AI reacts to a lost part by
@@ -173,8 +180,10 @@ marks of anyone else.
 
 ### State of the build
 
-The fodder art in the code is older than this section. Its rework into small mech frames is a separate, later phase, and
-so are the wrecks and the boss.
+Fodder has its three parts and leaves wrecks. Simpler than the table above for now: it has no gun, so without legs it
+stays where it is and strikes only what it can reach; without arms it walks on and attacks nothing, it does not ram.
+Elites still have one pool of health, come apart without a wreck and keep their old colors. Nothing of the player's side
+leaves a wreck yet, but its count exists (`countWrecks` in `src/sim/wrecks.js`). The boss is a later phase.
 
 ## 9. Clash (the iconic mechanic)
 
@@ -215,8 +224,11 @@ and scaled up by a whole number. One building cell is a 32 px tile.
   its strength when the field is nearly empty, phases, arena entry, and whether it still drops a signature part.
 - Wrecks: whether they stay on the field from one wave to the next, whether wrecks of the player's side count toward the
   limit of 24, what happens to a wreck when the roof under it falls, and what is left of an enemy that plasma dissolves.
+  Placeholders in the build: they stay, both sides share the limit, the pieces fall with the roof, and plasma leaves the
+  lower half.
 - Fodder: HP of its parts, the weapon it fires, what it does without both arms and legs, and whether the head is split
-  off as a fourth part.
+  off as a fourth part. Placeholders in the build: torso 30, arms 20, legs 20, so that one direct hit takes a part; no
+  weapon; without arms and legs it lies there until it is finished off; the head belongs to the torso.
 - Elites: one shield around the body, as now, or one per part like the player's mech; how the machine parts and the armor
   of the mauler and the gunner map to a full set of parts.
 - How parts are rendered. The graphic style of the mechs is not settled, so two options are compared in playtests,
@@ -236,7 +248,8 @@ and scaled up by a whole number. One building cell is a 32 px tile.
   recording of this sandbox looks strong on its own.
 - Days 3-7: the loop and 12 waves - base, economy, waves, garageUI, 3 acts, pylon drops.
 - Days 8-14: content and the boss - full 15 parts, 4 corruptions, 3 elite archetypes, boss.
-- Separate phases of their own, not scheduled yet: fodder as small mech frames, the class variants of the player's mech
-  in blue and white, wrecks.
+- Done ahead of this order: fodder as small mech frames, and its wrecks.
+- Separate phases of their own, not scheduled yet: the class variants of the player's mech in blue and white, the wrecks
+  of elites and of the player's side.
 - Days 15-22: playtest and balance - full 35-minute runs, economy tuning, first-10-seconds clarity.
 - Days 23-28: juice, bugfix, trailer (60 s, at least 30 s unedited gameplay), itch.io submission.

@@ -12,7 +12,7 @@ import { createBody, placeItem, stepPieces } from './pieces.js';
 const CARRIER = [
   [/^(arm[01]):hand/, '$1:forearm'], [/^arm0:barrel/, 'arm0:cannon'], [/^arm0:cannon/, 'arm0:forearm'], [/^(arm[01]):forearm/, '$1:shoulder'],
   [/^(leg[01]):foot/, '$1:shin'], [/^(leg[01]):shin/, '$1:thigh'], [/^leg[01]:thigh/, 'torso:hips'],
-  [/^torso:torso/, 'torso:hips'], [/^(head|pack|launcher|arm[01]:shoulder)/, 'torso:torso'],
+  [/^(?:arm|leg)[01]:husk/, 'torso:torso'], [/^torso:torso/, 'torso:hips'], [/^(head|pack|launcher|arm[01]:shoulder)/, 'torso:torso'],
 ];
 const carrierOf = key => { for (const [match, to] of CARRIER) if (match.test(key)) return key.replace(match, to).replace(/(:(?:forearm|cannon|shoulder|shin|thigh|hips|torso)).*/, '$1'); return null; };
 const spot = { x: 0, y: 0, angle: 0 }, intact = new Map(); // id -> the map of an undamaged part
@@ -147,11 +147,13 @@ export class PartDamage {
   }
   // Draws the fallen pieces into a figure buffer. lights: a list, or (x, y) => the list for that place.
   draw(buffer, o, lights) {
-    for (const b of this.bodies) for (const item of b.items) {
-      const near = typeof lights === 'function' ? lights(b.x, b.y) : lights;
+    for (const b of this.bodies) PartDamage.drawBody(buffer, b, { power: 0.15, now: this.now, ...o }, typeof lights === 'function' ? lights(b.x, b.y) : lights);
+  }
+  static drawBody(buffer, b, o, lights) {
+    for (const item of b.items) {
       placeItem(b, item, spot);
       const im = IMAGES[item.q.id], c = Math.cos(spot.angle), z = Math.sin(spot.angle);
-      buffer.part(item.q.id, spot.x - (im.u * c - im.v * z) * item.side, spot.y + im.u * z + im.v * c, spot.angle, { ...o, side: item.side, far: false, power: 0.15, damage: item.map, now: this.now }, near);
+      buffer.part(item.q.id, spot.x - (im.u * c - im.v * z) * item.side, spot.y + im.u * z + im.v * c, spot.angle, { ...o, side: item.side, far: false, damage: item.map }, lights);
     }
   }
 }

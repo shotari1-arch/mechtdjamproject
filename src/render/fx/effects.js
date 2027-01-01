@@ -9,6 +9,7 @@ import { createMechWorld } from '../../sim/mechWorld.js';
 import { SCALE, clamp } from '../pixel/palette.js';
 import { WORLD_UNITS, unitX, unitY } from '../space.js';
 import { Clouds, DUST, PLASMA, SMOKE } from './clouds.js';
+import { breakFodder, crumble, hitFodder, killFodder, stepFodder } from './fodderDamage.js';
 import { ageGibs, shatter } from './gibs.js';
 import { ICE, IMPACTS, flash, spark } from './impacts.js';
 import { breakSlot, createFigure, hitShield, remountFigure, stepFigure } from './mechDamage.js';
@@ -20,12 +21,14 @@ import { Shake } from './shake.js';
 const STEP = 1 / 60, WIND = 14, FLASH_TIME = 0.22, GHOST_TIME = 0.22, HIT_FLASH = 0.06, MAX_GIBS = 70;
 
 // tileKind(col, row): what the cell was made of, for the look of its shards. picture(enemy, part): its last picture,
-// with a lost machine part still on (see shatter() in gibs.js); without it enemies vanish when they die.
-export function createEffects(state, tileKind, picture = null) {
+// with a lost machine part still on (see shatter() in gibs.js); without it elites vanish when they die. bake(body): the
+// picture of a piece of a wreck (see wreckPicture() in fodderFigure.js); without it fodder leaves nothing.
+export function createEffects(state, tileKind, picture = null, bake = null) {
   const world = createMechWorld(state), rubble = new Rubble(WORLD_UNITS, world.solid);
   const fx = {
-    time: 0, rest: 0, world, rubble, tileKind, picture, clouds: new Clouds(), particles: new Particles(), shake: new Shake(),
+    time: 0, rest: 0, world, rubble, tileKind, picture, bake, clouds: new Clouds(), particles: new Particles(), shake: new Shake(),
     flashes: [], fires: [], burstLamps: [], ghosts: [], gibs: [], hp: new WeakMap(), enemyFlash: new WeakMap(), enemyShield: new WeakMap(),
+    fodder: new Map(), wreckPieces: new Map(), // see fodderDamage.js
     groundAt: x => -rubble.heightAt(x),
     floorAt: (x, y) => Math.min(world.surface(x, y - 24), -rubble.heightAt(x)),
   };
@@ -98,10 +101,15 @@ const HANDLERS = {
     fx.shake.add(0.45); flash(fx, x, y, 190); spark(fx, x, y, 0, -1, 26, 760, 6.28);
     fx.particles.add({ kind: 'ring', x, y, r: 26, grow: 420, life: 0.3 });
   },
-  PART_LOST(fx, e, x, y) { spark(fx, x, y, 0, -1, 14, 520, 3); tearApart(fx, e, 'crush', e.part); },
+  PART_HIT(fx, e) { fx.enemyFlash.set(e.enemy, HIT_FLASH); hitFodder(fx, e); },
+  PART_LOST(fx, e, x, y) {
+    spark(fx, x, y, 0, -1, 14, 520, 3, isCold(e.by));
+    if (e.enemy.kind === 'fodder') breakFodder(fx, e); else tearApart(fx, e, 'crush', e.part);
+  },
+  WRECK_CRUMBLE(fx, e) { crumble(fx, e.wreck); },
   DEATH(fx, e, x, y) {
     const r = fx.clouds.rng, elite = e.kind === 'elite', cold = isCold(e.by), n = (elite ? 6 : 2) * (e.by === 'blast' ? 2 : 1);
-    tearApart(fx, e, e.by);
+    if (e.kind === 'fodder') killFodder(fx, e); else tearApart(fx, e, e.by);
     spark(fx, x, y, 0, -1, elite ? 16 : 6, 460, 4, cold);
     if (cold) for (let i = 0; i < n * 3; i++) fx.clouds.add(PLASMA, x + (r() - 0.5) * 30, y + (r() - 0.5) * 50, 0, -30 - r() * 70, 5, -4, DAMAGE.plasma.gibs.melt * r(), 0.9);
     else     for (let i = 0; i < n; i++) fx.clouds.add(SMOKE, x + (r() - 0.5) * 30, y + (r() - 0.5) * 40, (r() - 0.5) * 90, -20 - r() * 40, 9, 40, 0.7 + r() * 0.5, 0.4);
@@ -165,6 +173,7 @@ function step(fx, state, h) {
   for (const d of fx.ghosts) d.t += h;
   while (fx.ghosts.length && fx.ghosts[0].t >= GHOST_TIME) fx.ghosts.shift();
   stepFigure(fx, state, h);
+  stepFodder(fx, state, h);
   stepPieces(fx.gibs, h, (x, y) => fx.floorAt(x / SCALE, y / SCALE) * SCALE);
   fx.gibs = ageGibs(fx.gibs, h);
   for (const e of state.enemies) {
@@ -178,11 +187,11 @@ function step(fx, state, h) {
 export function updateEffects(fx, state, events, dt) {
   if (fx.figure.frame !== state.mech.frame) remountFigure(fx, state);
   for (const e of events) effectEvent(fx, e, state);
-  for (const e of state.enemies) { // fodder flashes white when it loses health, an elite lights its shield
+  for (const e of state.enemies) { // an elite that loses health lights its shield
+    if (e.kind !== 'elite') continue;
     const lost = (fx.hp.get(e) ?? e.hp) - e.hp, s = fx.enemyShield.get(e);
     if (lost > 1) { // burning alone does not count
-      if (e.kind === 'fodder') fx.enemyFlash.set(e, HIT_FLASH);
-      else if (!s || !s.hit) fx.enemyShield.set(e, { x: 0, y: 0, ox: 0, oy: -e.h / 2 / UNIT, t: 0, seed: fx.time * 60 | 0 });
+      if (!s || !s.hit) fx.enemyShield.set(e, { x: 0, y: 0, ox: 0, oy: -e.h / 2 / UNIT, t: 0, seed: fx.time * 60 | 0 });
     }
     if (s) s.hit = false;
     fx.hp.set(e, e.hp);

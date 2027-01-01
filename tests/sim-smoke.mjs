@@ -137,6 +137,7 @@ await import('./body.test.mjs');
 await import('./projectiles.test.mjs');
 await import('./gunner.test.mjs');
 await import('./fodder.test.mjs');
+await import('./fodder-damage.test.mjs');
 await import('./shields.test.mjs');
 await import('./damage.test.mjs');
 await import('./data-contract.test.mjs');

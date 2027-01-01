@@ -1,4 +1,4 @@
-// render/enemyPoses.js - the bodies of the enemies as capsules, in game pixels. Only reads the enemy.
+// render/enemyPoses.js - the bodies of the elites as capsules, in game pixels. Only reads the enemy.
 // Every pose faces right with the feet at y = 0; `draw(a, b, radiusA, radiusB, material)` mirrors and turns it.
 import { ENEMIES } from '../data/enemies.js';
 import { solveTwoBone } from '../sim/body/ik.js';
@@ -14,17 +14,6 @@ function leg(draw, hip, phase, stride, lift, l, r, bend, material, moving) {
   draw(hip, knee, r * 1.25, r, material); draw(knee, ankle, r, r * 0.8, material); draw(ankle, { x: foot.x + r * 1.6, y: foot.y - r * 0.6 }, r * 0.8, r * 0.55, JOINT);
 }
 
-export function poseFodder(draw, e, phase) {
-  const bob = Math.sin(phase * TAU * 2) * 1.2, hip = { x: -4, y: -19 + bob * 0.5 }, chest = { x: 4, y: -32 + bob }, head = { x: 13, y: -36 + bob * 1.4 }, swing = Math.sin(phase * TAU) * 7;
-  const arm = (s, m) => { const a = { x: chest.x + 2, y: chest.y + 2 }, hand = { x: chest.x + 8 + s, y: chest.y + 20 }, b = { x: (a.x + hand.x) / 2 - 3, y: (a.y + hand.y) / 2 + 1 }; draw(a, b, 3, 2.4, m); draw(b, hand, 2.4, 2, m); };
-  arm(-swing, DARK);
-  leg(draw, hip, phase + 0.5, 17, 5, 10.5, 3, -1, DARK, true);
-  leg(draw, hip, phase, 17, 5, 10.5, 3.2, -1, ARMOR, true);
-  draw(hip, chest, 7.5, 10, ARMOR); draw({ x: chest.x - 7, y: chest.y - 3 }, { x: chest.x - 1, y: chest.y - 7 }, 5, 4, PLATE);
-  draw({ x: chest.x + 4, y: chest.y - 1 }, head, 4, 6, ARMOR);
-  draw({ x: head.x + 3, y: head.y - 1 }, { x: head.x + 5, y: head.y - 1 }, 1.6, 1.6, GLOW); draw({ x: chest.x - 7, y: chest.y }, { x: chest.x - 5, y: chest.y + 5 }, 1.5, 1.5, GLOW);
-  arm(swing, ARMOR);
-}
 // tag(id): what follows belongs to this machine part, null = to the body. lost: a part drawn although it is gone.
 function poseMauler(draw, e, phase, tag, lost) {
   const has = id => { const p = e.parts.find(q => q.id === id); return id === lost || p && !p.broken; }, moving = e.state === 'hunt' && Math.abs(e.vx) > 5;

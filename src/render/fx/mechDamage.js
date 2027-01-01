@@ -18,14 +18,16 @@ export const SLOTS = {
 };
 const U = 1 / SCALE;
 
+// What a PartDamage throws around, from game pixels to the effects, which work in body units.
+export const hostOf = fx => ({
+  spark: (x, y, dx, dy, n, speed) => fx.particles.sparks(x * U, y * U, dx, dy, n, speed * U, 1.6),
+  smoke: (x, y, n) => { for (let i = 0; i < n; i++) fx.clouds.add(SMOKE, x * U, y * U, (fx.clouds.rng() - 0.5) * 12, -22, 3, 9, 1.1, 0.35); },
+  shard: (x, y, dx, dy) => fx.particles.sparks(x * U, y * U, dx, dy - 0.6, 2, 260, 2.4),
+  dust: (x, y, v) => fx.clouds.add(DUST, x * U, y * U, 0, -14, 5 + v / 60, 26, 0.6, 0.3),
+});
+
 export function createFigure(state, fx) {
-  const host = { // from game pixels to the effects, which work in body units
-    spark: (x, y, dx, dy, n, speed) => fx.particles.sparks(x * U, y * U, dx, dy, n, speed * U, 1.6),
-    smoke: (x, y, n) => { for (let i = 0; i < n; i++) fx.clouds.add(SMOKE, x * U, y * U, (fx.clouds.rng() - 0.5) * 12, -22, 3, 9, 1.1, 0.35); },
-    shard: (x, y, dx, dy) => fx.particles.sparks(x * U, y * U, dx, dy - 0.6, 2, 260, 2.4),
-    dust: (x, y, v) => fx.clouds.add(DUST, x * U, y * U, 0, -14, 5 + v / 60, 26, 0.6, 0.3),
-  };
-  return { frame: state.mech.frame, list: partList(state.mech.frame), damage: new PartDamage(host), shields: {}, broke: {}, flash: 0, hits: 0 };
+  return { frame: state.mech.frame, list: partList(state.mech.frame), damage: new PartDamage(hostOf(fx)), shields: {}, broke: {}, flash: 0, hits: 0 };
 }
 
 const placedNow = (figure, body) => placeParts(figure.list, body.pose, body, body.facing >= 0 ? 1 : -1);

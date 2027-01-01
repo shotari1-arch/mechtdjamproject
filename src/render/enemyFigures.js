@@ -1,12 +1,11 @@
-// render/enemyFigures.js - fodder and elites in the pixel buffer, lit like the mech. Only reads state.
-// Fodder: dark hunched silhouettes with glowing implants (DESIGN.md section 8).
-// Elites: machine parts are drawn from the elite's part list - a lost part is visibly missing.
+// render/enemyFigures.js - elites in the pixel buffer, lit like the mech, and the marks over every enemy. Only reads
+// state. Fodder: fodderFigure.js. Machine parts are drawn from the elite's part list - a lost part is visibly missing.
 import { SHIELD } from '../data/damage.js';
 import { ENEMIES } from '../data/enemies.js';
 import { PROJECTILES } from '../data/projectiles.js';
 import { SANDBOX } from '../data/waves.js';
 import { canShoot, muzzle } from '../sim/gunner.js';
-import { POSES, poseFodder } from './enemyPoses.js';
+import { POSES } from './enemyPoses.js';
 import { ICE } from './fx/impacts.js';
 import { buildRamps } from './pixel/materials.js';
 import { FigureBuffer } from './pixel/figureBuffer.js';
@@ -17,35 +16,34 @@ import { drawShadow } from './pixel/sprites.js';
 import { line } from './pixel/draw.js';
 import { PER_STREET, pxX, pxY } from './space.js';
 
-const ramps = {}, rampsOf = id => ramps[id] || (ramps[id] = buildRamps(ENEMIES[id].visual));
-const SIZES = { fodder: 80, elite: 176 }, tools = {};
-function toolsFor(kind) {
-  return tools[kind] || (tools[kind] = { cell: new ShapeCell(SIZES[kind]), buffer: new FigureBuffer(SIZES[kind], SIZES[kind]) });
-}
+const ramps = {};
+export const rampsOf = id => ramps[id] || (ramps[id] = buildRamps(ENEMIES[id].visual));
+const SIZE = 176;
+let tools = null;
 
-// Draws an enemy into the shared buffer of its kind. o: { flash, lights, lost, shield }
+// Draws an elite into the shared buffer. o: { flash, lights, lost, shield }
 function paint(e, t, { flash, lights, lost, shield }) {
-  const fodder = e.kind === 'fodder', { cell, buffer } = toolsFor(e.kind), size = cell.size, x = pxX(e.x), y = pxY(e.y), id = fodder ? 'fodder' : e.id;
+  const { cell, buffer } = tools || (tools = { cell: new ShapeCell(SIZE), buffer: new FigureBuffer(SIZE, SIZE) }), size = SIZE, x = pxX(e.x), y = pxY(e.y);
   const base = size / 2 - 10, turn = e.state === 'launched' ? Math.sign(e.vx || 1) * 0.5 : 0, c = Math.cos(turn), s = Math.sin(turn), mid = -e.h * PER_STREET / 2, side = e.facing < 0 ? -1 : 1;
   const place = p => { const px = p.x * side, py = p.y - mid; return { x: px * c - py * s, y: px * s + py * c + mid + base }; };
   cell.begin();
-  (fodder ? poseFodder : POSES[id])((a, b, ra, rb, m) => cell.capsule(place(a), place(b), ra, rb, m), e, x * side / (fodder ? 34 : 76) + e.seed, part => { cell.tag = part ? e.parts.findIndex(p => p.id === part) + 1 : 0; }, lost);
+  POSES[e.id]((a, b, ra, rb, m) => cell.capsule(place(a), place(b), ra, rb, m), e, x * side / 76 + e.seed, part => { cell.tag = part ? e.parts.findIndex(p => p.id === part) + 1 : 0; }, lost);
   cell.finish();
   buffer.clear(); buffer.ox = Math.round(x) - size / 2; buffer.oy = Math.round(y) - size / 2 - base;
-  buffer.shade(cell, size, 0, 0, { ramps: rampsOf(id), flash, power: fodder ? 0.8 : 0.75 + 0.25 * Math.sin(t * 5 + e.seed) }, lights);
+  buffer.shade(cell, size, 0, 0, { ramps: rampsOf(e.id), flash, power: 0.75 + 0.25 * Math.sin(t * 5 + e.seed) }, lights);
   if (shield) drawShield(buffer, [{ cell, size, X: 0, Y: 0 }], shield);
   return { cell, buffer, size };
 }
 
-// The last picture of an enemy, for shatter() in fx/gibs.js. part: id of a machine part it has just lost.
+// The last picture of an elite, for shatter() in fx/gibs.js. part: id of a machine part it has just lost.
 export function enemyPicture(e, t, part = null) {
   const { cell, buffer, size } = paint(e, t, { lights: [], lost: part }); // by moonlight: the light of the blast would stay on the pieces
   return { px: buffer.px.slice(), own: cell.own.slice(), size, ox: buffer.ox, oy: buffer.oy, part: part ? e.parts.findIndex(p => p.id === part) + 1 : 0 };
 }
 
-// Draws one enemy; o as for paint(). Nothing outside the view [x0, x1].
+// Draws one elite; o as for paint(). Nothing outside the view [x0, x1].
 export function drawEnemy(g, glow, e, t, o, x0, x1) {
-  const x = pxX(e.x), y = pxY(e.y), half = SIZES[e.kind] / 2;
+  const x = pxX(e.x), y = pxY(e.y), half = SIZE / 2;
   if (x < x0 - half || x > x1 + half) return;
   const { buffer } = paint(e, t, o);
   drawShadow(g, x, pxY(SANDBOX.groundY), e.w * PER_STREET * 0.5 * clamp(1 + y / 200, 0, 1));

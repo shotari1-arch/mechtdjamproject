@@ -4,7 +4,7 @@
 // Nothing here needs Canvas. Local coordinates: u along the image, v up, origin in the middle of the image.
 import { HEAT } from '../../data/damage.js';
 import { PART_SPRITES } from '../../data/partSprites.js';
-import { DARK, JOINT, METAL } from './materials.js';
+import { DARK, GLOW, JOINT, METAL } from './materials.js';
 import { TAU, clamp, dither } from './palette.js';
 import { CELL_SIZE, HALF, IMAGES, finishEdges, partCell } from './partImages.js';
 
@@ -12,6 +12,11 @@ export const MAP = 128, PER_PIXEL = MAP / CELL_SIZE;
 const N = CELL_SIZE, COUNT = MAP * MAP, BUCKETS = 128, HEAT_RATE = 15; // hot parts are redrawn 15 times a second
 const LAYERS = { gone: Uint8Array, soot: Uint8Array, bare: Uint8Array, heat: Float32Array, cold: Uint8Array, du: Int8Array, dv: Int8Array, tu: Int8Array, tv: Int8Array };
 export const PUSH = 8; // du, dv: displacement in 1/8 game pixel
+
+// The farthest point in 12 directions, as far: [[reach, u, v]].
+const COS = Array.from({ length: 12 }, (_, q) => Math.cos(q / 12 * TAU)), SIN = COS.map((_, q) => Math.sin(q / 12 * TAU));
+const nowhere = () => COS.map(() => [-1e9, 0, 0]);
+function stretch(far, u, v) { for (let q = 0; q < 12; q++) { const d = u * COS[q] + v * SIN[q]; if (d > far[q][0]) { far[q][0] = d; far[q][1] = u; far[q][2] = v; } } }
 
 const masks = new Map();
 function solidMask(id) { // where the intact part has material
@@ -33,11 +38,11 @@ export function touches(id, u, v, r) {
 }
 // The farthest material in 12 directions; map: its damage, if any.
 export function hullOf(id, map = null) {
-  const solid = solidMask(id), far = Array.from({ length: 12 }, () => [-1e9, 0, 0]);
+  const solid = solidMask(id), far = nowhere(), has = k => solid[k] && !(map && map.gone[k]);
   for (let k = 0; k < COUNT; k++) {
-    if (!solid[k] || map && map.gone[k]) continue;
+    if (!has(k) || (has(k - 1) && has(k + 1) && has(k - MAP) && has(k + MAP))) continue; // only the rim reaches far
     const u = (k % MAP + 0.5) / PER_PIXEL - HALF, v = HALF - ((k / MAP | 0) + 0.5) / PER_PIXEL;
-    for (let q = 0; q < 12; q++) { const d = u * Math.cos(q / 12 * TAU) + v * Math.sin(q / 12 * TAU); if (d > far[q][0]) far[q] = [d, u, v]; }
+    stretch(far, u, v);
   }
   return far.map(f => [f[1], f[2]]);
 }
@@ -73,8 +78,9 @@ export class DamageMap {
     const a0 = Math.max(0, Math.floor((u - r + HALF) * PER_PIXEL)), a1 = Math.min(MAP - 1, Math.ceil((u + r + HALF) * PER_PIXEL));
     const b0 = Math.max(0, Math.floor((HALF - v - r) * PER_PIXEL)), b1 = Math.min(MAP - 1, Math.ceil((HALF - v + r) * PER_PIXEL));
     for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) {
+      if (!this.solid[b * MAP + a]) continue;
       const x = (a + 0.5) / PER_PIXEL - HALF - u, y = HALF - (b + 0.5) / PER_PIXEL - v, d = Math.hypot(x, y);
-      if (d <= r && this.solid[b * MAP + a]) fn(b * MAP + a, x, y, d);
+      if (d <= r) fn(b * MAP + a, x, y, d);
     }
     this.version++;
   }
@@ -109,7 +115,7 @@ export class DamageMap {
       for (let q = 0; q < 5; q++) px[e + q] = src[from * 6 + q];
       if (tu || tv) { px[e] = clamp(px[e] + (tu * c - tv * z) * side, 4, 252); px[e + 1] = clamp(px[e + 1] + tu * z + tv * c, 4, 252); }
       if (this.bare[k]) { px[e + 2] = (this.bare[k] === 1 ? METAL : this.bare[k] === 2 ? JOINT : DARK) + 1; px[e + 3] = this.bare[k] === 1 ? 215 : 120; px[e + 4] = 255; }
-      if (s > 0) {
+      if (s > 0 && (s === 1 || px[e + 2] !== GLOW + 1)) { // a light shines through soot, a hole puts it out
         const q = s * 2.6 + t * 0.9;
         if (q > 2.5) burn[at] = 1; else if (q > 1.75) burn[at] = 2; else if (q > 0.95) px[e + 3] *= 0.5;
       }
@@ -128,12 +134,13 @@ export class DamageMap {
       if (!this.solid[start] || this.gone[start] || label[start]) continue;
       let top = 0, size = 0, su = 0, sv = 0;
       label[start] = ++next; stack[top++] = start;
-      const first = top - 1, far = Array.from({ length: 12 }, () => [-1e9, 0, 0]);
+      const first = top - 1, far = nowhere();
       while (top > first) {
         const k = stack[--top], a = k % MAP, b = k / MAP | 0, u = (a + 0.5) / PER_PIXEL - HALF, v = HALF - (b + 0.5) / PER_PIXEL;
         size++; su += u; sv += v;
-        for (let q = 0; q < 12; q++) { const d = u * Math.cos(q / 12 * TAU) + v * Math.sin(q / 12 * TAU); if (d > far[q][0]) far[q] = [d, u, v]; }
-        for (const n of [a > 0 ? k - 1 : -1, a < MAP - 1 ? k + 1 : -1, k - MAP, k + MAP]) {
+        stretch(far, u, v);
+        for (let side = 0; side < 4; side++) {
+          const n = side === 0 ? (a > 0 ? k - 1 : -1) : side === 1 ? (a < MAP - 1 ? k + 1 : -1) : side === 2 ? k - MAP : k + MAP;
           if (n >= 0 && n < COUNT && this.solid[n] && !this.gone[n] && !label[n]) { label[n] = next; stack[top++] = n; }
         }
       }

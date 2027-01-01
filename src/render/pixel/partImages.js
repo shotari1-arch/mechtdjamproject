@@ -1,7 +1,9 @@
 // render/pixel/partImages.js - part images are buffers of normals and materials, not finished pictures:
 // a part is rotated once per angle bucket and shaded every frame, so lights hit it from the right side.
+import { FODDER_FIGURE } from '../../data/fodderFigure.js';
 import { PART_SPRITES } from '../../data/partSprites.js';
 import { TAU, noise, smoothNoise } from './palette.js';
+import { shapeImage } from './shapeImages.js';
 
 export const CELL_SIZE = 64, HALF = CELL_SIZE / 2;
 const BUCKETS = 128, CACHE_LIMIT = 1600, N = CELL_SIZE;
@@ -20,6 +22,7 @@ export async function loadPartImages() {
     }
     IMAGES[id] = { axis, edge, u, v, data, seed: k };
   });
+  Object.entries(FODDER_FIGURE.images).forEach(([id, shapes], k) => { IMAGES[id] = shapeImage(shapes, 50 + k); });
 }
 
 // One part at one angle: per pixel the world normal (x, y), material + 1, tone, wear noise and edge flags,
