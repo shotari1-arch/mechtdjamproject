@@ -45,7 +45,7 @@ export const ENEMIES = {
       { id: 'head', name: 'Head', hp: 35, shield: 35, zones: [[2, -84, 28, -66]] },
       { id: 'chest', name: 'Chest', hp: 150, shield: 90, vital: true, zones: [[-24, -72, 8, -32]] },
     ],
-    visual: { flame: 'ember', colors: ['#48254e', '#802318', '#2f225a', '#4d4b57', '#98a2ae', '#e96873', '#231415', '#a47476', '#663441', '#e49da7'] },
+    visual: { flame: 'ember', colors: ['#783d9e', '#5d3fa0', '#2f225a', '#4d4b57', '#98a2ae', '#dd4ade', '#111523', '#8776d1', '#48254e', '#e9a8f5'] },
   },
   // Keeps its distance and shoots. Each gun is an arm: without that arm the attack is gone too.
   gunner: {
@@ -68,6 +68,6 @@ export const ENEMIES = {
       { id: 'head', name: 'Head', hp: 35, shield: 35, zones: [[6, -80, 28, -62]] },
       { id: 'chest', name: 'Chest', hp: 110, shield: 70, vital: true, zones: [[-24, -70, 8, -40]] },
     ],
-    visual: { flame: 'ice', colors: ['#3a524f', '#a8622e', '#1b2a35', '#4d4b57', '#8b9aa0', '#e93c25', '#14171f', '#c08a3a', '#1b3d53', '#c9d2d6'] },
+    visual: { flame: 'ice', colors: ['#4b3688', '#783d9e', '#231a3c', '#4d4b57', '#8b9aa0', '#dd4ade', '#111523', '#8776d1', '#2f225a', '#c9d2d6'] },
   },
 };

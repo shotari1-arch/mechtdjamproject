@@ -37,7 +37,7 @@ Target full-run length: 34-38 minutes (waves scale from ~1.5 min to ~4 min).
 - E or Q in the air: hover at the current altitude (W, S or E again ends it). Climbing, hovering and dashing
   share one energy bar; an empty bar overheats the thrusters.
 - Before the run: 1-7 or a click chooses the Core.
-- C: parts workshop (pauses the game), with the left arm, the paint of every part and another Core (a new run). 1 / 2 / 3: light, medium and heavy build. Z: picture scale. T: auto aim.
+- C: parts workshop (pauses the game), with the left arm, the paint of every part and another Core (a new run). The workshop swaps legs, torso, arms and thrusters between the seven machines. Z: picture scale. T: auto aim.
   B: skeleton. R: restart. H: hide the help bar. On touch screens a tap aims and fires; the other orders have buttons.
 - The mech can stand on rooftops. Hard landings damage the cells underneath.
 
@@ -45,7 +45,8 @@ Target full-run length: 34-38 minutes (waves scale from ~1.5 min to ~4 min).
 
 Decision of the owner: the parts, the Cores and the skills below. Elites use the same full set of parts and the same rules.
 
-The player chooses a class - light, medium or heavy -, a Core and the paint of the parts.
+The player chooses a Core and the paint of the parts. Every Core comes with a machine of its own; the workshop can mix the
+parts of the seven machines.
 
 | Part | What it gives | When it is lost |
 | --- | --- | --- |
@@ -61,7 +62,9 @@ the chest without armor of their own.
 Every part has a shield in front of its armor. While the shield holds, a hit sends a wave over it and the part stays clean.
 The hit that breaks it bursts the shield; from then on hits reach the armor and leave marks. At zero armor the part comes
 off with the effect of the last kind of damage (table below) and lies on the street. What a broken shield let through is
-lost: one hit never takes a fresh part off a mech, except for a clash.The body is an articulated rig in `src/sim/body/`: planted feet, a gait that depends on speed, two-bone legs
+lost: one hit never takes a fresh part off a mech, except for a clash.
+
+The body is an articulated rig in `src/sim/body/`: planted feet, a gait that depends on speed, two-bone legs
 and arms, recoil, and compression on landing. Every mass-dependent number (walking speed, turning, dash, landing
 force, servo speed) comes from the build in `src/data/kits.js`; `src/data/rig.js` holds the gait and the poses.
 
@@ -88,6 +91,25 @@ time has passed.
 - The rule of the spare drone: it costs 20 energy when the drone is lost. Without that energy there is no replacement.
 - Skills that move the mech (lunge, leap, hop, slam) need at least one leg.
 - The right arm keeps the rocket launcher for every Core. The arm cannon can replace the weapon of the Core in the workshop.
+
+### Machines
+
+| Core | Mass | Silhouette |
+| --- | --- | --- |
+| Duelist | 54 t | a cloak of blades around a thin frame, the saber held low |
+| Gunslinger | 69 t | a low body between two long revolvers |
+| Turbine | 97 t | a ball of a torso around the intake |
+| Incendiary | 78 t | two fuel tanks that tower over the shoulders, a shield on the free arm |
+| Grasshopper | 56 t | a hunched back on long legs, a pike longer than the machine |
+| Drone Carrier | 60 t | a thin body between two pods that hover free |
+| Jump | 51 t | two large thrusters on the back, blades on the arm |
+
+Acceptance rule of the owner: the seven machines must be told apart by their silhouette alone, at the scale of the game.
+`tests/rigs.test.mjs` compares every pair while standing, walking and aiming.
+
+Each machine has its own skeleton (`src/data/rigs.js`): the joints and the place of every painted part. The simulation in
+`src/sim/body/` decides where the feet, the hips and the weapon go; `src/render/pixel/rigPose.js` fits the painted skeleton
+to that, each with its own weight, gait and way to hold the weapon.
 
 ### Paint
 
@@ -221,7 +243,7 @@ marks of anyone else.
 
 Fodder has its three parts and leaves wrecks. Without legs it gnaws only at the wall right in front of it, and it runs
 down so that it never holds a place in the horde for good.
-Elites come apart without a wreck and keep their old colors. Nothing of the player's side
+Elites come apart without a wreck. They are violet and black, but still have plain shapes instead of painted parts. Nothing of the player's side
 leaves a wreck yet, but its count exists (`countWrecks` in `src/sim/wrecks.js`). The boss is a later phase.
 
 ## 9. Clash (the iconic mechanic)
@@ -243,18 +265,24 @@ tutorializes by doing: move, shoot, one building collapse) and a clear ending (b
 
 ## 11. Art direction
 
-Pixel art in one shared night palette. The world is drawn in a small buffer (640 x 360 in a 1280 x 720 window)
+Hi-bit pixel art: painted surfaces with fine texture, lit at runtime. The world is drawn in a small buffer (640 x 360 in a 1280 x 720 window)
 and scaled up by a whole number. One building cell is a 32 px tile.
 
-- The mech is composed from 64 px part images that carry normals and materials instead of colors. Every frame
-  they are turned with the skeleton, lit by the nearest lights, dithered to the palette and outlined with ink.
+- The mech is composed of painted part images that carry normals and materials instead of colors (`src/data/figures/`).
+  Every frame they are turned with the skeleton, lit by the nearest lights in five flat steps and outlined with ink. The
+  colors come from the paint of the part: four ramps of five colors.
+- The street is painted (`assets/street/`): a cloudy sky with a moon, three rows of houses in parallax with air between
+  them, and dark shapes in front of the camera. Behind the machines it stays two steps darker than they are.
+- Buildings are made of painted 32 px tiles in three states of damage and three styles (brick, concrete, plaster). Where
+  neighbors are gone the edges tear at runtime. Ground floors are shops and gates, roofs carry tanks and antennas.
+- The wet road mirrors the picture above it.
 - The player's mech is blue and white by default, with an angular silhouette; each part can take another paint (section 5).
 - Enemies use the same lighting. They are round and triangular and move in jerks; fodder is red and black, elites and
   bosses are violet and black (section 8).
 - Wrecks are baked: drawn once, then only copied.
 - The street is multiplied by a light map (lamps, lit windows, neon signs, fires, explosions, thrusters);
   a bloom pass adds the glow. Smoke dissolves through dithered frames, never through transparency.
-- Sparks, explosions and rubble carry the impact. No fine detail on parts; text only on signs and in the HUD.
+- Sparks, explosions and rubble carry the impact. Text only on signs and in the HUD.
 
 ## 12. Open points (decide before the relevant phase)
 
@@ -267,14 +295,6 @@ and scaled up by a whole number. One building cell is a 32 px tile.
 - Fodder: HP of its parts and whether the head is split off as a fourth part. Placeholders in the build: torso 30,
   arms 20, legs 20, so that one direct hit takes a part; the head belongs to the torso.
 - Block: which part it belongs to and what it costs.
-- How parts are rendered. The graphic style of the mechs is not settled, so two options are compared in playtests,
-  the current one included:
-  - (a) the current renderer, which draws the parts at runtime;
-  - (b) an offline generator that paints the base image of every part into a PNG, loaded into the same part buffers.
-
-  The rig and the destruction system are the same in both. To watch in the comparison: the buffers hold normals,
-  material and tone, because parts are lit every frame and the paint is chosen at runtime; a PNG with finished colors
-  would give up both.
 - Whether the itch.io build ships as one bundled file (esbuild on day 27) or as a folder upload.
 
 ## 13. Implementation order (scope guard)
@@ -284,8 +304,8 @@ and scaled up by a whole number. One building cell is a 32 px tile.
   recording of this sandbox looks strong on its own.
 - Days 3-7: the loop and 12 waves - base, economy, waves, garageUI, 3 acts, pylon drops.
 - Days 8-14: content and the boss - full 15 parts, 4 corruptions, 3 elite archetypes, boss.
-- Done ahead of this order: fodder as small mech frames, and its wrecks.
-- Separate phases of their own, not scheduled yet: the class variants of the player's mech in blue and white, the wrecks
+- Done ahead of this order: fodder as small mech frames, and its wrecks; the seven painted machines and the painted street.
+- Separate phases of their own, not scheduled yet: painted parts for the elites, the wrecks
   of elites and of the player's side.
 - Days 15-22: playtest and balance - full 35-minute runs, economy tuning, first-10-seconds clarity.
 - Days 23-28: juice, bugfix, trailer (60 s, at least 30 s unedited gameplay), itch.io submission.
