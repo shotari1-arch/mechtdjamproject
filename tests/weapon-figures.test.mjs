@@ -5,9 +5,10 @@ import { PARTS } from '../src/data/parts.js';
 import { PIECES } from '../src/data/figures/weapons.js';
 import { createBody, stepBody } from '../src/sim/body/body.js';
 import { partList, placeParts } from '../src/render/pixel/mechFigure.js';
-import { createMotion, stepMotion } from '../src/render/pixel/rigPose.js';
+import { createMotion, pointOf, poseRig, stepMotion } from '../src/render/pixel/rigPose.js';
 import { IMAGES, loadPartImages, partCell } from '../src/render/pixel/partImages.js';
-import { check } from './helpers.mjs';
+import { createEffects, updateEffects } from '../src/render/fx/effects.js';
+import { DT, check, run, sandbox } from './helpers.mjs';
 
 await loadPartImages();
 const world = { surface: () => 0, solid: () => null, hurt: () => false }, LIGHT = new Set(['hand-saber']); // a blade of light is not painted
@@ -37,3 +38,15 @@ for (const build in FRAMES) {
   check(`${build}: every weapon is joined to its arm (${apart.slice(0, 3).join('; ')})`, !apart.length);
 }
 check('the pieces have pictures', Object.keys(PIECES).every(id => IMAGES[id]));
+// A blow never pulls an arm out of its elbow or its shoulder, whatever arm strikes with whatever weapon.
+for (const core in CORES) for (const weapon of ['saber', 'pike', 'jet-gauntlets']) {
+  const s = sandbox([], core, { core, leftArm: weapon }), fx = createEffects(s, () => 2), { motion } = fx.figure; let gap = 0, off = 0;
+  s.input.mouseWorldX = s.mech.x + 400; s.input.mouseWorldY = s.mech.y - 40; s.input.fireL = true;
+  for (let i = 0; i < 110; i++) {
+    updateEffects(fx, s, run(s, 1), DT); const at = poseRig(motion, s.mech.body.pose, s.mech.body, 1);
+    motion.fit.arms.forEach((arm, k) => { const e = pointOf(at[`arm${k}:shoulder`], arm.upper, 1), f = at[`arm${k}:forearm`]; gap = Math.max(gap, Math.hypot(e.x - f.x, e.y - f.y));
+      const s0 = pointOf(at['torso:torso'], arm.shoulder, 1), s1 = at[`arm${k}:shoulder`]; off = Math.max(off, Math.hypot(s0.x - s1.x, s0.y - s1.y)); });
+  }
+  if (process.env.SHOW) console.log(core, weapon, gap.toFixed(1), off.toFixed(1));
+  check(`${core}: the arm holds together in the blows of the ${weapon} (${gap.toFixed(1)}, ${off.toFixed(1)})`, gap < 11 && off < 11);
+}

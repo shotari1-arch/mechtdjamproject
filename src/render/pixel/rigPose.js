@@ -46,7 +46,7 @@ function fitOf(frame) {
 
 // held: a weapon is worn over the painted one. reach, reach1: how far it goes past the hand. mounts: where a weapon of its own sits.
 // lends: the left arm fires the weapon of the right one.
-function grip(frame, leftArm, rightArm) { const both = [leftArm, rightArm], [reach, reach1] = both.map(id => Math.max(0, ...figureOf(id, frame.arms).flat().map(q => REACH[q] || 0))), drums = DRUMS[frame.arms]; return { held: figureOf(leftArm, frame.arms).flat().length > 0 && !ownWeapon(leftArm, frame.arms), reach, reach1, mounts: both.map((_, i) => drums && drums[i]), lends: firesLeft(rightArm, frame.arms), twin: leftArm === rightArm }; }
+function grip(frame, leftArm, rightArm) { const both = [leftArm, rightArm], [reach, reach1] = both.map(id => Math.max(0, ...figureOf(id, frame.arms).flat().map(q => REACH[q] || 0))), drums = DRUMS[frame.arms]; return { held: figureOf(leftArm, frame.arms)[1].length > 0 && !ownWeapon(leftArm, frame.arms), reach, reach1, mounts: both.map((_, i) => drums && drums[i]), lends: firesLeft(rightArm, frame.arms), slides: leftArm === 'pike' && !ownWeapon(leftArm, frame.arms), twin: leftArm === rightArm }; }
 
 // What a figure remembers from step to step. alert: an enemy is near, reloading: the weapon of the left arm is; both set from outside.
 // act: 1 when the right arm has just been used, way: how (see `from` in data/parts.js), spin: turns of the barrels, beam: one is burning.
@@ -55,6 +55,7 @@ export function createMotion(frame, leftArm, rightArm) {
 }
 export function remountMotion(motion, frame, leftArm, rightArm) { motion.fit = fitOf(frame); motion.pike = leftArm === 'pike'; Object.assign(motion, grip(frame, leftArm, rightArm)); motion.at = {}; }
 
+const PULL = 14, TWIST = 0.15; // how far a blow or a kick moves the forearm along itself [game px]; share of the twist that moves the shoulders
 const smooth = t => t * t * (3 - 2 * t), walking = body => clamp(Math.abs(body.moveV) / (body.kit.walk * body.H), 0, 1);
 
 // One fixed step of everything that lags behind the skeleton: weight on the feet, readiness of the weapon, cloak and pods.
@@ -117,7 +118,7 @@ export function poseRig(m, V, body, side) {
   const airy = clamp(wrap(ang('shoulder1', 'elbow1') - rest.arm), -0.5, 0.5) * (1 - gait.walk), kick = Math.max(0, d.kick) * 7;
   const hit = d.swing.power;
   fit.arms.forEach((arm, i) => { // relaxed as painted, raised while the machine fights
-    const S = pointOf(trunk, [arm.shoulder[0] + gait.turn * (i ? 1 : -1) + (i ? -1 : 1) * d.swing.twist, arm.shoulder[1]], side), lead = i === 0, both = lead || fit.twin, fist = !lead && hit > 0 && d.swing.arm > 0; // fist: the right arm strikes as well
+    const S = pointOf(trunk, [arm.shoulder[0] + gait.turn * (1 - hit) * (i ? 1 : -1) + (i ? -1 : 1) * d.swing.twist * TWIST, arm.shoulder[1]], side), lead = i === 0, both = lead || fit.twin, fist = !lead && hit > 0 && d.swing.arm > 0; // fist: the right arm strikes as well
     const [low, high] = fit.guns.slice(i * 2), w = pike ? 0 : lerp(low, high, lead && m.lends && m.way === 'hand' ? Math.max(m.ready, smooth(m.act)) : m.ready), swing = (airy * (lead ? -1 : 1) + gait.arms[i]) * (1 - w * (lead ? 0.75 : 0.5)) * (pike ? 0.5 : 1);
     let a = lift(aim - dirOf(arm.upper)) * (lead ? lerp(0.42, 0.8, hit) : 0.42) * w + swing + spine * 0.6, c = lift(aim - dirOf(arm.fore)) * w + swing * 1.35 + spine * 0.4 * (1 - w) + (pike && lead ? m.muzzle * 0.5 : 0);
     if (!lead) {
@@ -128,11 +129,12 @@ export function poseRig(m, V, body, side) {
     }
     if (fist) { a = lerp(a, lift(aim - dirOf(arm.upper)) * 0.8 + spine * 0.3, hit); c = lerp(c, lift(aim - dirOf(arm.fore)), hit); }
     if (wreck) { a = wrap(ang('shoulder' + i, 'elbow' + i) - dirOf(arm.upper)); c = wrap(ang('elbow' + i, 'hand' + i) - dirOf(arm.fore)); }
-    const f = dirOf(arm.fore) + c, push = (lead ? kick + (m.lends ? m.kick1 * 7 : 0) : both ? m.kick1 * 5 : 0) - (fist || (lead && d.swing.arm !== 1) ? d.swing.reach * Math.hypot(...arm.fore) * 1.6 : 0), ux = Math.cos(f) * push, uy = -Math.sin(f) * push;
+    const f = dirOf(arm.fore) + c, wish = (lead ? kick + (m.lends ? m.kick1 * 7 : 0) : both ? m.kick1 * 5 : 0) - (fist || (lead && d.swing.arm !== 1) ? d.swing.reach * Math.hypot(...arm.fore) * 1.6 : 0), push = clamp(wish, -PULL, PULL) /* the elbow holds */, ux = Math.cos(f) * push, uy = -Math.sin(f) * push;
     const E = pointOf({ ...S, a }, arm.upper, side), hand = { x: E.x - side * ux, y: E.y - uy, a: c };
     set(`arm${i}:shoulder`, { x: S.x - side * ux * 0.3, y: S.y - uy * 0.3 }, a); at[`arm${i}:forearm`] = hand;
     if (torso.parts['torso:pad' + i]) set('torso:pad' + i, S, spine + a * 0.18);
     set(`arm${i}:hand`, pointOf(hand, m.mounts[i] || arm.fore.map(v => v * (lead && m.held ? fit.hold : 1)), side), f);
+    if (lead && m.slides) { const q = at['arm0:hand'], far = clamp(push - wish, 0, 44); q.x += side * Math.cos(f) * far; q.y -= Math.sin(f) * far; } // a shaft runs through the fist
     if (lead) { const { x, y } = at['arm0:hand']; m.tip = { x: x + side * Math.cos(f) * m.reach, y: y - Math.sin(f) * m.reach }; m.aim = f; }
     else if (m.lends) m.tip1 = m.tip;
     else { const { x, y } = at['arm1:hand']; m.tip1 = { x: x + side * Math.cos(f) * m.reach1, y: y - Math.sin(f) * m.reach1 }; }

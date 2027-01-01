@@ -17,7 +17,7 @@ export const SPUN = { 'hand-minigun': ['hand-minigun', 'hand-minigun1', 'hand-mi
 const OWN = { minigun: ['gunslinger', 'hand-minigun'], flamer: ['incendiary'], pike: ['grasshopper', 'hand-shaft'], 'jet-gauntlets': ['jump'], 'drone-pod': ['carrier'], 'scatter-blast': ['jump'] };
 // What every other arm wears over its hand instead.
 const WORN = { minigun: 'hand-drum', flamer: 'hand-nozzle', pike: 'hand-lance', 'jet-gauntlets': 'hand-gauntlet', 'drone-pod': 'hand-pod', 'vortex-cannon': 'hand-vortex', 'scatter-blast': 'hand-gun', 'arm-cannon': 'hand-gun', saber: 'hand-saber' };
-const BEHIND = new Set(['hand-shaft', 'hand-saber']); // the fist closes around these
+const BEHIND = new Set(['hand-shaft', 'hand-saber', 'hand-lance']); // the fist closes around these
 // How far they reach past the hand.
 export const REACH = { 'hand-minigun': 44, 'hand-drum': 30, 'hand-nozzle': 23, 'hand-vortex': 31, 'hand-gun': 29, 'hand-gauntlet': 17, 'hand-pod': 10, 'hand-lance': 53 };
 // Where the barrels turn in the drums of the gunslinger, from the elbow as painted: [left arm, right arm].
