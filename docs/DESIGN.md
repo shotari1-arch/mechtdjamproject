@@ -99,7 +99,7 @@ right arm except the minigun can clash on a fresh press.
 
 | Weapon | How it is used |
 | --- | --- |
-| Saber, pike, jet gauntlets | three ways to strike: wide cuts, a long thrust, fast short blows |
+| Saber, pike, jet gauntlets | three ways to strike, each a combo of three blows (below): wide cuts, long thrusts, fast fists |
 | Feather blades | five blades from the back at once, in a fan |
 | Minigun | the barrels run up for 0.3 s, then 80 rounds as fast as they turn, then a reload of 1.9 s |
 | Vortex cannon | a ring of air that goes through a crowd, hits everyone once and throws them back |
@@ -110,6 +110,27 @@ right arm except the minigun can clash on a fresh press.
 | Drone pod | releases drones |
 | Rocket launcher | six guided rockets |
 | Scatter blast | nine pellets that kill at arm's length and reach no farther; the recoil throws the mech back |
+
+#### Combos
+
+Holding the button runs through the three blows of a melee weapon; a pause of more than 0.35 s starts over
+(`src/data/combos.js`). Every blow commits the machine: it winds up, steps toward the aim with trunk, hips and free arm, and
+cannot turn until the strike is over. A dash cuts it short. The third blow is the finisher.
+
+| Weapon | First | Second | Finisher |
+| --- | --- | --- | --- |
+| Saber | a cut from above | a cut from below | a long overhead blow that ends in the ground |
+| Pike | a thrust | a sweep upward | a leap with the whole machine behind the point |
+| Jet gauntlets | left fist | right fist | an uppercut with both that throws the enemy into the air |
+
+A blow that lands stops the world for 0.035 to 0.12 s (half of that for fodder). A finisher does more than twice the damage,
+throws the enemy back and makes an elite lose its turn. An elite that loses a part or its life stops the world as well
+(`IMPACT` in `src/data/tuning.js`).
+
+#### Balance
+
+`tests/balance.test.mjs` measures each arm against an elite that stands still. The Cores that fight from afar stay within 40% of
+each other, those that have to come close do more, but never twice as much.
 
 ### Machines
 
@@ -130,6 +151,9 @@ Each machine has its own skeleton (`src/data/rigs.js`): the joints and the place
 `src/sim/body/` decides where the feet, the hips and the weapon go; `src/render/pixel/rigPose.js` fits the painted skeleton
 to that, each with its own weight and way to hold the weapon. The walk is its own, too (`src/data/gaits.js`): how low it sits,
 how hard it steps, how far the trunk turns and the arms swing.
+
+No machine is stiff: the trunk follows the aim and throws itself into a dash, every shot and every blow rocks it, and near an
+enemy it crouches ready to jump (`src/render/pixel/gait.js`).
 
 ### Paint
 
@@ -187,7 +211,7 @@ an elite comes apart when it dies. Fodder dies by the break of its torso; what i
 - Fodder has no shields: the first hit reaches the part.
 - The shield is drawn over smoke and explosions, so that the answer of the part stays visible.
 - A hit sends a wave over the shield (`src/render/pixel/shields.js`): blue while it is strong, orange below 35%.
-- The shield of the mech is always visible as a bright shell. After 5 s without a hit it fills up again; a broken one needs 14 s
+- The shield shows only when it is hit: a wave runs over the whole machine and is gone within a second. After 5 s without a hit it fills up again; a broken one needs 14 s
   to come back (`RECHARGE` in `src/data/tuning.js`). A lost part has no shield to restore.
 - Marks, pieces and shields are visual only. HP and loss of function stay in the simulation.
 

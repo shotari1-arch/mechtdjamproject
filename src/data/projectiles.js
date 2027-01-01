@@ -37,43 +37,43 @@ export const PROJECTILES = {
   },
   tracer: {
     name: 'Tracer', by: 'bullet', momentum: 90, reload: 0.05, launchSpeed: 3000, drop: 60, life: 0.55,
-    power: 17, blast: 12, force: 40, pierce: 0, burn: null,
+    power: 12, blast: 12, force: 40, pierce: 0, burn: null,
     visual: { effect: 'small', light: 1, glow: 60, pool: 34, flash: 78, rays: [[104, 20, 1, '#e46b26'], [70, 8, 3, '#f2be4c'], [40, 0, 1, '#fffaeb'], [8, -4, 3, '#fffaeb']] },
   },
   feather: {
     name: 'Feather Blade', by: 'claw', momentum: 260, launchSpeed: 1500, drop: 0, life: 0.5,
-    power: 74, blast: 14, force: 60, pierce: 0, burn: null,
+    power: 98, blast: 14, force: 60, pierce: 0, burn: null,
     visual: { effect: 'slash', light: 6, glow: 60, pool: 30, flash: 0, shape: 'feather' },
   },
   vortex: { // a ring of air: it goes through a crowd and sweeps it along
     name: 'Vortex', by: 'crush', momentum: 5600, reload: 0.55, launchSpeed: 760, drop: 0, life: 0.95, through: true, width: 30, shove: 330,
-    power: 112, blast: 46, force: 260, pierce: 0, burn: null,
+    power: 155, blast: 46, force: 260, pierce: 0, burn: null,
     visual: { effect: 'gust', light: 6, glow: 90, pool: 60, flash: 60, shape: 'vortex' },
   },
   canister: {
     name: 'Fuel Canister', by: 'incendiary', momentum: 1900, launchSpeed: 600, drop: 1500, life: 4,
-    power: 74, blast: 62, force: 120, pierce: 0, burn: { time: 3, dps: 11 },
+    power: 92, blast: 62, force: 120, pierce: 0, burn: { time: 3, dps: 11 },
     leaves: { look: 'fire', radius: 38, life: 4.5, damage: 4, by: 'incendiary', burn: { time: 2, dps: 9 } },
     visual: { effect: 'blast', light: 1, glow: 70, pool: 44, flash: 60, smoke: true, shape: 'canister' },
   },
   javelin: {
     name: 'Javelin', by: 'claw', momentum: 2100, launchSpeed: 2100, drop: 30, life: 0.7, through: true, width: 8, shove: 90,
-    power: 150, blast: 18, force: 120, pierce: 0, burn: null,
+    power: 195, blast: 18, force: 120, pierce: 0, burn: null,
     visual: { effect: 'slash', light: 6, glow: 80, pool: 44, flash: 40, shape: 'javelin' },
   },
   pellet: { // gone after a few steps
     name: 'Pellet', by: 'bullet', momentum: 1250, launchSpeed: 2300, drop: 0, life: 0.13,
-    power: 44, blast: 12, force: 90, pierce: 0, burn: null,
+    power: 40, blast: 12, force: 90, pierce: 0, burn: null,
     visual: { effect: 'small', light: 1, glow: 60, pool: 40, flash: 54, rays: [[26, 6, 2, '#e46b26'], [10, 0, 2, '#fffaeb']] },
   },
   flame: {
-    name: 'Flame', by: 'incendiary', momentum: 60, reload: 0.06, launchSpeed: 820, drop: -40, life: 0.34,
-    power: 15, blast: 24, force: 20, pierce: 0, burn: { time: 3.5, dps: 11 },
+    name: 'Flame', by: 'incendiary', momentum: 60, reload: 0.06, launchSpeed: 820, drop: -40, life: 0.47,
+    power: 28, blast: 24, force: 20, pierce: 0, burn: { time: 3.5, dps: 11 },
     visual: { effect: 'flame', light: 1, glow: 70, pool: 54, flash: 0, rays: [], burns: true },
   },
   dart: {
     name: 'Dart', by: 'bullet', momentum: 0, launchSpeed: 1900, drop: 0, life: 0.5,
-    power: 15, blast: 12, force: 20, pierce: 0, burn: null,
+    power: 19, blast: 12, force: 20, pierce: 0, burn: null,
     visual: { effect: 'small', light: 6, glow: 34, pool: 22, flash: 26, rays: [[14, 3, 1, '#37a5cd'], [5, 0, 2, '#ffffff']] },
   },
   // The shots of a gunner: slow enough to step out of their way.
