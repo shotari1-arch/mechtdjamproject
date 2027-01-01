@@ -4,11 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>mechtdjamproject</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <canvas id="game"></canvas>
-<div id="hud" class="overlay"></div>
+<div id="hud" class="overlay">
+  <div id="slots">
+    <div class="slot-row"><span class="slot-label">L ARM</span><div class="slot-bar"><div class="slot-fill" id="slot-leftArm"></div></div></div>
+    <div class="slot-row"><span class="slot-label">R ARM</span><div class="slot-bar"><div class="slot-fill" id="slot-rightArm"></div></div></div>
+    <div class="slot-row"><span class="slot-label">TORSO</span><div class="slot-bar"><div class="slot-fill" id="slot-torso"></div></div></div>
+    <div class="slot-row"><span class="slot-label">LEGS</span><div class="slot-bar"><div class="slot-fill" id="slot-legs"></div></div></div>
+    <div class="slot-row"><span class="slot-label">BOOST</span><div class="slot-bar"><div class="slot-fill" id="slot-booster"></div></div></div>
+    <div class="slot-row"><span class="slot-label">ENERGY</span><div class="slot-bar"><div class="slot-fill energy" id="energy-fill"></div></div></div>
+  </div>
+  <div id="kills">KILLS <span id="kills-value">0</span></div>
+  <div id="hint">WASD move / jump &middot; mouse aim &middot; LMB rifle &middot; RMB maul (clash) &middot; Shift/Space dash &middot; R restart</div>
+</div>
 <div id="intel" class="overlay hidden"></div>
 <div id="garage" class="overlay hidden"></div>
 <div id="end-screen" class="overlay hidden"></div>
