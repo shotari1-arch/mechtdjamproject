@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { PRESETS, ENERGY } from '../src/data/kits.js';
 import { BODY_STEP } from '../src/data/rig.js';
-import { applyKit, createBody, stepBody } from '../src/sim/body/body.js';
+import { applyKit, createBody, stepBody, viewPose } from '../src/sim/body/body.js';
 import { dash, setHover } from '../src/sim/body/flight.js';
 import { applyHit, getUp, knockDown } from '../src/sim/body/hits.js';
 import { airborne } from '../src/sim/body/status.js';
@@ -106,4 +106,11 @@ const takeEvents = (b, type) => b.events.filter(e => e.type === type);
   check('the wreck lies on the ground in one piece', b.base === 'wreck' && J.chest.y > -90 && Math.abs(thigh - b.len.thigh) < 2);
   getUp(b); steps(b, 180);
   check('the mech gets up', b.base === 'ground' && b.pose.head.y < -130);
+}
+{ // The renderer's pose lies between two steps and never touches the body.
+  const b = stand();
+  b.orders.move = 1; steps(b, 60);
+  const before = JSON.stringify([b.pose, b.prev]), v = viewPose(b, 0.5, {});
+  check('the view pose is interpolated without writing to the body', JSON.stringify([b.pose, b.prev]) === before &&
+    Math.abs(v.mid.x - (b.pose.mid.x + b.prev.mid.x) / 2) < 1e-9 && b.pose.mid.x !== b.prev.mid.x);
 }

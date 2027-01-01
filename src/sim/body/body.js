@@ -26,7 +26,7 @@ export function createBody({ kit, x = 0, facing = 1, world }) {
   const body = {
     H: BODY_HEIGHT, world, facing, events: [],
     orders: { move: 0, up: false, down: false }, disabled: { legs: false, thrusters: false },
-    pose: joints(), prev: joints(), view: joints(),
+    pose: joints(), prev: joints(),
   };
   setKit(body, kit);
   teleport(body, x);
@@ -128,11 +128,11 @@ export function stepBody(body, h) {
   if (body.freeze <= 0) stepSalvo(body, h); // the salvo resumes on the step that ends a hit-stop
 }
 
-// Joints between the last two steps, for rendering.
-export function viewPose(body, alpha) {
+// Joints between the last two steps, written into `out`: the renderer keeps its own pose and only reads the body.
+export function viewPose(body, alpha, out) {
   for (const j of JOINTS) {
-    const a = body.prev[j], b = body.pose[j], v = body.view[j];
+    const a = body.prev[j], b = body.pose[j], v = out[j] || (out[j] = { x: 0, y: 0 });
     v.x = lerp(a.x, b.x, alpha); v.y = lerp(a.y, b.y, alpha);
   }
-  return body.view;
+  return out;
 }

@@ -19,6 +19,7 @@ const FLAT = { surface: () => 0, solid: () => null, hurt: () => false };
 
 export function createWorkshop(look) {
   const w = { open: false, assembled: false, walking: false, wear: 0, mode: 0, mouse: null, draw, show };
+  const pose = {};
   let body = null, frame = null, list = [], t = 0, rest = 0, mix = 0, buffer = null;
 
   function show(open) { w.open = open; if (open) { mix = 0; w.assembled = false; t = 0; } }
@@ -57,7 +58,7 @@ export function createWorkshop(look) {
     const e = mix * mix * (3 - 2 * mix);
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = css('#111523'); g.fillRect(0, 0, bw, bh); g.fillStyle = css('#272b38');
     for (let y = my % 16; y < bh; y += 16) for (let x = mx % 16; x < bw; x += 16) g.fillRect(x, y, 1, 1);
-    const V = viewPose(body, rest / STEP), ox = R(body.x * SCALE) - mx, oy = -my, m = w.mouse;
+    const V = viewPose(body, rest / STEP, pose), ox = R(body.x * SCALE) - mx, oy = -my, m = w.mouse;
     const lx = m ? m.x / cam.scale : mx - 90 + Math.sin(t) * 60, ly = m ? m.y / cam.scale : my - 150, lamp = [{ x: lx, y: ly, z: 30, r: 190, power: 1.25, kind: 1 }];
     g.fillStyle = css('#2c5c6b'); g.fillRect(mx - 120, my, 240, 2); g.fillStyle = '#07080f'; g.fillRect(mx - 120, my + 2, 240, 3); g.fillStyle = css('#3f807a');
     for (let i = 0; i < 9; i++) g.fillRect(mx - 120 + ((i * 30 - R(body.x * SCALE)) % 240 + 240) % 240, my, 8, 2);

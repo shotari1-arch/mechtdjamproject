@@ -28,7 +28,7 @@ const MECH_LIGHTS = 6, ENEMY_LIGHTS = 3;
 
 export function createRenderer(canvas) {
   const g = canvas.getContext('2d', { alpha: false }), look = { paint: 'bone', skeleton: false, zoom: defaultZoom(window.innerHeight) };
-  const figure = new FigureBuffer(272, 244), small = new FigureBuffer(68, 68), sieves = {}, workshop = createWorkshop(look), magnify = createMagnifier(canvas);
+  const figure = new FigureBuffer(272, 244), small = new FigureBuffer(68, 68), sieves = {}, pose = {}, workshop = createWorkshop(look), magnify = createMagnifier(canvas);
   let cam = null, fx = null, city = null, lamps = null, stamps = null, frames = 0;
 
   function resize() {
@@ -51,7 +51,7 @@ export function createRenderer(canvas) {
   };
 
   function drawMech(state, L, glow, alpha) {
-    const { mech } = state, body = mech.body, V = viewPose(body, alpha), x = body.pose.mid.x * SCALE, y = body.pose.mid.y * SCALE, lights = lightsNear(L, x, y, MECH_LIGHTS), wear = {};
+    const { mech } = state, body = mech.body, V = viewPose(body, alpha, pose), x = body.pose.mid.x * SCALE, y = body.pose.mid.y * SCALE, lights = lightsNear(L, x, y, MECH_LIGHTS), wear = {};
     for (const k in SLOT_OF) { const s = mech.slots[SLOT_OF[k]]; wear[k] = 1 - s.hp / s.maxHp; }
     for (const i of [1, 0]) {
       const a = V['ankle' + i], ground = groundAt(body, a.x);
@@ -106,7 +106,7 @@ export function createRenderer(canvas) {
     for (const e of state.enemies) drawEnemyMarks(g, glow, e, fx.time, x0, x1);
     drawFires(glow, fx.fires, fx.time, x0, x1, true); drawProjectiles(glow, state.projectiles, true); drawClouds(glow, fx.clouds, x0, x1, 2); drawParticles(glow, fx.particles.list, true); drawFlashes(glow, fx.flashes);
     toScreen(g); bloom(g, glow, w, h);
-    if (look.skeleton) drawSkeleton(g, state.mech.body.view, kx, ky);
+    if (look.skeleton) drawSkeleton(g, pose, kx, ky);
     drawArrow(g, cam, state); drawCrosshair(g, cam, state, fx.time);
   }
 
