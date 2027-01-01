@@ -44,6 +44,7 @@ export function createState(previousInput = null) {
     mech: null,        // created by sim/mech.js spawnMech()
     grid: null,        // created by sim/buildings.js buildStreet()
     enemies: [],
+    wrecks: [],        // what the dead left, oldest first, see sim/wrecks.js
     projectiles: [],   // pooled by sim/projectiles.js initProjectiles()
     debris: [],        // FallingDebris from sim/buildings.js
     pendingBooms: [],  // scheduled EXPLOSIVE detonations { col, row, t }

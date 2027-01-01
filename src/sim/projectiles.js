@@ -7,6 +7,7 @@ import { damageCell, isSolid, colAtX, rowAtY, CELL, cellLeftX, cellTopY } from '
 import { eliteInClashWindow, triggerClash } from './clash.js';
 import { hurtEnemy, ignite } from './hurt.js';
 import { shootMech } from './mechHurt.js';
+import { hasParts, partAt, targetsOf } from './parts.js';
 
 const POOL_SIZE = 160;
 
@@ -72,13 +73,14 @@ const armorOf = (e, pierce) => {
   return a + (1 - a) * pierce;
 };
 
-// A hit on an enemy. Inside the clash window a canClash weapon launches it.
+// A hit on an enemy, on the part it meets. Inside the clash window a canClash weapon launches it.
 function strike(state, p, e, type, damage) {
   const n = Math.hypot(p.vx, p.vy) || 1, dx = p.vx / n, dy = p.vy / n;
   if (p.canClash && eliteInClashWindow(e)) triggerClash(state, e, Math.sign(p.vx) || 1, p.clashBonusKnockback);
   else state.events.push({ type: 'HIT_ENEMY', x: p.x, y: p.y, kind: e.kind, enemy: e, by: type.by, dx, dy });
-  hurtEnemy(e, damage * armorOf(e, type.pierce), type.by, dx, dy);
-  if (type.burn) ignite(e, type.burn, type.by);
+  const part = hasParts(e) ? partAt(e, p.x, p.y) : null;
+  hurtEnemy(state, e, damage * armorOf(e, type.pierce), { by: type.by, dx, dy, x: p.x, y: p.y, part });
+  if (type.burn) ignite(e, type.burn, type.by, part);
 }
 
 // The impact: cells lose health linearly to zero at the radius; the enemy hit
@@ -103,8 +105,10 @@ function explode(state, p, victim) {
   if (victim) strike(state, p, victim, type, type.power * E.direct * E.enemies);
   for (const e of state.enemies) {
     if (e === victim || e.hp <= 0) continue;
-    const d = Math.hypot(e.x - x, e.y - e.h / 2 - y), reach = R * E.splashRadius;
-    if (d < reach) hurtEnemy(e, type.power * E.splash * E.enemies * (1 - d / reach) * armorOf(e, type.pierce), type.by, e.x - x, e.y - e.h / 2 - y);
+    for (const t of targetsOf(e)) {
+      const dx = t.x - x, dy = t.y - y, d = Math.hypot(dx, dy), reach = R * E.splashRadius;
+      if (d < reach) hurtEnemy(state, e, type.power * E.splash * E.enemies * (1 - d / reach) * armorOf(e, type.pierce), { by: type.by, dx, dy, ...t });
+    }
   }
 }
 

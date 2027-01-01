@@ -7,6 +7,7 @@
 import { SANDBOX, SANDBOX_LAYOUT } from '../data/waves.js';
 import { BLAST } from '../data/tuning.js';
 import { hurtEnemy } from './hurt.js';
+import { targetsOf } from './parts.js';
 
 export const CELL = 28;
 export const MAT_FRAME = 1;
@@ -189,8 +190,10 @@ function detonate(state, col, row) {
   }
   for (const e of state.enemies) {
     if (e.hp <= 0) continue;
-    const dx = e.x - cx, dy = (e.y - e.h / 2) - cy;
-    if (dx * dx + dy * dy <= BLAST.radius * BLAST.radius) hurtEnemy(e, BLAST.enemyDamage, 'blast', dx, dy);
+    for (const t of targetsOf(e)) {
+      const dx = t.x - cx, dy = t.y - cy;
+      if (dx * dx + dy * dy <= BLAST.radius * BLAST.radius) hurtEnemy(state, e, BLAST.enemyDamage, { by: 'blast', dx, dy, ...t });
+    }
   }
 }
 
@@ -266,7 +269,7 @@ export function updateBuildings(state, dt) {
       if (e.hp <= 0 || d.hits.has(e)) continue;
       if (e.x + e.w / 2 > d.x && e.x - e.w / 2 < d.x + CELL &&
           e.y > d.y && e.y - e.h < d.y + CELL) {
-        hurtEnemy(e, debrisDamage(d.height), 'crush', 0, 1);
+        hurtEnemy(state, e, debrisDamage(d.height), { by: 'crush', dy: 1, x: d.x + CELL / 2, y: Math.min(e.y, d.y + CELL) });
         d.hits.add(e);
         state.events.push({ type: 'DEBRIS_HIT', x: e.x, y: e.y - e.h / 2 });
       }

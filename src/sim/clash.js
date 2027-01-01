@@ -18,7 +18,7 @@ export function triggerClash(state, elite, dirX, knockback) {
   if (intact.length > 0) {
     const lost = intact[(Math.random() * intact.length) | 0];
     lost.broken = true;
-    hurtEnemy(elite, ENEMIES[elite.id].clashPartDamage, 'crush', dirX, 0);
+    hurtEnemy(state, elite, ENEMIES[elite.id].clashPartDamage, { by: 'crush', dx: dirX });
     state.events.push({ type: 'PART_LOST', x: elite.x, y: elite.y - elite.h / 2, part: lost.id, enemy: elite, dx: dirX });
   } else elite.doomed = true;
   elite.state = 'launched';

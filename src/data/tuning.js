@@ -13,6 +13,8 @@ export const CLASH = {
 
 export const BLAST = { delay: 0.08, cellDamage: 90, enemyDamage: 45, radius: 56 };
 
+export const WRECKS = { limit: 24 }; // on the field at once, both sides together; each one is a picture to draw
+
 export const DIRECTOR = {
   maxFodder: 15, fodderInterval: 1.5, initialFodder: 3, fodderSpacing: 55, spawnJitter: 60,
   eliteInterval: 18, firstElite: 7,

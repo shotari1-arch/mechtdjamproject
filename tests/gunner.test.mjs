@@ -88,7 +88,7 @@ check('the hit shoves the mech', shotAt(95).s.mech.x < sandbox().mech.x - 0.5);
   spawnFodder(s, s.mech.x + 80);
   spawnProjectile(s, 'slug', s.mech.x + 160, s.grid.groundY - 30, Math.PI, {}, { hostile: true });
   const events = run(s, 30);
-  check('it flies through its own horde', count(events, 'HIT_ENEMY') === 0 && count(events, 'MECH_HIT') === 1 && s.enemies[0].hp === ENEMIES.fodder.hp);
+  check('it flies through its own horde', count(events, 'HIT_ENEMY') === 0 && count(events, 'MECH_HIT') === 1 && s.enemies[0].parts.every(p => p.hp === p.maxHp));
   s.enemies.length = 0;
   spawnProjectile(s, 'shell', s.mech.x, s.grid.groundY - 60, 0);
   check('the shots of the mech do not hit itself', count(run(s, 20), 'MECH_HIT') === 0);

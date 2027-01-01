@@ -40,7 +40,7 @@ for (const kind in PROJECTILES) {
   check('a shell opens a wall wider than plasma', hole('shell') > hole('plasma') && hole('plasma') >= 1);
 }
 for (const kind in PROJECTILES) {
-  const { events } = shoot(kind, s => { spawnFodder(s, s.mech.x + 200); s.enemies[0].hp = 1; });
+  const { events } = shoot(kind, s => { spawnFodder(s, s.mech.x + 200); for (const p of s.enemies[0].parts) p.hp = p.vital ? 1 : p.hp; });
   const death = events.find(e => e.type === 'DEATH');
   check(`${kind}: a kill tells what killed`, death && death.by === PROJECTILES[kind].by && death.enemy && death.dx > 0);
 }

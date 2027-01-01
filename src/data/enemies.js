@@ -1,5 +1,5 @@
 // data/enemies.js - enemies: fodder, elite archetypes, the boss.
-// Fodder: dark silhouettes with glowing implants (never bare stick figures).
+// Fodder: small frames of three parts that take hits on their own. Its figure: data/fodderFigure.js.
 // Elites: machine parts as loot; boss: phases driven by destroyed parts (separate spec in the design doc).
 // visual: one color per material, in the order of data/paints.js.
 // Slice scope: one fodder type and two elite archetypes. Stats only, no logic.
@@ -14,9 +14,17 @@ const ELITE = {
 
 export const ENEMIES = {
   fodder: {
-    id: 'fodder', name: 'Husk', hp: 30, speed: 62, w: 30, h: 44,
+    id: 'fodder', name: 'Husk', speed: 62, w: 30, h: 44,
+    // zones: boxes [left, top, right, bottom] from the feet, facing right; where two are equally near, the first part
+    // takes the hit. vital: its HP is the life of the whole. sinks: how far the body comes down without it.
+    // The torso's second zone is the head: as the zone of a part of its own it splits off.
+    parts: [
+      { id: 'arms', name: 'Claws', hp: 20, zones: [[2, -30, 15, -15]] },
+      { id: 'legs', name: 'Legs', hp: 20, sinks: 13, zones: [[-15, -15, 15, 0]] },
+      { id: 'torso', name: 'Torso', hp: 30, vital: true, zones: [[-15, -38, 2, -15], [0, -44, 15, -30]] },
+    ],
     gnawDamage: 7, gnawInterval: 0.45, contactDamage: 5, contactInterval: 0.8,
-    visual: { flame: 'ice', colors: ['#272b38', '#37436c', '#1a272b', '#4d4b57', '#68849f', '#3fcbe4', '#111523', '#2c5c6b', '#1b3d53', '#84e1ed'] },
+    visual: { flame: 'ember', colors: ['#be2e1c', '#802318', '#231415', '#4d4b57', '#98a2ae', '#ffd76a', '#111523', '#a14e2f', '#5f1c15', '#efdc9f'] },
   },
   mauler: {
     ...ELITE, id: 'mauler', name: 'Mauler', hp: 220, speed: 118, w: 52, h: 84,

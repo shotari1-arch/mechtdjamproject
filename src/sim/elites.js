@@ -97,7 +97,7 @@ export function updateElite(state, e, dt) {
       const { col, row } = impactArea(state.grid, e, res);
       state.events.push({ type: 'IMPACT', x: e.x, y: e.y - e.h / 2 });
       destroyArea2x2(state, col, row);
-      hurtEnemy(e, e.doomed ? e.hp : d.launchedImpactDamage, 'crush', Math.sign(e.vx || res.wallDir), 0);
+      hurtEnemy(state, e, e.doomed ? e.hp : d.launchedImpactDamage, { by: 'crush', dx: Math.sign(e.vx || res.wallDir) });
       e.launchedTimer = 0;
       e.state = 'recover'; e.stateT = 0;
       e.vx = 0;
