@@ -34,7 +34,9 @@ const untouched = (e, ...ids) => ids.every(id => part(e, id).hp === part(e, id).
 for (const [id, from, height] of [['legs', 'front', 7], ['arms', 'front', 22], ['torso', 'front', 38], ['torso', 'behind', 24], ['legs', 'behind', 7]]) {
   const { s, e } = field(), dir = from === 'front' ? 1 : -1; // fodder faces left
   spawnProjectile(s, 'rocket', e.x - dir * 60, GROUND - height, dir > 0 ? 0 : Math.PI);
-  const events = run(s, 20), hit = events.filter(v => v.type === 'PART_HIT');
+  const events = []; // up to the hit: without legs the torso runs down afterwards
+  for (let i = 0; i < 20 && !count(events, 'PART_HIT'); i++) events.push(...run(s, 1));
+  const hit = events.filter(v => v.type === 'PART_HIT');
   check(`a rocket from ${from} at height ${height} reaches the ${id} alone`, hit.length === 1 && hit[0].part === id && part(e, id).hp < part(e, id).maxHp && untouched(e, ...F.parts.map(p => p.id).filter(k => k !== id)));
   check('with the kind of damage of its projectile', hit[0].by === 'blast' && hit[0].dx * dir > 0.9);
 }
@@ -50,7 +52,8 @@ for (const [id, from, height] of [['legs', 'front', 7], ['arms', 'front', 22], [
   spawnProjectile(s, 'plasma', e.x - 60, GROUND - 7, 0);
   const events = run(s, 200), lost = events.filter(v => v.type === 'PART_LOST');
   check('plasma breaks a part as plasma', lost.length === 1 && lost[0].part === 'legs' && lost[0].by === 'plasma');
-  check('and what burns on goes to the torso', part(e, 'torso').hp < part(e, 'torso').maxHp && untouched(e, 'arms'));
+  const torso = part(e, 'torso'), alone = torso.maxHp / F.runDown * 200 / 60; // what it loses without the fire
+  check('and what burns on goes to the torso', torso.hp < torso.maxHp - alone - 1 && untouched(e, 'arms'));
   check('burning alone is not a hit', count(events, 'PART_HIT') === 1);
 }
 { // A blast next to it reaches every part, each by its own distance.
@@ -79,8 +82,7 @@ for (const [id, from, height] of [['legs', 'front', 7], ['arms', 'front', 22], [
   check('without legs it stays where it is', e.x === x && e.hp > 0 && count(run(s, 10), 'DEATH') === 0);
   check('and lies lower', e.h < h && e.y === GROUND);
   spawnProjectile(s, 'rocket', e.x - 60, GROUND - 38, 0);
-  run(s, 8);
-  check('a shot at its old height flies over it', e.parts.every(p => p.broken || p.hp === p.maxHp));
+  check('a shot at its old height flies over it', count(run(s, 8), 'PART_HIT') === 0);
   const mech = Object.values(s.mech.slots), total = () => mech.reduce((n, q) => n + q.hp, 0), before = total();
   placeMech(s, e.x - 20); run(s, 5);
   check('its arms still strike whoever is close', total() === before - F.contactDamage);
@@ -111,7 +113,7 @@ for (const [id, from, height] of [['legs', 'front', 7], ['arms', 'front', 22], [
 
 { // without legs it runs down by itself, so that it does not hold a place in the horde forever
   const { s, e } = field(), other = (spawnFodder(s, 1500), s.enemies[1]);
-  lose(s, e, 'legs', 'plasma');
+  lose(s, e, 'legs', 'plasma'); s.events.length = 0;
   const events = run(s, F.runDown * 60 - 30), torso = part(e, 'torso');
   check('without legs its torso runs down slowly', e.hp > 0 && torso.hp < torso.maxHp * 0.2 && count(events, 'PART_HIT') === 0);
   const death = run(s, 40).filter(v => v.type === 'DEATH');
