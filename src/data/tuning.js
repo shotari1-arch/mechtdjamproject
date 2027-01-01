@@ -11,7 +11,11 @@ export const MASS = {
 export const MOVEMENT = {
   fallCap: 1450,
   fastFall: 1.9,           // gravity multiplier while S is held
-  hoverAccel: 2400,
+  thrustAccel: 4000,       // ascent and hover; must beat gravity (2100) with room to spare
+  hoverStiffness: 2.4,     // px/s of correction per px below or above the held altitude
+  airSpeedFactor: 1.5,     // the jets carry the mech faster than its legs
+  airAccel: 1400,
+  airGlide: 140,           // slow-down in the air without input
   brokenLegsSpeed: 0.35,
   skidFactor: 1.35,        // above this multiple of the walk speed the feet slide
   dashBuffer: 0.14,        // a dash pressed this long before it is possible still fires

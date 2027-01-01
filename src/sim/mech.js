@@ -57,7 +57,7 @@ export function spawnMech(state) {
   for (const k of SLOT_KEYS) mass += slots[k].part.mass;
   state.mech = {
     x: SANDBOX.mechStartX, y: SANDBOX.groundY, vx: 0, vy: 0, w: 40, h: 92,
-    facing: 1, aim: 0, grounded: true, boosting: false,
+    facing: 1, aim: 0, grounded: true, boosting: false, hovering: false, hoverY: null,
     energy: partById('ion-booster').stats.energy,
     overheated: false, moveLock: 0, landLock: 0,
     dashTimer: 0, dashCd: 0, dashBuffer: 0, dashDirX: 1, dashDirY: 0,
@@ -108,6 +108,28 @@ function approach(v, target, delta) {
   return v;
 }
 
+// Booster flight. W ascends: thrust only tops up the climb, so it never brakes a
+// jump. Hover (toggle) first sheds vertical speed, then holds that altitude.
+function thrust(state, mech, input, dt) {
+  const booster = mech.slots.booster, stats = booster.part.stats;
+  const able = !mech.grounded && !booster.broken && !mech.overheated && !state.defeat;
+  mech.boosting = false;
+  if (input.hoverPressed) { mech.hovering = !mech.hovering; mech.hoverY = null; }
+  if (!able || input.up || input.down) mech.hovering = false;
+  if (able && input.up && mech.vy > -stats.ascendVel) {
+    mech.vy = approach(mech.vy, -stats.ascendVel, MOVEMENT.thrustAccel * dt);
+    spendEnergy(state, mech, stats.ascendDrain * dt);
+    mech.boosting = true;
+  } else if (mech.hovering) {
+    if (mech.hoverY === null && Math.abs(mech.vy) < 40) mech.hoverY = mech.y;
+    const drift = mech.hoverY === null ? 0 : mech.hoverY - mech.y;
+    const climb = Math.max(-stats.ascendVel, Math.min(stats.ascendVel, drift * MOVEMENT.hoverStiffness));
+    mech.vy = approach(mech.vy, climb, MOVEMENT.thrustAccel * dt);
+    spendEnergy(state, mech, stats.hoverDrain * dt);
+    mech.boosting = true;
+  }
+}
+
 export function updateMech(state, dt) {
   const mech = state.mech;
   if (!mech) return;
@@ -141,6 +163,7 @@ export function updateMech(state, dt) {
   if (mech.dashBuffer > 0 && !state.defeat && !absorbing && !booster.broken && !mech.overheated && mech.dashCd <= 0 && mech.energy >= boostStats.dashCost) {
     spendEnergy(state, mech, boostStats.dashCost);
     mech.dashBuffer = 0;
+    mech.hoverY = null; // a hover re-anchors where the dash ends
     mech.dashTimer = boostStats.dashTime;
     mech.dashCd = dashCooldownForMass(mech.mass);
     const len = Math.hypot(Math.cos(mech.aim), Math.sin(mech.aim)) || 1;
@@ -159,7 +182,16 @@ export function updateMech(state, dt) {
   } else {
     const locked = mech.moveLock > 0; // heavy-landing recovery: no drive, no jump
     const dir = locked ? 0 : (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    mech.vx = approach(mech.vx, dir * walkSpeed, legStats.accel * dt);
+    if (mech.grounded) {
+      mech.vx = approach(mech.vx, dir * walkSpeed, legStats.accel * dt);
+    } else {
+      // In the air momentum carries on; only speed above the jets' limit is shed quickly.
+      const limit = walkSpeed * MOVEMENT.airSpeedFactor;
+      const over = Math.abs(mech.vx) > limit;
+      const target = over && !dir ? Math.sign(mech.vx) * limit : dir * limit;
+      const rate = over ? legStats.accel : dir ? MOVEMENT.airAccel : MOVEMENT.airGlide;
+      mech.vx = approach(mech.vx, target, rate * dt);
+    }
     // Jump (W edge). Broken legs: no jump.
     if (input.jumpPressed && mech.grounded && !legs.broken && !locked) {
       mech.vy = -legStats.jumpVel;
@@ -168,14 +200,7 @@ export function updateMech(state, dt) {
     // Gravity, with S as fast-fall.
     mech.vy += g * dt * (input.down && !mech.grounded ? MOVEMENT.fastFall : 1);
     if (mech.vy > MOVEMENT.fallCap) mech.vy = MOVEMENT.fallCap;
-    // Hover: hold W airborne with a working, non-overheated booster.
-    // Note: this is an ascend control, not an altitude hold (see report notes).
-    mech.boosting = false;
-    if (input.up && !mech.grounded && !booster.broken && !mech.overheated && mech.energy > 0) {
-      mech.vy = approach(mech.vy, -boostStats.hoverVel, MOVEMENT.hoverAccel * dt);
-      spendEnergy(state, mech, boostStats.hoverDrain * dt);
-      mech.boosting = true;
-    }
+    thrust(state, mech, input, dt);
   }
   if (mech.grounded) mech.energy = Math.min(boostStats.energy, mech.energy + boostStats.regen * dt);
 

@@ -11,14 +11,14 @@ export const PHASES = Object.freeze({
 export function createInput() {
   return {
     left: false, right: false, up: false, down: false,
-    jumpPressed: false, dashPressed: false, restartPressed: false,
+    jumpPressed: false, dashPressed: false, hoverPressed: false, restartPressed: false,
     fireL: false, fireR: false,
     mouseX: 0, mouseY: 0, mouseWorldX: 0, mouseWorldY: 0,
   };
 }
 
 const HELD = ['left', 'right', 'up', 'down', 'fireL', 'fireR'];
-const PRESSED = ['jumpPressed', 'dashPressed', 'restartPressed'];
+const PRESSED = ['jumpPressed', 'dashPressed', 'hoverPressed', 'restartPressed'];
 
 // Focus loss: key-up events will not arrive, so let go of everything.
 export function releaseHeldInput(input) {

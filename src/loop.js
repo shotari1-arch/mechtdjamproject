@@ -16,6 +16,7 @@ export function stepSim(state, dt) {
   // Edge-triggered inputs are consumed by the first step that sees them.
   state.input.jumpPressed = false;
   state.input.dashPressed = false;
+  state.input.hoverPressed = false;
 }
 
 // Runs every whole step that fits in `acc` seconds and returns the unspent time.

@@ -30,6 +30,7 @@ Target full-run length: 34-38 minutes (waves scale from ~1.5 min to ~4 min).
 
 - WASD: move / climb. Mouse: aim. Left mouse: fire/use arm weapon.
 - Shift or Space: dash in the movement/aim direction (clash window tool, booster-dependent).
+- W held in the air: ascend. E in the air: hover at the current altitude (W, S or E again ends it).
 - The mech can stand on rooftops. Heavy landings damage the cells underneath.
 
 ## 5. The mech - 5 slots, loss of function

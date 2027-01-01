@@ -42,6 +42,7 @@ window.addEventListener('keydown', (e) => {
     state.input.dashPressed = true;
     if (e.code === 'Space') e.preventDefault();
   }
+  if (e.code === 'KeyE' && !e.repeat) state.input.hoverPressed = true;
   if (e.code === 'KeyR' && !e.repeat) state.input.restartPressed = true;
 });
 window.addEventListener('keyup', (e) => {

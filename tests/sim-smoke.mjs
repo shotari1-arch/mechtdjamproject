@@ -168,6 +168,7 @@ await import('./landing.test.mjs');
 await import('./camera.test.mjs');
 await import('./loop.test.mjs');
 await import('./mass.test.mjs');
+await import('./flight.test.mjs');
 await import('./world.test.mjs');
 await import('./data-contract.test.mjs');
 
