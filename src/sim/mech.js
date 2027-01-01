@@ -108,6 +108,35 @@ function approach(v, target, delta) {
   return v;
 }
 
+// Dash direction: the held movement keys, or the aim when none are held.
+function setDashDirection(mech, input) {
+  let x = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  let y = (input.down && !mech.grounded ? 1 : 0) - (input.up ? 1 : 0);
+  if (x === 0 && y === 0) { x = Math.cos(mech.aim); y = Math.sin(mech.aim); }
+  const len = Math.hypot(x, y);
+  mech.dashDirX = x / len;
+  mech.dashDirY = y / len;
+}
+
+// Dash: Shift or Space, booster-dependent. It may be started on less energy than
+// it costs - at the price of an overheat.
+function tryDash(state, mech, input, dt) {
+  const booster = mech.slots.booster, stats = booster.part.stats;
+  if (input.dashPressed) mech.dashBuffer = MOVEMENT.dashBuffer;
+  if (mech.dashBuffer <= 0) return;
+  mech.dashBuffer -= dt;
+  const absorbing = mech.moveLock > mech.landLock * (1 - LANDING.dashAfter);
+  const able = !state.defeat && !absorbing && !booster.broken && !mech.overheated;
+  if (!able || mech.dashCd > 0 || mech.energy < stats.dashMinEnergy) return;
+  spendEnergy(state, mech, stats.dashCost);
+  mech.dashBuffer = 0;
+  mech.hoverY = null; // a hover re-anchors where the dash ends
+  mech.dashTimer = stats.dashTime;
+  mech.dashCd = dashCooldownForMass(mech.mass);
+  setDashDirection(mech, input);
+  state.events.push({ type: 'DASH', x: mech.x, y: mech.y - mech.h / 2 });
+}
+
 // Booster flight. W ascends: thrust only tops up the climb, so it never brakes a
 // jump. Hover (toggle) first sheds vertical speed, then holds that altitude.
 function thrust(state, mech, input, dt) {
@@ -156,23 +185,7 @@ export function updateMech(state, dt) {
     mech.facing = input.mouseWorldX >= mech.x ? 1 : -1;
   }
 
-  // Dash: Shift or Space, toward the aim direction, booster-dependent.
-  // The dash vector is the aim vector, so a dash is also a quick turn.
-  if (input.dashPressed) mech.dashBuffer = MOVEMENT.dashBuffer;
-  const absorbing = mech.moveLock > mech.landLock * (1 - LANDING.dashAfter);
-  if (mech.dashBuffer > 0 && !state.defeat && !absorbing && !booster.broken && !mech.overheated && mech.dashCd <= 0 && mech.energy >= boostStats.dashCost) {
-    spendEnergy(state, mech, boostStats.dashCost);
-    mech.dashBuffer = 0;
-    mech.hoverY = null; // a hover re-anchors where the dash ends
-    mech.dashTimer = boostStats.dashTime;
-    mech.dashCd = dashCooldownForMass(mech.mass);
-    const len = Math.hypot(Math.cos(mech.aim), Math.sin(mech.aim)) || 1;
-    mech.dashDirX = Math.cos(mech.aim) / len;
-    mech.dashDirY = Math.sin(mech.aim) / len;
-    state.events.push({ type: 'DASH', x: mech.x, y: mech.y - mech.h / 2 });
-  }
-
-  if (mech.dashBuffer > 0) mech.dashBuffer -= dt;
+  tryDash(state, mech, input, dt);
 
   const walkSpeed = mech.walkSpeed * (legs.broken ? MOVEMENT.brokenLegsSpeed : 1);
   if (mech.dashTimer > 0) {

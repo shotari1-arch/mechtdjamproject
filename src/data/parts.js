@@ -38,7 +38,7 @@ export const PARTS = [
   },
   {
     id: 'ion-booster', name: 'Ion Booster', slot: 'booster', cost: 0, tier: 1, maxHp: 50, mass: 8,
-    stats: { energy: 100, dashCost: 24, dashImpulse: 56000, dashTime: 0.16, ascendVel: 250, ascendDrain: 30, hoverDrain: 18, regen: 46, overheatReset: 35 },
+    stats: { energy: 100, dashCost: 24, dashMinEnergy: 14.4, dashImpulse: 56000, dashTime: 0.16, ascendVel: 250, ascendDrain: 30, hoverDrain: 18, regen: 46, overheatReset: 35 },
     visual: { body: '#5d6d80', accent: '#7dd0ff', flame: '#7dd0ff' },
   },
 ];
