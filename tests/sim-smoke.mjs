@@ -1,7 +1,8 @@
-// tests/sim-smoke.mjs - headless Node test: building-collapse BFS + 12-wave economy simulation.
+// tests/sim-smoke.mjs - headless Node smoke suite for the simulation.
 // Run: node tests/sim-smoke.mjs
 // Covers: state factory, the support grid (the heart of the collapse system), the debris
-// damage formula, a headless sandbox run, and the clash -> launch -> building impact chain.
+// damage formula, a headless sandbox run, the clash -> launch -> building impact chain and
+// the mass model. The imported *.test.mjs suites cover one behavior area each.
 import { createState, PHASES } from '../src/state.js';
 import {
   createGrid, buildStreet, recomputeSupport, debrisDamage, isSolid, damageCell,
@@ -12,14 +13,7 @@ import {
 import { spawnInitial, spawnElite, updateEnemies } from '../src/sim/enemies.js';
 import { initProjectiles, updateCombat, triggerClash } from '../src/sim/combat.js';
 import { updateBuildings } from '../src/sim/buildings.js';
-
-const DT = 1 / 60;
-let passed = 0;
-function check(name, cond) {
-  if (!cond) throw new Error('FAILED: ' + name);
-  passed++;
-  console.log('ok -', name);
-}
+import { DT, check, counter } from './helpers.mjs';
 
 // --- State factory (original skeleton check) ---
 {
@@ -185,4 +179,6 @@ function countCells(s) {
   return n;
 }
 
-console.log(`smoke ok (${passed} checks)`);
+await import('./buildings.test.mjs');
+
+console.log(`smoke ok (${counter.passed} checks)`);

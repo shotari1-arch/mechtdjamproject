@@ -210,7 +210,8 @@ export function moveAndCollide(state, b, dt) {
   b.y += b.vy * dt;
   if (b.vy > 0) {
     const cL = colAtX(b.x - b.w / 2 + 1), cR = colAtX(b.x + b.w / 2 - 1);
-    const r = rowAtY(grid, b.y - 1);
+    // Probe at the feet line itself: a resting body sinks by less than 1 px per step.
+    const r = rowAtY(grid, b.y);
     for (let c = cL; c <= cR; c++) {
       if (isSolid(grid, c, r)) {
         b.y = cellTopY(grid, r);
