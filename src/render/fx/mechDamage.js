@@ -28,11 +28,8 @@ export const hostOf = fx => ({
   dust: (x, y, v) => fx.clouds.add(DUST, x * U, y * U, 0, -14, 5 + v / 60, 26, 0.6, 0.3),
 });
 
-// What the standing shield shows of every slot: left, 0..1 of its strength, and rise, the seconds since it came back.
-const fieldOf = ({ slots }) => Object.fromEntries(Object.keys(SLOTS).map(k => [k, { left: slots[k].shield / slots[k].maxShield, rise: SHIELD.rise }]));
-
 export function createFigure(state, fx) {
-  return { frame: state.mech.frame, leftArm: state.mech.leftArm, rightArm: state.mech.rightArm, list: partList(state.mech.frame, state.mech.leftArm, state.mech.rightArm), motion: createMotion(state.mech.frame, state.mech.leftArm, state.mech.rightArm), damage: new PartDamage(hostOf(fx)), shields: {}, field: fieldOf(state.mech), broke: {}, flash: 0, hits: 0 };
+  return { frame: state.mech.frame, leftArm: state.mech.leftArm, rightArm: state.mech.rightArm, list: partList(state.mech.frame, state.mech.leftArm, state.mech.rightArm), motion: createMotion(state.mech.frame, state.mech.leftArm, state.mech.rightArm), damage: new PartDamage(hostOf(fx)), shields: {}, broke: {}, flash: 0, hits: 0 };
 }
 
 // The end of the painted barrel of an arm in body units, unless it is still on its way up.
@@ -55,18 +52,18 @@ export function workArm({ motion }, e) {
 }
 // Lights the shield of the slot where the blow came from; the wave runs on over every other shield that is up. left: 0 = it
 // bursts. Returns the place in body units.
-function light(figure, body, slot, left, dx, dy) {
+function light(figure, { body, slots }, slot, left, dx, dy) {
   const at = spotOf(figure, body, slot, dx, dy), { mid } = body.pose;
   if (!at) return null;
-  const groups = left > 0 ? Object.keys(SLOTS).filter(k => k === slot || figure.field[k].left > 0).flatMap(k => SLOTS[k].groups) : SLOTS[slot].groups;
+  const groups = left > 0 ? Object.keys(SLOTS).filter(k => k === slot || slots[k].shield > 0).flatMap(k => SLOTS[k].groups) : SLOTS[slot].groups;
   figure.shields[slot] = { x: at.x, y: at.y, ox: at.x - mid.x * SCALE, oy: at.y - mid.y * SCALE, t: 0, left, groups, seed: figure.hits };
   return [at.x * U, at.y * U];
 }
 // e: MECH_HIT or SHIELD_BROKEN. A shield lights up, bare armor takes a mark. Returns where it landed, in body units.
 export function hitSlot(fx, e, state) {
   const { figure } = fx, { body } = state.mech;
-  if (e.type === 'SHIELD_BROKEN') return light(figure, body, e.slot, 0, e.dx, e.dy);
-  if (e.layer === 'shield') return e.left > 0 ? light(figure, body, e.slot, e.left, e.dx, e.dy) : null;
+  if (e.type === 'SHIELD_BROKEN') return light(figure, state.mech, e.slot, 0, e.dx, e.dy);
+  if (e.layer === 'shield') return e.left > 0 ? light(figure, state.mech, e.slot, e.left, e.dx, e.dy) : null;
   const at = spotOf(figure, body, e.slot, e.dx, e.dy);
   if (!at) return null;
   figure.damage.hit(e.by, at.placed, at.x, at.y, e.dx, e.dy, { part: at.part, whole: true });
@@ -95,7 +92,6 @@ export function stepFigure(fx, state, h) {
   motion.spin.forEach((a, i) => { motion.spin[i] = a + mech.slots[i ? 'rightArm' : 'leftArm'].spin * h * 46; });
   stepMotion(motion, mech.body, h);
   figure.flash = Math.max(0, figure.flash - h);
-  for (const k in SLOTS) { const f = figure.field[k], s = mech.slots[k]; f.rise = f.left <= 0 && s.shield > 0 ? 0 : f.rise + h; f.left = s.shield / s.maxShield; }
   for (const k in figure.shields) {
     const s = figure.shields[k];
     s.t += h; s.x = mid.x * SCALE + s.ox; s.y = mid.y * SCALE + s.oy; // it moves with the mech

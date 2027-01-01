@@ -11,13 +11,13 @@ export const REFERENCE_MASS = 67; // a build's mass ratio m = mass / REFERENCE_M
 // One set per machine, measured from its picture (data/rigs.js). knee: -1 bends backwards. flex: knee bend at rest [deg].
 // jump, walk: multipliers. pace: length of a step in time. spread: of the feet at rest. bulk: width of the limbs.
 export const LEGS = {
-  duelist: { name: 'Duelist', mass: 17, knee: 1, flex: 20, jump: 1.3, walk: 1.155, pace: 1.0, spread: 0, bulk: 1.77, bones: { thigh: .272, shin: .383, ankle: .020, foot: .030, heel: .020, toes: .020, hipHalf: .030 } },
-  gunslinger: { name: 'Gunslinger', mass: 21, knee: 1, flex: 20, jump: 0.95, walk: 0.47, pace: 0.82, spread: 0, bulk: 1.55, bones: { thigh: .229, shin: .258, ankle: .076, foot: .070, heel: .050, toes: .040, hipHalf: .030 } },
-  turbine: { name: 'Turbine', mass: 31, knee: 1, flex: 20, jump: 0.75, walk: 0.52, pace: 0.86, spread: 0, bulk: 1.63, bones: { thigh: .231, shin: .263, ankle: .087, foot: .070, heel: .050, toes: .040, hipHalf: .030 } },
-  incendiary: { name: 'Incendiary', mass: 25, knee: 1, flex: 20, jump: 0.9, walk: 0.48, pace: 0.8, spread: 0, bulk: 1.66, bones: { thigh: .247, shin: .233, ankle: .074, foot: .070, heel: .050, toes: .040, hipHalf: .030 } },
-  grasshopper: { name: 'Grasshopper', mass: 19, knee: 1, flex: 20, jump: 1.5, walk: 0.85, pace: .95, spread: 0, bulk: 1.79, bones: { thigh: .331, shin: .343, ankle: .020, foot: .030, heel: .020, toes: .020, hipHalf: .030 } },
-  carrier: { name: 'Carrier', mass: 18, knee: 1, flex: 20, jump: 1.2, walk: 1.201, pace: 1.04, spread: 0, bulk: 1.46, bones: { thigh: .241, shin: .372, ankle: .020, foot: .030, heel: .020, toes: .020, hipHalf: .030 } },
-  jump: { name: 'Jump', mass: 16, knee: 1, flex: 20, jump: 1.45, walk: 1.13, pace: 0.94, spread: 0, bulk: 1.78, bones: { thigh: .274, shin: .372, ankle: .020, foot: .030, heel: .020, toes: .020, hipHalf: .030 } },
+  duelist: { name: 'Duelist', mass: 17, knee: 1, flex: 20, jump: 1.3, walk: 1.62, pace: 1.0, spread: 0, bulk: 1.77, bones: { thigh: .272, shin: .383, ankle: .020, foot: .030, heel: .020, toes: .020, hipHalf: .030 } },
+  gunslinger: { name: 'Gunslinger', mass: 21, knee: 1, flex: 20, jump: 0.95, walk: 0.88, pace: 0.82, spread: 0, bulk: 1.55, bones: { thigh: .229, shin: .258, ankle: .076, foot: .070, heel: .050, toes: .040, hipHalf: .030 } },
+  turbine: { name: 'Turbine', mass: 31, knee: 1, flex: 20, jump: 0.75, walk: 0.93, pace: 0.86, spread: 0, bulk: 1.63, bones: { thigh: .231, shin: .263, ankle: .087, foot: .070, heel: .050, toes: .040, hipHalf: .030 } },
+  incendiary: { name: 'Incendiary', mass: 25, knee: 1, flex: 20, jump: 0.9, walk: 0.89, pace: 0.8, spread: 0, bulk: 1.66, bones: { thigh: .247, shin: .233, ankle: .074, foot: .070, heel: .050, toes: .040, hipHalf: .030 } },
+  grasshopper: { name: 'Grasshopper', mass: 19, knee: 1, flex: 20, jump: 1.5, walk: 1.4, pace: .95, spread: 0, bulk: 1.79, bones: { thigh: .331, shin: .343, ankle: .020, foot: .030, heel: .020, toes: .020, hipHalf: .030 } },
+  carrier: { name: 'Carrier', mass: 18, knee: 1, flex: 20, jump: 1.2, walk: 1.56, pace: 1.04, spread: 0, bulk: 1.46, bones: { thigh: .241, shin: .372, ankle: .020, foot: .030, heel: .020, toes: .020, hipHalf: .030 } },
+  jump: { name: 'Jump', mass: 16, knee: 1, flex: 20, jump: 1.45, walk: 1.68, pace: 0.94, spread: 0, bulk: 1.78, bones: { thigh: .274, shin: .372, ankle: .020, foot: .030, heel: .020, toes: .020, hipHalf: .030 } },
 };
 // lean: of the spine at rest. mount: where the weapon arm hangs, from the chest joint.
 export const TORSOS = {
@@ -83,7 +83,7 @@ export const HANDLING = {
 };
 export const LANDING = {
   softV: 240, hardV: 1000, // landing speed where the absorption starts and where it is full
-  lockBase: 0.12, lockFull: 0.55, // [s]
+  lockBase: 0.07, lockFull: 0.4, // [s]
   roofForce: 0.12, roofDamage: 95, roofSpeed: 600, roofPush: 160, roofProbes: [-34, 0, 34], // hard landings crack the cells below
   plantForce: 0.30,        // harder landings stop the walk until they are absorbed
   dashAfter: 0.5,          // share of the absorption before a dash is possible

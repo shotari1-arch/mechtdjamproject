@@ -71,7 +71,7 @@ export function createRenderer(canvas) {
       drawShadow(g, a.x * SCALE, ground * SCALE, 24 * clamp(1 - (ground - a.y) / 130, 0, 1) * body.kit.parts.legs.bulk ** 0.5);
     }
     const f = fx.figure;
-    drawMechFigure(figure, V, body, { paints: look.paints, list: f.list, motion: f.motion, leftArm: f.leftArm, damage: f.damage, shields: f.shields, field: state.defeat ? [] : Object.keys(SLOTS).map(k => ({ ...f.field[k], groups: SLOTS[k].groups })), veil, flash: f.flash > 0, wear, lights });
+    drawMechFigure(figure, V, body, { paints: look.paints, list: f.list, motion: f.motion, leftArm: f.leftArm, damage: f.damage, shields: f.shields, veil, flash: f.flash > 0, wear, lights });
     const image = figure.commit();
     if (body.drive.dash && frames % 4 === 0) {
       const k = makeCanvas(figure.w, figure.h), q = k.getContext('2d');

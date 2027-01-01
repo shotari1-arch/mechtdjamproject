@@ -1,9 +1,8 @@
 // render/pixel/shields.js - the energy shield of a figure's parts, drawn over the finished figure: a shell a few pixels off
-// the armor that shines as long as the shield is up. A hit sends a wave over it, and the last one blows it apart.
+// the armor. It shows only when it is hit: a wave runs over it and it is gone again; the last hit blows it apart.
 import { SHIELD } from '../../data/damage.js';
 import { BAYER, color, noise, smoothNoise } from './palette.js';
 
-const SHELL = 5; // thickness of the standing shell, in pixels
 const STRONG = SHIELD.strong.map(color), WEAK = SHIELD.weak.map(color), GAP = 3; // GAP: pixels between armor and shell
 const bell = (v, width) => Math.max(0, 1 - Math.abs(v) / width);
 
@@ -47,35 +46,5 @@ export function drawShield(buffer, cells, s) {
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const f = far[j * W + i], x = i - hx, y = j - hy, v = f > GAP ? 0 : ripple(Math.sqrt(x * x + y * y), u, f === GAP);
     if (v > 0) put(x0 + i, y0 + j, v * Math.min(1, (1 - u) * 5));
-  }
-}
-
-let owner = new Uint8Array(0), ring = new Uint8Array(0);
-// The standing field around a whole machine. parts: [{ cells, see drawShield, left: 0..1 of its strength, rise: seconds since it
-// came back }]; where a shield is down the shell has a gap.
-export function drawField(buffer, parts, t) {
-  const { w, h, px, glow } = buffer;
-  let x0 = w, y0 = h, x1 = -1, y1 = -1;
-  for (const { cells } of parts) for (const { cell: c, X, Y } of cells) if (c.x1 >= c.x0) { x0 = Math.min(x0, X + c.x0); x1 = Math.max(x1, X + c.x1); y0 = Math.min(y0, Y + c.y0); y1 = Math.max(y1, Y + c.y1); }
-  if (x1 < x0) return;
-  const pad = SHELL + 1, W = x1 - x0 + 1 + pad * 2, H = y1 - y0 + 1 + pad * 2; x0 -= pad; y0 -= pad;
-  if (owner.length < W * H) { owner = new Uint8Array(W * H); ring = new Uint8Array(W * H); }
-  owner.fill(0, 0, W * H); ring.fill(9, 0, W * H); // owner: index of the part + 1, ring: pixels from the armor
-  parts.forEach(({ cells }, n) => { for (const { cell: c, size, X, Y } of cells) for (let j = c.y0; j <= c.y1; j++) for (let i = c.x0, k = (Y + j - y0) * W + X + i - x0; i <= c.x1; i++, k++) if (c.px[(j * size + i) * 6 + 2]) { owner[k] = n + 1; ring[k] = 0; } });
-  for (let d = 1; d <= SHELL; d++) for (let j = 1; j < H - 1; j++) for (let k = j * W + 1, end = k + W - 2; k < end; k++) {
-    if (ring[k] !== 9) continue;
-    const from = ring[k - 1] === d - 1 ? k - 1 : ring[k + 1] === d - 1 ? k + 1 : ring[k - W] === d - 1 ? k - W : ring[k + W] === d - 1 ? k + W : -1;
-    if (from >= 0) { ring[k] = d; owner[k] = owner[from]; }
-  }
-  const sweep = t * 90 % (W + H + 120); // a gleam that wanders over the shell
-  const looks = parts.map(({ left, rise }) => ({ left, C: left < SHIELD.weakBelow ? WEAK : STRONG, line: rise < SHIELD.rise ? H * (1 - rise / SHIELD.rise) : -99, beat: left < SHIELD.weakBelow ? 0.12 * Math.sin(t * 22) : 0.05 * Math.sin(t * 3) }));
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    const k = j * W + i, f = ring[k], a = x0 + i, b = y0 + j;
-    if (f > SHELL || a < 0 || b < 0 || a >= w || b >= h) continue;
-    const q = looks[owner[k] - 1], gleam = bell(i + j - sweep, 16), fresh = q.line > -99 ? bell(j - q.line, 12) : 0;
-    if (q.left <= 0 || j < q.line - 6) continue;
-    const v = Math.max(f === 0 ? gleam * 0.24 : f < 3 ? 0.14 + gleam * 0.3 : (f === SHELL ? 0.5 : 0.78) + q.beat + gleam * 0.35, fresh);
-    const level = v * (q.C.length + 0.4) + BAYER[(b & 3) << 2 | a & 3] - 1.03;
-    if (level >= 0) { const c = q.C[Math.min(q.C.length - 1, level | 0)]; px[b * w + a] = c; if (f > 2 || fresh) glow[b * w + a] = c; }
   }
 }

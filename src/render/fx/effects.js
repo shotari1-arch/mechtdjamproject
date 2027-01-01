@@ -127,7 +127,6 @@ const HANDLERS = {
   SHIELD_BROKEN(fx, e, x, y, state) {
     if (e.enemy) { lightEnemy(fx, e, x, y, 0); shieldLight(fx, [x, y], true); } else shieldLight(fx, hitSlot(fx, e, state), true);
   },
-  SHIELD_UP(fx, e, x, y) { fx.particles.add({ kind: 'ring', x, y, r: 60, grow: -150, life: 0.34, cold: true }); flash(fx, x, y, 46, ICE); },
   PART_LOST(fx, e, x, y) {
     spark(fx, x, y, 0, -1, 14, 520, 3, isCold(e.by));
     if (e.enemy.kind === 'fodder') breakFodder(fx, e); else tearApart(fx, e, 'crush', e.part);

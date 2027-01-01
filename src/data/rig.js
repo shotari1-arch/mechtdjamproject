@@ -23,6 +23,7 @@ export const GAIT = [
   { v: 0.35, T: 1.24, duty: 0.68, hip: 0.86 },
   { v: 0.65, T: 0.92, duty: 0.64, hip: 0.86 },
   { v: 1.10, T: 0.70, duty: 0.59, hip: 0.86 },
+  { v: 1.70, T: 0.56, duty: 0.53, hip: 0.85 },
 ];
 
 // Torso, arm and shoulder motion over one gait cycle: Fourier coefficients
@@ -38,7 +39,7 @@ export const BODY_STEP = 1 / 60; // the body always advances in whole steps of t
 
 // Shared by every build; assembleKit() overrides the mass-dependent entries.
 export const BODY_TUNING = {
-  jerk: 0.09,              // [s] softens the start and the end of an acceleration
+  jerk: 0.03,              // [s] softens the start and the end of an acceleration
   pushFriction: 5.5,       // [1/s] how fast a shove dies out
   hitPushDur: 0.048,       // [s] a hit spreads its shove over this time
   hitStepDelay: 0.095,     // [s] before the rescue step after a hit
@@ -49,7 +50,7 @@ export const BODY_TUNING = {
   stepTimeFast: 0.30,      // [s] rescue step
   jumpHeight: 0.5,         // [H]
   getUpTime: 1.9,          // [s]
-  headLead: 0.055,         // [s] the head turns before the torso
+  headLead: 0.017,         // [s] the head turns before the torso
   blendAction: 0.14, blendHit: 0.16, blendGetUp: 0.70, // [s] inertialization
   // Springs: [frequency Hz, damping, response].
   lean: [1.8, 0.60, 0.0], px: [2.4, 0.62, 0.0], hip: [5.5, 1, 0.3], arms: [5.0, 0.72, 0.5],
