@@ -81,6 +81,7 @@ export function damageMechSlot(state, slotKey, dmg) {
     state.events.push({ type: 'PART_BROKEN', x: mech.x, y: mech.y - mech.h / 2, slot: slotKey });
     if (slotKey === 'torso') {
       state.defeat = true;
+      mech.dashTimer = 0;
       state.events.push({ type: 'MECH_DOWN', x: mech.x, y: mech.y - mech.h / 2 });
     }
   }
@@ -98,6 +99,9 @@ function spendEnergy(state, mech, amount) {
   }
 }
 
+// A defeated mech is a wreck: it keeps falling and sliding, but takes no orders.
+const NO_INPUT = Object.freeze({});
+
 function approach(v, target, delta) {
   if (v < target) return Math.min(v + delta, target);
   if (v > target) return Math.max(v - delta, target);
@@ -107,7 +111,7 @@ function approach(v, target, delta) {
 export function updateMech(state, dt) {
   const mech = state.mech;
   if (!mech) return;
-  const input = state.input;
+  const input = state.defeat ? NO_INPUT : state.input;
   const legs = mech.slots.legs, booster = mech.slots.booster;
   const legStats = legs.part.stats, boostStats = booster.part.stats;
   const g = SANDBOX.gravity;
@@ -124,9 +128,11 @@ export function updateMech(state, dt) {
   if (mech.overheated && mech.energy >= boostStats.overheatReset) mech.overheated = false;
 
   // Aim and facing follow the mouse (world coords computed in main.js).
-  const shoulderY = mech.y - 74;
-  mech.aim = Math.atan2(input.mouseWorldY - shoulderY, input.mouseWorldX - mech.x);
-  mech.facing = input.mouseWorldX >= mech.x ? 1 : -1;
+  if (!state.defeat) {
+    const shoulderY = mech.y - 74;
+    mech.aim = Math.atan2(input.mouseWorldY - shoulderY, input.mouseWorldX - mech.x);
+    mech.facing = input.mouseWorldX >= mech.x ? 1 : -1;
+  }
 
   // Dash: Shift or Space, toward the aim direction, booster-dependent.
   // The dash vector is the aim vector, so a dash is also a quick turn.

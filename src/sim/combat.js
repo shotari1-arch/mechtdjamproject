@@ -132,7 +132,7 @@ function updateProjectiles(state, dt) {
 // Dashing through a telegraphing elite also triggers the clash.
 function updateDashClash(state) {
   const mech = state.mech;
-  if (!mech || mech.dashTimer <= 0) return;
+  if (!mech || state.defeat || mech.dashTimer <= 0) return;
   for (const e of state.enemies) {
     if (e.hp <= 0 || !eliteInClashWindow(e)) continue;
     const dx = e.x - mech.x, dy = (e.y - e.h / 2) - (mech.y - mech.h / 2);

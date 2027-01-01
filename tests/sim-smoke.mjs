@@ -180,5 +180,6 @@ function countCells(s) {
 }
 
 await import('./buildings.test.mjs');
+await import('./loss-of-function.test.mjs');
 
 console.log(`smoke ok (${counter.passed} checks)`);
