@@ -1,4 +1,209 @@
 // sim/enemies.js - AI for the three tiers.
 // Fodder -> heads for the base, gnaws through building cells in its path.
 // Elites -> hunt the mech, climb/jump, engage in clashes. Boss -> phases driven by its destroyed parts.
-export {};
+import { ENEMIES } from '../data/enemies.js';
+import { SANDBOX } from '../data/waves.js';
+import { moveAndCollide, damageCell, destroyArea2x2, isSolid, colAtX, rowAtY } from './buildings.js';
+import { damageMechSlot, SLOT_KEYS } from './mech.js';
+
+const MAX_FODDER = 15;
+const FODDER_INTERVAL = 1.5;
+const ELITE_INTERVAL = 30;
+
+export function spawnFodder(state, x) {
+  const d = ENEMIES.fodder;
+  state.enemies.push({
+    kind: 'fodder', x, y: SANDBOX.groundY, vx: 0, vy: 0, w: d.w, h: d.h,
+    hp: d.hp, maxHp: d.hp, facing: -1, gnawTimer: 0, contactCd: 0, seed: Math.random() * 10,
+  });
+}
+
+export function spawnElite(state, x) {
+  const d = ENEMIES.mauler;
+  state.enemies.push({
+    kind: 'elite', x, y: SANDBOX.groundY, vx: 0, vy: 0, w: d.w, h: d.h,
+    hp: d.hp, maxHp: d.hp, facing: -1,
+    state: 'hunt', stateT: 0, cooldown: 1.2, hitDone: false,
+    launchedTimer: 0, parts: d.parts.map(p => ({ id: p.id, name: p.name, hp: p.hp, broken: false })),
+    seed: Math.random() * 10,
+  });
+}
+
+export function spawnInitial(state) {
+  // Spawn clear of the last building (it ends at x = 2352).
+  for (let i = 0; i < 3; i++) spawnFodder(state, SANDBOX.spawnX - i * 55);
+  state.director.fodderTimer = FODDER_INTERVAL;
+  state.director.eliteTimer = 7; // first elite arrives early so the clash can be tested
+}
+
+// Sandbox director: endless fodder trickle (capped), one elite roughly every 30 s.
+function updateDirector(state, dt) {
+  const dir = state.director;
+  let fodder = 0, eliteAlive = false;
+  for (const e of state.enemies) {
+    if (e.hp <= 0) continue;
+    if (e.kind === 'fodder') fodder++;
+    else if (e.kind === 'elite') eliteAlive = true;
+  }
+  dir.fodderTimer -= dt;
+  if (dir.fodderTimer <= 0) {
+    dir.fodderTimer = FODDER_INTERVAL;
+    if (fodder < MAX_FODDER) spawnFodder(state, SANDBOX.spawnX + Math.random() * 60);
+  }
+  dir.eliteTimer -= dt;
+  if (dir.eliteTimer <= 0) {
+    dir.eliteTimer = ELITE_INTERVAL;
+    if (!eliteAlive) spawnElite(state, SANDBOX.spawnX);
+  }
+}
+
+function applyGravity(e, dt) {
+  e.vy += SANDBOX.gravity * dt;
+  if (e.vy > 1500) e.vy = 1500;
+}
+
+function updateFodder(state, e, dt) {
+  const d = ENEMIES.fodder;
+  const mech = state.mech;
+  e.facing = -1;
+  e.vx = -d.speed;
+  if (e.contactCd > 0) e.contactCd -= dt;
+  const res = moveAndCollide(state, e, dt);
+  if (res.hitWall) {
+    // Gnaw through the blocking cell at body height (lowest solid cell in front).
+    e.vx = 0;
+    e.gnawTimer -= dt;
+    if (e.gnawTimer <= 0) {
+      e.gnawTimer = d.gnawInterval;
+      const frontCol = colAtX(e.x - e.w / 2 - 3);
+      // Row indices grow upward: scan from the feet row up to the head row.
+      const rLo = rowAtY(state.grid, e.y - 1), rHi = rowAtY(state.grid, e.y - e.h + 1);
+      for (let r = rLo; r <= rHi; r++) {
+        if (isSolid(state.grid, frontCol, r)) {
+          damageCell(state, frontCol, r, d.gnawDamage);
+          state.events.push({ type: 'GNAW', x: e.x - e.w / 2, y: e.y - e.h / 2 });
+          break;
+        }
+      }
+    }
+  }
+  // Contact damage against the mech.
+  if (mech && !state.defeat && e.contactCd <= 0 &&
+      Math.abs(e.x - mech.x) < (e.w + mech.w) / 2 && Math.abs((e.y - e.h / 2) - (mech.y - mech.h / 2)) < (e.h + mech.h) / 2) {
+    e.contactCd = d.contactInterval;
+    damageMechSlot(state, SLOT_KEYS[(Math.random() * SLOT_KEYS.length) | 0], d.contactDamage);
+    e.vx = 120; // bounced off the mech
+    e.x += 6;
+  }
+  // Reached the hangar: despawn (hangar HP belongs to sim/base.js, out of slice scope).
+  if (e.x < SANDBOX.hangarWidth - 30) {
+    e.hp = 0; e.reachedBase = true;
+    state.events.push({ type: 'REACH_BASE', x: e.x, y: e.y - e.h / 2 });
+  }
+}
+
+function eliteMeleeHit(state, e) {
+  const mech = state.mech;
+  const d = ENEMIES.mauler;
+  if (!mech || state.defeat || e.hitDone) return;
+  const dx = mech.x - e.x;
+  if (Math.sign(dx) === e.facing && Math.abs(dx) < d.meleeRange + mech.w / 2 &&
+      Math.abs(mech.y - e.y) < 110) {
+    e.hitDone = true;
+    const slots = ['torso', 'leftArm', 'rightArm', 'legs'];
+    damageMechSlot(state, slots[(Math.random() * slots.length) | 0], d.meleeDamage);
+    mech.vx += e.facing * 260;
+  }
+}
+
+function updateElite(state, e, dt) {
+  const d = ENEMIES.mauler;
+  const mech = state.mech;
+  e.stateT += dt;
+  applyGravity(e, dt);
+
+  if (e.state === 'launched') {
+    e.launchedTimer -= dt;
+    const res = moveAndCollide(state, e, dt);
+    const hitBuilding = res.hitWall || (res.grounded && res.groundRow >= 0 && res.landedVy > 320);
+    if (hitBuilding && e.launchedTimer > 0) {
+      // Building impact: destroy a 2x2 area starting at the elite's leading edge,
+      // extending into the wall it hit (fires recomputeSupport via damageCell).
+      let col = colAtX(e.x - 14);
+      if (res.hitWall) {
+        const dir = e.launchDirX || 1;
+        const wallCol = colAtX(e.x + dir * (e.w / 2 + 6));
+        col = dir > 0 ? wallCol : wallCol - 1;
+      }
+      const row = rowAtY(state.grid, e.y - e.h / 2);
+      state.events.push({ type: 'IMPACT', x: e.x, y: e.y - e.h / 2 });
+      destroyArea2x2(state, col, row);
+      e.hp -= d.launchedImpactDamage;
+      e.launchedTimer = 0;
+      e.state = 'recover'; e.stateT = 0;
+      e.vx = 0;
+    } else if (e.launchedTimer <= 0 && res.grounded) {
+      e.state = 'hunt'; e.stateT = 0; e.cooldown = d.cooldownTime;
+    }
+    return;
+  }
+
+  if (!mech || state.defeat) { e.vx = 0; moveAndCollide(state, e, dt); return; }
+  const dx = mech.x - e.x;
+  e.facing = dx >= 0 ? 1 : -1;
+
+  switch (e.state) {
+    case 'hunt': {
+      e.vx = e.facing * d.speed;
+      if (e.cooldown > 0) e.cooldown -= dt;
+      const res = moveAndCollide(state, e, dt);
+      if (res.hitWall && res.grounded) e.vy = -d.jumpVel; // climb/jump over obstacles
+      if (Math.abs(dx) < d.meleeRange && Math.abs(mech.y - e.y) < 100 && e.cooldown <= 0) {
+        e.state = 'telegraph'; e.stateT = 0; e.vx = 0;
+        state.events.push({ type: 'TELEGRAPH', x: e.x, y: e.y - e.h, dur: d.telegraphTime });
+      }
+      break;
+    }
+    case 'telegraph': {
+      e.vx = 0;
+      moveAndCollide(state, e, dt);
+      if (e.stateT >= d.telegraphTime) {
+        e.state = 'attack'; e.stateT = 0; e.hitDone = false;
+        e.vx = e.facing * d.attackLunge;
+        state.events.push({ type: 'ELITE_ATTACK', x: e.x, y: e.y - e.h / 2 });
+      }
+      break;
+    }
+    case 'attack': {
+      moveAndCollide(state, e, dt);
+      eliteMeleeHit(state, e);
+      if (e.stateT >= d.attackTime) { e.state = 'recover'; e.stateT = 0; e.vx = 0; }
+      break;
+    }
+    case 'recover': {
+      e.vx = 0;
+      moveAndCollide(state, e, dt);
+      if (e.stateT >= d.recoverTime) { e.state = 'hunt'; e.stateT = 0; e.cooldown = d.cooldownTime; }
+      break;
+    }
+  }
+}
+
+export function updateEnemies(state, dt) {
+  updateDirector(state, dt);
+  for (const e of state.enemies) {
+    if (e.hp <= 0) continue;
+    if (e.kind === 'fodder') { applyGravity(e, dt); updateFodder(state, e, dt); }
+    else updateElite(state, e, dt);
+  }
+  // Death processing: anything at hp <= 0 dies here, whatever damaged it.
+  for (let i = state.enemies.length - 1; i >= 0; i--) {
+    const e = state.enemies[i];
+    if (e.hp > 0) continue;
+    state.enemies.splice(i, 1);
+    if (!e.reachedBase) {
+      state.kills++;
+      state.events.push({ type: 'DEATH', x: e.x, y: e.y - e.h / 2, kind: e.kind });
+    }
+  }
+}

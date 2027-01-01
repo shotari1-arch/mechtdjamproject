@@ -8,11 +8,32 @@ export const PHASES = Object.freeze({
   END: 'END',
 });
 
+export function createInput() {
+  return {
+    left: false, right: false, up: false, down: false,
+    jumpPressed: false, dashPressed: false, restartPressed: false,
+    fireL: false, fireR: false,
+    mouseX: 0, mouseY: 0, mouseWorldX: 0, mouseWorldY: 0,
+  };
+}
+
 export function createState() {
   return {
     phase: PHASES.TITLE,
+    time: 0,
     events: [], // events for render/audio, e.g. { type: 'CLASH', x, y }, { type: 'COLLAPSE', cellsCount }
     hitStop: 0,
-    camera: { x: 0, y: 0, zoom: 1, zoomTarget: 1, shake: 0 },
+    defeat: false,
+    kills: 0,
+    camera: { x: 0, y: 0, zoom: 1, zoomTarget: 1, shake: 0, zoomTimer: 0 },
+    input: createInput(),
+    mech: null,        // created by sim/mech.js spawnMech()
+    grid: null,        // created by sim/buildings.js buildStreet()
+    enemies: [],
+    projectiles: [],   // pooled by sim/combat.js initProjectiles()
+    debris: [],        // FallingDebris from sim/buildings.js
+    decals: [],        // settled debris, visual only
+    pendingBooms: [],  // scheduled EXPLOSIVE detonations { col, row, t }
+    director: { fodderTimer: 0, eliteTimer: 9, fodderAlive: 0 },
   };
 }
