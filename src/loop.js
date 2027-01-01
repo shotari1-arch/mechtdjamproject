@@ -1,4 +1,5 @@
 // loop.js - the fixed-step simulation loop. No DOM: main.js feeds it real time.
+import { updateCores } from './sim/cores.js';
 import { updateMech } from './sim/mech.js';
 import { updateEnemies } from './sim/enemies.js';
 import { updateCombat } from './sim/combat.js';
@@ -13,8 +14,9 @@ export function stepSim(state, dt) {
   updateEnemies(state, dt);
   updateCombat(state, dt);
   updateBuildings(state, dt);
+  updateCores(state, dt); // last: it answers the events of this step
   // Edge-triggered inputs are consumed by the first step that sees them.
-  for (const k of ['dashPressed', 'hoverPressed', 'ammoPressed', 'fireLPressed', 'fireRPressed']) state.input[k] = false;
+  for (const k of ['dashPressed', 'hoverPressed', 'skillPressed', 'ammoPressed', 'fireLPressed', 'fireRPressed']) state.input[k] = false;
 }
 
 // Runs every whole step that fits in `acc` seconds and returns the unspent time.

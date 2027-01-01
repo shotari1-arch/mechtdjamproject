@@ -1,12 +1,14 @@
 // sim/elites.js - elites hunt the mech, climb and jump, announce every attack and can be clashed while they do. They have the
 // parts of the mech and lose the same with them: an arm its weapon, a leg half of the speed.
+import { CORES } from '../data/cores.js';
 import { ENEMIES } from '../data/enemies.js';
 import { SANDBOX } from '../data/waves.js';
 import { CLASH, DIRECTOR } from '../data/tuning.js';
 import { applyGravity, moveAndCollide, destroyArea2x2, isSolid, colAtX, rowAtY } from './buildings.js';
 import { finish, hurtEnemy } from './hurt.js';
 import { canShoot, updateGunner } from './gunner.js';
-import { SLOT_KEYS, damageMechSlot } from './mechHurt.js';
+import { canUseSkill, createGear, useSkill } from './cores.js';
+import { choosePrey, damageMechSlot } from './mechHurt.js';
 import { createParts, intact, vitalOf } from './parts.js';
 
 export function spawnElite(state, x, y = SANDBOX.groundY, id = 'mauler') {
@@ -15,7 +17,7 @@ export function spawnElite(state, x, y = SANDBOX.groundY, id = 'mauler') {
     kind: 'elite', id, x, y, vx: 0, vy: 0, w: d.w, h: d.h,
     hp, maxHp: hp, facing: -1, parts, sunk: 0, arm: null, prey: null,
     state: 'hunt', stateT: 0, cooldown: 1.2, hitDone: false,
-    launchedTimer: 0,
+    launchedTimer: 0, gear: createGear(d.core, d.firstSkill), gain: { reload: 1, fireRate: 1, speed: 1 }, special: false, // special: it announces its skill
     seed: Math.random() * 10,
   });
 }
@@ -49,13 +51,6 @@ export function eliteDropX(state) {
 
 export const legsOf = e => (intact(e, 'leftLeg') + intact(e, 'rightLeg')) / 2; // share of its speed
 
-// The part of the mech it goes for: the same one until that is off, and first one that has already lost its shield.
-export function choosePrey(state, e) {
-  const { slots } = state.mech, left = SLOT_KEYS.filter(k => k !== 'chest' && !slots[k].broken), bare = left.filter(k => slots[k].shield <= 0), from = bare.length ? bare : left;
-  if (!from.includes(e.prey)) e.prey = from[(Math.random() * from.length) | 0] || 'chest';
-  return Math.random() < ENEMIES[e.id].chestBlows ? 'chest' : e.prey;
-}
-
 // The arm it strikes with next, or none: then it rams.
 function nextArm(e) {
   const arms = ENEMIES[e.id].melee.filter(m => intact(e, m.part));
@@ -71,7 +66,9 @@ function eliteMeleeHit(state, e) {
       Math.abs(mech.y - e.y) < d.meleeHeight) {
     e.hitDone = true;
     const weapon = d.melee.find(m => m.part === e.arm);
-    damageMechSlot(state, choosePrey(state, e), weapon ? weapon.damage : d.ramDamage, { x: e.facing * d.meleeMomentum, y: 0 }, { by: 'crush', dx: e.facing, dy: 0 });
+    const edge = e.gear.ready ? CORES[e.gear.core].passive.damage || 1 : 1; // its riposte
+    e.gear.ready = false;
+    damageMechSlot(state, choosePrey(state, e), (weapon ? weapon.damage : d.ramDamage) * edge, { x: e.facing * d.meleeMomentum, y: 0 }, { by: 'crush', dx: e.facing, dy: 0, from: e });
   }
 }
 
@@ -140,8 +137,9 @@ export function updateElite(state, e, dt) {
       if (e.cooldown > 0) e.cooldown -= dt;
       const res = moveAndCollide(state, e, dt);
       if (legs && res.hitWall && res.grounded && gap > d.standoff) e.vy = -d.jumpVel; // climb/jump over obstacles
-      if (Math.abs(dx) < d.meleeRange && inReach && e.cooldown <= 0) {
-        e.state = 'telegraph'; e.stateT = 0; e.vx = 0; e.arm = nextArm(e);
+      const skill = inReach && canUseSkill(e) && gap >= d.skillRange[0] && gap <= d.skillRange[1];
+      if (((Math.abs(dx) < d.meleeRange && inReach) || skill) && e.cooldown <= 0 && res.grounded) {
+        e.state = 'telegraph'; e.stateT = 0; e.vx = 0; e.arm = nextArm(e); e.special = skill;
         state.events.push({ type: 'TELEGRAPH', x: e.x, y: e.y - e.h, dur: d.telegraphTime });
       }
       break;
@@ -151,8 +149,10 @@ export function updateElite(state, e, dt) {
       moveAndCollide(state, e, dt);
       if (e.arm && !intact(e, e.arm)) { e.state = 'recover'; e.stateT = 0; break; } // it lost the arm it had raised
       if (e.stateT >= d.telegraphTime) {
-        e.state = 'attack'; e.stateT = 0; e.hitDone = false;
-        e.vx = legsOf(e) ? e.facing * d.attackLunge : 0;
+        e.hitDone = e.special; // a skill does its own hitting
+        if (e.special && !useSkill(state, e)) { e.state = 'recover'; e.stateT = 0; break; } // it lost its head
+        e.state = 'attack'; e.stateT = 0;
+        if (!e.special) e.vx = legsOf(e) ? e.facing * d.attackLunge : 0;
         state.events.push({ type: 'ELITE_ATTACK', x: e.x, y: e.y - e.h / 2 });
       }
       break;

@@ -4,7 +4,8 @@ import { createState, PHASES } from './state.js';
 import { FIXED_DT, MAX_DT, advance } from './loop.js';
 import { PRESETS } from './data/kits.js';
 import { buildStreet } from './sim/buildings.js';
-import { changeFrame, spawnMech } from './sim/mech.js';
+import { FIRST_CORE } from './data/cores.js';
+import { changeFrame, mountWeapon, spawnMech } from './sim/mech.js';
 import { spawnInitial } from './sim/enemies.js';
 import { initProjectiles } from './sim/projectiles.js';
 import { createRenderer } from './render/renderer.js';
@@ -15,6 +16,7 @@ import { BLAST_POOLS } from './render/lights.js';
 import { handleAudioEvent } from './render/audio.js';
 import { aimPoint, createInput } from './ui/input.js';
 import { createHud } from './ui/hud.js';
+import { createCorePick } from './ui/corePick.js';
 import { createWorkshopUi } from './ui/workshop.js';
 
 const canvas = document.getElementById('game');
@@ -22,12 +24,12 @@ await Promise.all([loadPartImages(), document.fonts.load(FONT).catch(() => {})])
 warmSprites(BLAST_POOLS);
 
 const renderer = createRenderer(canvas);
-let state = null;
+let state = null, loadout = { core: FIRST_CORE };
 function setup() {
-  const frame = state ? state.mech.frame : PRESETS.medium; // a restart keeps the build, held keys and the mouse
+  const frame = state ? state.mech.frame : PRESETS.medium; // a restart keeps the build, the Core, held keys and the mouse
   state = createState(state ? state.input : null);
   buildStreet(state);
-  spawnMech(state, frame);
+  spawnMech(state, frame, loadout);
   initProjectiles(state);
   spawnInitial(state);
   state.phase = PHASES.COMBAT;
@@ -35,7 +37,11 @@ function setup() {
 }
 setup();
 
-const hud = createHud(), bench = createWorkshopUi(renderer, () => state);
+const pick = createCorePick(core => { loadout = { core }; setup(); bench.refresh(); });
+const hud = createHud(), bench = createWorkshopUi(renderer, () => state, {
+  changeCore: () => pick.show(loadout.core), // another Core is another run
+  mount: id => { loadout = { ...loadout, leftArm: id }; mountWeapon(state.mech, id); },
+});
 const pointer = createInput(canvas, () => state, {
   KeyC: bench.toggle,
   KeyZ: renderer.nextZoom,
@@ -50,6 +56,7 @@ function showToggles() {
   for (const [key, on] of [['KeyT', pointer.autoAim], ['KeyB', renderer.look.skeleton]]) document.querySelector(`[data-key="${key}"]`).setAttribute('aria-pressed', on);
 }
 showToggles();
+pick.show(loadout.core);
 
 // --- Main loop. Hit-stop freezes the sim but not rendering; the workshop pauses the game. ---
 let last = performance.now(), acc = 0;
@@ -58,7 +65,8 @@ function frame(now) {
   const dt = Math.min(MAX_DT, (now - last) / 1000);
   last = now;
   if (state.input.restartPressed) { setup(); bench.refresh(); }
-  if (renderer.workshop.open) {
+  if (pick.open) acc = 0;
+  else if (renderer.workshop.open) {
     renderer.workshop.mouse = pointer.mouse || pointer.down ? pointer : null;
     renderer.workshop.range.fire = state.input.fireL;
     if (state.input.frame) { changeFrame(state, state.input.frame); state.input.frame = null; } // parts are swapped at once

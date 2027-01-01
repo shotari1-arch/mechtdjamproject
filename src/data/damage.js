@@ -12,6 +12,7 @@ export const DAMAGE = {
   plasma: { name: 'Plasma', volley: 1, drain: 0.34, gibs: { pieces: 1, push: 0, char: 0, melt: 1.2 }, hits: 3, radius: 5.5, drips: 4, run: 9, melt: 9, push: 30, spin: 2 }, // drips: of melted metal, run: how far
   blast: { name: 'Blast', volley: 1, drain: 0.5, gibs: { pieces: 8, push: 260, char: 0.55 }, hits: 2, radius: 17, bite: 5, cracks: 5, embers: 9, pieces: 7, push: 250, spin: 11 },
   crush: { name: 'Crush', volley: 1, drain: 0.5, gibs: { pieces: 3, push: 150, char: 0 }, hits: 2, radius: 13, depth: 8, cracks: 3, push: 130, spin: 6 },
+  incendiary: { name: 'Fire', volley: 1, drain: 0.12, gibs: { pieces: 3, push: 90, char: 0.9 }, hits: 7, radius: 12, embers: 6, push: 40, spin: 3 },
   claw: { name: 'Claws', volley: 2, drain: 0.2, gibs: { pieces: 2, push: 80, char: 0 }, hits: 0, gashes: 3, length: 9, gap: 2.6, push: 60, spin: 5 }, // no hit count: claws only scratch
 };
 // A hot edge cools through white, yellow, orange and red to black.

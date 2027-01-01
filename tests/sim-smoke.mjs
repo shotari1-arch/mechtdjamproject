@@ -64,7 +64,7 @@ const B = (col, w, h, row = 0) => ({ col, row, w, h, hp: 60, explosiveCells: [] 
 {
   const s = createState();
   buildStreet(s);
-  spawnMech(s);
+  spawnMech(s, undefined, { leftArm: 'arm-cannon' });
   initProjectiles(s);
   spawnInitial(s);
   s.phase = PHASES.COMBAT;
@@ -92,7 +92,7 @@ const B = (col, w, h, row = 0) => ({ col, row, w, h, hp: 60, explosiveCells: [] 
 {
   const s = createState();
   buildStreet(s);
-  spawnMech(s);
+  spawnMech(s, undefined, { leftArm: 'arm-cannon' });
   initProjectiles(s);
   s.phase = PHASES.COMBAT;
   spawnElite(s, 900);
@@ -121,6 +121,7 @@ function countCells(s) {
 
 await import('./buildings.test.mjs');
 await import('./parts.test.mjs');
+await import('./cores.test.mjs');
 await import('./loss-of-function.test.mjs');
 await import('./clash.test.mjs');
 await import('./surface.test.mjs');

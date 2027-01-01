@@ -1,8 +1,12 @@
 // ui/hud.js - the panels around the picture. Reads state, touches the DOM only when a value changes.
 import { ENERGY } from '../data/kits.js';
+import { CORES } from '../data/cores.js';
+import { partById } from '../data/parts.js';
 import { PROJECTILES } from '../data/projectiles.js';
 import { energyMax } from '../sim/body/drive.js';
 import { altitude } from '../sim/body/status.js';
+import { canUseSkill } from '../sim/cores.js';
+import { droneLimit } from '../sim/drones.js';
 import { SLOT_KEYS } from '../sim/mechHurt.js';
 
 const METER = 19; // body units
@@ -16,6 +20,15 @@ function status(mech, defeat) {
   if (d.landing && d.landing.force > 0.3) return 'hard landing';
   if (!mech.grounded) return `${d.hover ? 'hover' : 'flight'} ${high} m`;
   return d.slide > 0.3 ? 'slide' : Math.abs(body.moveV) > 12 ? 'walking' : 'standing';
+}
+
+// What the left arm holds and how much of it is left.
+function armed(mech, drones) {
+  const { weapon, broken } = mech.slots.leftArm, name = partById(mech.leftArm).name;
+  if (broken) return 'lost';
+  if (weapon.archetype === 'drones') return `${name} ${drones.length}/${droneLimit(mech)}`;
+  if (weapon.magazine) return mech.reload > 0 ? `${name} reloading` : `${name} ${mech.left}/${weapon.magazine}`;
+  return weapon.rounds && weapon.rounds.length > 1 ? PROJECTILES[mech.round].name : name;
 }
 
 export function createHud() {
@@ -32,7 +45,10 @@ export function createHud() {
     bar('dash', Math.max(0, 1 - d.dashCd / mech.body.kit.dashCd));
     for (const k of SLOT_KEYS) { const s = mech.slots[k]; bar('shield-' + k, s.shield / s.maxShield); bar('slot-' + k, s.hp / s.maxHp, s.broken ? 'bad' : s.shield <= 0 ? 'low' : ''); }
     set('status', status(mech, state.defeat), v => { $('status').textContent = v; });
-    set('round', PROJECTILES[mech.round].name, v => { $('round').textContent = v; $('round').dataset.round = mech.round; });
+    set('round', armed(mech, state.drones), v => { $('round').textContent = v; $('round').dataset.round = mech.round; });
+    const { gear } = mech, core = CORES[gear.core];
+    bar('skill', 1 - gear.cooldown / core.active.cooldown, mech.slots.head.broken ? 'bad' : canUseSkill(mech) ? '' : 'low');
+    set('core', core.name, v => { $('core').textContent = v; $('skill-name').textContent = core.active.name; });
     set('kills', state.kills, v => { $('kills').textContent = v; });
     set('end', state.defeat, v => $('end-screen').classList.toggle('hidden', !v));
   };

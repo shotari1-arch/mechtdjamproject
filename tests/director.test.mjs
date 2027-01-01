@@ -50,6 +50,7 @@ function idleRun(seconds) {
   const s = sandbox([block(15, 4, 9)]);
   s.mech.x = 15 * CELL - 22;
   spawnElite(s, s.mech.x - 200);
+  for (const q of Object.values(s.mech.slots)) q.shield = q.maxShield = 1e6; // no pulse of a broken shield throws it about
   let airborneSteps = 0, inside = 0, longestInside = 0;
   run(s, 240, () => {
     const e = s.enemies[0];

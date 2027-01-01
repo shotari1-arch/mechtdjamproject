@@ -11,7 +11,7 @@ export const PHASES = Object.freeze({
 export function createInput() {
   return {
     left: false, right: false, up: false, down: false,
-    dashPressed: false, hoverPressed: false, ammoPressed: false, restartPressed: false,
+    dashPressed: false, hoverPressed: false, skillPressed: false, ammoPressed: false, restartPressed: false,
     fireL: false, fireR: false, fireLPressed: false, fireRPressed: false,
     frame: null, // a new set of frame parts to mount, see PRESETS in data/kits.js
     mouseX: 0, mouseY: 0, mouseWorldX: 0, mouseWorldY: 0,
@@ -19,7 +19,7 @@ export function createInput() {
 }
 
 const HELD = ['left', 'right', 'up', 'down', 'fireL', 'fireR'];
-const PRESSED = ['dashPressed', 'hoverPressed', 'ammoPressed', 'restartPressed', 'fireLPressed', 'fireRPressed'];
+const PRESSED = ['dashPressed', 'hoverPressed', 'skillPressed', 'ammoPressed', 'restartPressed', 'fireLPressed', 'fireRPressed'];
 
 // Focus loss: key-up events will not arrive, so let go of everything.
 export function releaseHeldInput(input) {
@@ -45,6 +45,9 @@ export function createState(previousInput = null) {
     grid: null,        // created by sim/buildings.js buildStreet()
     enemies: [],
     wrecks: [],        // what the dead left, oldest first, see sim/wrecks.js
+    heard: null,       // the last event the Cores have answered, see sim/cores.js
+    drones: [], focus: { enemy: null, t: 0 }, // of a Drone Carrier, see sim/drones.js
+    hazards: [],       // what burns on the ground, see sim/hazards.js
     projectiles: [],   // pooled by sim/projectiles.js initProjectiles()
     debris: [],        // FallingDebris from sim/buildings.js
     pendingBooms: [],  // scheduled EXPLOSIVE detonations { col, row, t }

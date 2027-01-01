@@ -5,15 +5,18 @@ import { emit } from './events.js';
 import { PI } from './math.js';
 import { airborne, muzzle, operational } from './status.js';
 
-// round: key of PROJECTILES. The barrel must be on target: not mid-turn and the aim blended in.
-export function fireCannon(body, round = 'shell') {
+// The arm must be on target: not mid-turn and the aim blended in.
+export const armReady = body => body.drive.cannonCd <= 0 && operational(body) && Math.abs(body.turn) >= .75 && body.drive.aimWeight >= .8;
+
+// round: key of PROJECTILES. interval [s] to the next shot, spread [rad], kick: of the arm.
+export function fireCannon(body, round = 'shell', { interval = PROJECTILES[round].reload, spread = 0, kick = 9 } = {}) {
   const d = body.drive;
-  if (d.cannonCd > 0 || !operational(body) || Math.abs(body.turn) < .75 || d.aimWeight < .8) return false;
-  const tip = muzzle(body), { reload, momentum } = PROJECTILES[round];
-  d.cannonCd = d.cannonReload = reload;
+  if (!armReady(body)) return false;
+  const tip = muzzle(body), { momentum } = PROJECTILES[round];
+  d.cannonCd = d.cannonReload = interval;
   recoil(body, -tip.dx, -tip.dy, momentum, 1);
-  d.kickV += 9;
-  emit(body, 'shot', { weapon: 'cannon', kind: round, x: tip.x, y: tip.y, angle: Math.atan2(tip.dy, tip.dx), index: 0 });
+  d.kickV += kick;
+  emit(body, 'shot', { weapon: 'cannon', kind: round, x: tip.x, y: tip.y, angle: Math.atan2(tip.dy, tip.dx) + (spread ? (Math.random() - .5) * 2 * spread : 0), index: 0 });
   return true;
 }
 

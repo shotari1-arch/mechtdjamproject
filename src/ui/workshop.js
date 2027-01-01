@@ -1,5 +1,7 @@
 // ui/workshop.js - controls of the parts workshop: pick legs, torso, arms, thrusters and paint.
 import { ARMS, CANNON, LAUNCHER, LEGS, PRESETS, THRUSTERS, TORSOS } from '../data/kits.js';
+import { CORES } from '../data/cores.js';
+import { partById } from '../data/parts.js';
 import { DAMAGE } from '../data/damage.js';
 import { PAINTS } from '../data/paints.js';
 
@@ -7,7 +9,8 @@ const GROUPS = [['legs', 'Legs', LEGS], ['torso', 'Torso and head', TORSOS], ['a
 const MODES = ['picture', 'normals', 'materials'], WEAR = [0, 0.45, 0.9];
 
 // Returns { toggle, setFrame, refresh }. Opening the workshop pauses the game.
-export function createWorkshopUi(renderer, getState) {
+// run: { changeCore(), mount(weapon id) } - what reaches beyond the look and the frame.
+export function createWorkshopUi(renderer, getState, run) {
   const view = renderer.workshop, look = renderer.look, root = document.getElementById('bench'), buttons = [];
   const button = (parent, label, onClick) => {
     const b = document.createElement('button');
@@ -24,6 +27,11 @@ export function createWorkshopUi(renderer, getState) {
       buttons.push([button(box, options[id].name, pick), () => (key === 'paint' ? look.paint : frame()[key]) === id]);
     }
   }
+  const arm = document.createElement('div'), label = document.createElement('span');
+  label.textContent = 'Left arm'; arm.append(label); root.append(arm);
+  const mech = () => getState().mech, own = () => CORES[mech().gear.core].weapon;
+  const coreWeapon = button(arm, '', () => run.mount(own()));
+  buttons.push([coreWeapon, () => mech().leftArm !== 'arm-cannon'], [button(arm, partById('arm-cannon').name, () => run.mount('arm-cannon')), () => mech().leftArm === 'arm-cannon']);
   const actions = document.createElement('div');
   actions.className = 'actions'; root.append(actions);
   const build = button(actions, '', () => { view.assembled = !view.assembled; });
@@ -31,6 +39,7 @@ export function createWorkshopUi(renderer, getState) {
   const wear = button(actions, '', () => { view.wear = WEAR[(WEAR.indexOf(view.wear) + 1) % WEAR.length]; });
   const mode = button(actions, '', () => { view.mode = (view.mode + 1) % MODES.length; });
   const test = button(actions, '', () => { view.testing = !view.testing; });
+  const core = button(actions, '', () => { toggle(); run.changeCore(); });
   button(actions, 'Back to the street', toggle);
   const weapons = document.createElement('div');
   weapons.className = 'actions'; weapons.hidden = true; root.append(weapons);
@@ -39,6 +48,7 @@ export function createWorkshopUi(renderer, getState) {
   button(weapons, 'Repair', view.range.reset);
 
   function refresh() {
+    coreWeapon.textContent = partById(own()).name; core.textContent = `Core: ${CORES[mech().gear.core].name} (new run)`;
     for (const [b, on] of buttons) b.setAttribute('aria-pressed', on());
     build.textContent = view.assembled ? 'Take apart' : 'Assemble'; walk.textContent = view.walking ? 'Stop' : 'Walk';
     wear.textContent = `Wear ${Math.round(view.wear * 100)}%`; mode.textContent = `View: ${MODES[view.mode]}`;

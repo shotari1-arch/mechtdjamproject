@@ -5,6 +5,7 @@
 import { ENEMIES } from '../data/enemies.js';
 import { hurtEnemy, losePart } from './hurt.js';
 import { CLASH } from '../data/tuning.js';
+import { CORES } from '../data/cores.js';
 import { vitalOf } from './parts.js';
 
 export function eliteInClashWindow(e) {
@@ -14,11 +15,13 @@ export function eliteInClashWindow(e) {
 
 // dirX: launch direction (away from the mech).
 export function triggerClash(state, elite, dirX, knockback) {
+  const { gear } = state.mech, edge = gear.ready ? CORES[gear.core].passive.clash || 0 : 0; // a riposte
+  gear.ready = false;
   state.hitStop = CLASH.hitStop;
   const loose = elite.parts.filter(p => !p.broken && !p.vital), blow = { by: 'crush', dx: dirX };
   if (loose.length > 0) {
     losePart(state, elite, loose[(Math.random() * loose.length) | 0], blow);
-    hurtEnemy(state, elite, ENEMIES[elite.id].clashPartDamage, { ...blow, part: vitalOf(elite) });
+    hurtEnemy(state, elite, ENEMIES[elite.id].clashPartDamage + edge, { ...blow, part: vitalOf(elite) });
   } else elite.doomed = true;
   elite.state = 'launched';
   elite.stateT = 0;

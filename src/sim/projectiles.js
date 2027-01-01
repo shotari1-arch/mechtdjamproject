@@ -4,7 +4,8 @@ import { LAUNCHER, UNIT, WEAPON_EFFECT } from '../data/kits.js';
 import { PROJECTILES } from '../data/projectiles.js';
 import { damageCell, isSolid, colAtX, rowAtY, CELL, cellLeftX, cellTopY } from './buildings.js';
 import { eliteInClashWindow, triggerClash } from './clash.js';
-import { hurtEnemy, ignite } from './hurt.js';
+import { hitFoe } from './actors.js';
+import { hurtEnemy } from './hurt.js';
 import { shootMech } from './mechHurt.js';
 import { partAt, targetsOf, vitalOf } from './parts.js';
 
@@ -15,18 +16,19 @@ export function initProjectiles(state) {
   for (let i = 0; i < POOL_SIZE; i++) {
     state.projectiles.push({
       active: false, kind: 'shell', x: 0, y: 0, vx: 0, vy: 0, t: 0, life: 0, index: 0, target: null,
-      canClash: false, clashBonusKnockback: 0, hostile: false,
+      canClash: false, clashBonusKnockback: 0, hostile: false, from: null, power: 0,
     });
   }
 }
 
-// kind: key of PROJECTILES. weapon: what fired it, for its clash. target: { x, y, enemy? } for guided ones.
-export function spawnProjectile(state, kind, x, y, angle, weapon = {}, { index = 0, target = null, hostile = false } = {}) {
+// kind: key of PROJECTILES. weapon: what fired it, for its clash. target: { x, y, enemy? } for guided ones. from: the mech or
+// the elite that fired it. power: instead of the one in the data.
+export function spawnProjectile(state, kind, x, y, angle, weapon = {}, { index = 0, target = null, hostile = false, from = null, power = PROJECTILES[kind].power } = {}) {
   const p = state.projectiles.find(q => !q.active);
   if (!p) return null;
   const { launchSpeed, life = Infinity } = PROJECTILES[kind], speed = launchSpeed * UNIT;
   return Object.assign(p, {
-    active: true, kind, x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, t: 0, index, target, life, hostile,
+    active: true, kind, x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, t: 0, index, target, life, hostile, from, power,
     canClash: !!weapon.canClash, clashBonusKnockback: weapon.clashBonusKnockback || 0,
   });
 }
@@ -69,12 +71,10 @@ function enemyAt(state, x, y, r) {
 // A hit on an enemy, on the part it meets. Inside the clash window a canClash weapon launches it.
 function strike(state, p, e, type, damage) {
   const n = Math.hypot(p.vx, p.vy) || 1, dx = p.vx / n, dy = p.vy / n;
-  if (p.canClash && eliteInClashWindow(e)) triggerClash(state, e, Math.sign(p.vx) || 1, p.clashBonusKnockback);
-  else state.events.push({ type: 'HIT_ENEMY', x: p.x, y: p.y, kind: e.kind, enemy: e, by: type.by, dx, dy });
-  const part = partAt(e, p.x, p.y), wound = { by: type.by, dx, dy, x: p.x, y: p.y };
-  hurtEnemy(state, e, damage, { ...wound, part });
+  const part = partAt(e, p.x, p.y), wound = { by: type.by, dx, dy, x: p.x, y: p.y }, clash = p.canClash && eliteInClashWindow(e);
+  if (clash) triggerClash(state, e, Math.sign(p.vx) || 1, p.clashBonusKnockback);
+  hitFoe(state, p.from || state.mech, e, { ...wound, damage, part, burn: type.burn, quiet: clash });
   if (type.pierce && e.kind === 'elite' && !part.vital) hurtEnemy(state, e, damage * type.pierce, { ...wound, part: vitalOf(e) });
-  if (type.burn) ignite(e, type.burn, type.by, part);
 }
 
 // The impact: cells lose health linearly to zero at the radius; the enemy hit
@@ -88,7 +88,7 @@ function explode(state, p, victim) {
     for (let r = rowAtY(grid, y + R + CELL); r <= rowAtY(grid, y - R - CELL); r++) {
       if (!isSolid(grid, c, r)) continue;
       const d = Math.max(0, Math.hypot(cellLeftX(c) + CELL / 2 - x, cellTopY(grid, r) + CELL / 2 - y) - CELL * 0.45);
-      if (d < R) hits.push([c, r, type.power * (1 - d / R) * E.cells]);
+      if (d < R) hits.push([c, r, p.power * (1 - d / R) * E.cells]);
     }
   }
   const push = type.force * 0.02 / UNIT; // shards fly away from the blast
@@ -96,12 +96,12 @@ function explode(state, p, victim) {
     damageCell(state, c, r, damage, (cellLeftX(c) + CELL / 2 - x) * push, (cellTopY(grid, r) + CELL / 2 - y) * push);
   }
   if (p.hostile) return;
-  if (victim) strike(state, p, victim, type, type.power * E.direct * E.enemies);
+  if (victim) strike(state, p, victim, type, p.power * E.direct * E.enemies);
   for (const e of state.enemies) {
     if (e === victim || e.hp <= 0) continue;
     for (const t of targetsOf(e)) {
       const dx = t.x - x, dy = t.y - y, d = Math.hypot(dx, dy), reach = R * E.splashRadius;
-      if (d < reach) hurtEnemy(state, e, type.power * E.splash * E.enemies * (1 - d / reach), { by: type.by, dx, dy, ...t });
+      if (d < reach) hurtEnemy(state, e, p.power * E.splash * E.enemies * (1 - d / reach), { by: type.by, dx, dy, ...t });
     }
   }
 }
@@ -113,7 +113,7 @@ function fly(state, p, dt) {
   for (let i = 0; i < n; i++) {
     const from = { x: p.x, y: p.y };
     p.x += p.vx * dt / n; p.y += p.vy * dt / n;
-    if (p.hostile && shootMech(state, PROJECTILES[p.kind], from, p)) { explode(state, p, null); return; }
+    if (p.hostile && shootMech(state, PROJECTILES[p.kind], from, p, p.from)) { explode(state, p, null); return; }
     const e = !p.hostile && enemyAt(state, p.x, p.y, WEAPON_EFFECT.hitRadius * UNIT);
     if (e || isSolid(grid, colAtX(p.x), rowAtY(grid, p.y)) || p.y > grid.groundY) { explode(state, p, e); return; }
   }

@@ -5,12 +5,16 @@
 // energy pool, the head the active skill. Without its chest the mech collapses.
 // Pure logic: no Canvas, document or window. Imports only data/ and sim/.
 import { DASH_BUFFER, FIRE_BUFFER, LANDING, PRESETS, WALLS } from '../data/kits.js';
+import { CORES, FIRST_CORE } from '../data/cores.js';
 import { partByFrame, partById } from '../data/parts.js';
 import { SANDBOX } from '../data/waves.js';
 import { applyKit, createBody, stepBody } from './body/body.js';
 import { dash, setHover } from './body/flight.js';
-import { fireCannon, fireRockets } from './body/weapons.js';
+import { armReady, fireCannon, fireRockets } from './body/weapons.js';
 import { launchClash } from './clash.js';
+import { createGear } from './cores.js';
+import { releaseDrone } from './drones.js';
+import { startSwing, updateSwing } from './melee.js';
 import { createMechWorld, syncMech, toBodyX, toBodyY, toStreetX, toStreetY } from './mechWorld.js';
 import { rocketTarget, spawnProjectile } from './projectiles.js';
 
@@ -19,11 +23,21 @@ const FRAMED = [['leftArm', 'arms', 'arms'], ['rightArm', 'arms', 'arms'], ['lef
 
 const makeSlot = part => ({ part, shield: part.shield, maxShield: part.shield, hp: part.hp, maxHp: part.hp, broken: false, weapon: null, buffer: 0 });
 
-export function spawnMech(state, frame = PRESETS.medium) {
+// What the left arm holds. round: what the gun is loaded with, left: shots before it reloads, reload: [s] until it is full.
+export function mountWeapon(mech, id) {
+  const { weapon } = partById(id), { rounds = [], magazine = Infinity } = weapon;
+  mech.slots.leftArm.weapon = weapon;
+  Object.assign(mech, { leftArm: id, round: rounds[0], left: magazine, reload: 0, swing: null });
+  Object.assign(mech.body.drive.swing, { angle: 0, reach: 0 });
+}
+
+// loadout: { core: key of CORES, leftArm?: id of a weapon instead of the one the Core brings }
+export function spawnMech(state, frame = PRESETS.medium, { core = FIRST_CORE, leftArm = CORES[core].weapon } = {}) {
   const body = createBody({ kit: frame, x: toBodyX(SANDBOX.mechStartX), world: createMechWorld(state) });
   const slots = Object.fromEntries(FRAMED.map(([key, slot, set]) => [key, makeSlot(partByFrame(slot, frame[set]))]));
-  slots.leftArm.weapon = partById('arm-cannon').weapon; slots.rightArm.weapon = partById('shoulder-launcher').weapon;
-  state.mech = { body, frame, slots, dashBuffer: 0, round: slots.leftArm.weapon.rounds[0] }; // round: what the gun is loaded with
+  slots.rightArm.weapon = partById('shoulder-launcher').weapon;
+  state.mech = { body, frame, slots, gear: createGear(core), dashBuffer: 0 };
+  mountWeapon(state.mech, leftArm);
   state.defeat = false;
   syncMech(state);
 }
@@ -41,14 +55,35 @@ export function changeFrame(state, frame) {
   syncMech(state);
 }
 
+// Fires what an arm holds, each archetype in its own way. Returns whether it did.
+const TRIGGER = {
+  gun(state, mech, weapon) {
+    if (mech.reload > 0 || !fireCannon(mech.body, mech.round, weapon)) return false;
+    if (--mech.left <= 0) { mech.reload = weapon.reload; state.events.push({ type: 'RELOAD', x: mech.x, y: mech.y - mech.h / 2 }); }
+    return true;
+  },
+  rockets: (state, mech) => fireRockets(mech.body),
+  melee: startSwing,
+  drones(state, mech, weapon) {
+    if (!armReady(mech.body) || !releaseDrone(state, mech)) return false;
+    mech.body.drive.cannonCd = mech.body.drive.cannonReload = weapon.interval;
+    return true;
+  },
+};
+
+function reloadGun(mech, dt) {
+  if (mech.reload <= 0 || (mech.reload -= dt * mech.body.gain.reload) > 0) return;
+  mech.reload = 0; mech.left = mech.slots.leftArm.weapon.magazine;
+}
+
 function triggerWeapons(state, mech, input, dt) {
   for (const [key, trigger] of TRIGGERS) {
     const slot = mech.slots[key];
     slot.buffer = input[trigger + 'Pressed'] ? FIRE_BUFFER : slot.buffer - dt; // a short click is not lost
     if (slot.broken || !(input[trigger] || slot.buffer > 0)) continue;
     const { weapon } = slot;
-    if (!(weapon.archetype === 'cannon' ? fireCannon(mech.body, mech.round) : fireRockets(mech.body))) continue;
-    if (slot.buffer > 0) launchClash(state, weapon); // a fresh press: holding the trigger is no answer
+    if (!TRIGGER[weapon.archetype](state, mech, weapon)) continue;
+    if (slot.buffer > 0 && weapon.archetype === 'rockets') launchClash(state, weapon); // a fresh press: holding the trigger is no answer
     slot.buffer = 0;
   }
 }
@@ -63,7 +98,9 @@ function giveOrders(state, mech, input, dt) {
     if (dash(body, dir || body.facing)) mech.dashBuffer = 0;
   }
   if (input.hoverPressed) setHover(body, !drive.hover);
-  if (input.ammoPressed) { const { rounds } = mech.slots.leftArm.weapon; mech.round = rounds[(rounds.indexOf(mech.round) + 1) % rounds.length]; state.events.push({ type: 'AMMO', x: mech.x, y: mech.y, round: mech.round }); }
+  const { rounds = [] } = mech.slots.leftArm.weapon;
+  if (input.ammoPressed && rounds.length > 1) { mech.round = rounds[(rounds.indexOf(mech.round) + 1) % rounds.length]; state.events.push({ type: 'AMMO', x: mech.x, y: mech.y, round: mech.round }); }
+  reloadGun(mech, dt);
   triggerWeapons(state, mech, input, dt);
 }
 
@@ -76,7 +113,7 @@ function forwardEvents(state, mech) {
       case 'shot': {
         const slot = e.weapon === 'cannon' ? mech.slots.leftArm : mech.slots.rightArm;
         const target = e.weapon === 'launcher' && body.drive.target ? rocketTarget(state, toStreetX(body.drive.target.x), toStreetY(state, body.drive.target.y)) : null;
-        spawnProjectile(state, e.kind, x, y, e.angle, slot.weapon, { index: e.index, target });
+        spawnProjectile(state, e.kind, x, y, e.angle, slot.weapon, { index: e.index, target, from: mech });
         push({ type: 'SHOT', kind: e.kind, angle: e.angle });
         break;
       }
@@ -108,6 +145,7 @@ export function updateMech(state, dt) {
   const body = mech.body, input = state.input;
   if (input.frame) { changeFrame(state, input.frame); input.frame = null; }
   if (!state.defeat) giveOrders(state, mech, input, dt);
+  updateSwing(state, mech, dt);
   stepBody(body, dt);
   const edge = WALLS.worldEdge, width = toBodyX(state.grid.worldWidth);
   body.x = Math.max(edge, Math.min(width - edge, body.x));

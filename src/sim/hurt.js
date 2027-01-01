@@ -9,7 +9,7 @@ const SHIELDED = { shield: true, breach: true };
 export function hurtEnemy(state, e, amount, { by, dx = 0, dy = 0, x = e.x, y = e.y - e.h / 2, part = null, burning = false }) {
   e.wound = { by, dx, dy };
   const p = part ? reached(e, part) : partAt(e, x, y), met = wear(p, amount), event = { x, y, enemy: e, part: p.id, by, dx, dy };
-  if (!burning) state.events.push({ type: 'PART_HIT', ...event, ...(SHIELDED[met] ? { layer: 'shield', left: p.shield / p.maxShield } : { layer: 'armor', left: p.hp / p.maxHp }) });
+  if (!burning) state.events.push({ type: 'PART_HIT', ...event, amount, ...(SHIELDED[met] ? { layer: 'shield', left: p.shield / p.maxShield } : { layer: 'armor', left: p.hp / p.maxHp }) });
   if (met === 'breach') state.events.push({ type: 'SHIELD_BROKEN', ...event });
   if (p.vital) e.hp = p.hp;
   else if (met === 'lost') comeOff(state, e, p, event);
@@ -38,7 +38,7 @@ export function updateBurns(state, dt) {
   for (const e of state.enemies) {
     if (!e.burn || e.hp <= 0) continue;
     const { by, part, dps, t } = e.burn;
-    hurtEnemy(state, e, dps * Math.min(dt, t), { by, dx: e.wound.dx, dy: e.wound.dy, part, burning: true });
+    hurtEnemy(state, e, dps * Math.min(dt, t), { by, dx: e.wound?.dx, dy: e.wound?.dy, part, burning: true });
     e.burn.t -= dt;
     if (e.burn.t <= 1e-9) e.burn = null;
   }

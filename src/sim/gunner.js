@@ -2,8 +2,8 @@
 // Without its guns it fights like any other elite (sim/elites.js).
 import { ENEMIES } from '../data/enemies.js';
 import { colAtX, isSolid, moveAndCollide, rowAtY, CELL } from './buildings.js';
-import { choosePrey } from './elites.js';
-import { placeOf } from './mechHurt.js';
+import { canUseSkill, useSkill } from './cores.js';
+import { choosePrey, placeOf } from './mechHurt.js';
 import { spawnProjectile } from './projectiles.js';
 
 const gunsOf = e => (ENEMIES[e.id].shots || []).filter(q => e.parts.some(p => p.id === q.part && !p.broken));
@@ -47,6 +47,7 @@ function hunt(state, e, d, legs, dt) {
   if (legs && come && res.hitWall && res.grounded) e.vy = -d.jumpVel;
   if (!res.grounded || e.cooldown > 0 || distance > d.range || !(clear || e.blocked > d.patience)) return;
   e.aimAt = choosePrey(state, e);
+  e.special = canUseSkill(e);
   e.vx = 0; change(e, 'telegraph');
   state.events.push({ type: 'TELEGRAPH', x: e.x, y: e.y - e.h, dur: d.telegraphTime });
 }
@@ -63,7 +64,8 @@ export function updateGunner(state, e, legs, dt) {
     const m = muzzle(e);
     e.sight = clearLine(state, m.x, m.y, e.aim, d.range * 1.5); // the line of its aim, for the picture
     if (e.stateT < d.telegraphTime) return;
-    spawnProjectile(state, e.gun.kind, m.x, m.y, e.aim, {}, { hostile: true });
+    if (e.special && useSkill(state, e)) { change(e, 'attack'); return; } // the whole chamber instead of one shot
+    spawnProjectile(state, e.gun.kind, m.x, m.y, e.aim, {}, { hostile: true, from: e });
     state.events.push({ type: 'SHOT', x: m.x, y: m.y, kind: e.gun.kind, angle: e.aim });
     change(e, 'attack');
   } else if (e.state === 'attack') {
@@ -72,6 +74,6 @@ export function updateGunner(state, e, legs, dt) {
   } else if (e.stateT >= d.recoverTime) {
     const guns = gunsOf(e);
     e.gun = guns[(guns.indexOf(e.gun) + 1) % guns.length];
-    e.cooldown = d.cooldownTime; change(e, 'hunt');
+    e.cooldown = d.cooldownTime / e.gain.reload; change(e, 'hunt');
   }
 }

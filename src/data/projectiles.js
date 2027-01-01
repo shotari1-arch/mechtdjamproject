@@ -27,6 +27,27 @@ export const PROJECTILES = {
     power: 90, blast: 34, force: 40, pierce: 0.4, burn: { time: 2.5, dps: 10 },
     visual: { effect: 'plasma', light: 6, glow: 130, pool: 88, flash: 90, rays: [[34, 12, 1, '#2f86c4'], [22, 0, 3, '#37a5cd'], [10, 0, 5, '#3fcbe4'], [6, 0, 3, '#ffffff']] },
   },
+  // The rounds of the Cores' weapons (data/parts.js). small: a light round, its impact is a few sparks.
+  round: {
+    name: 'Round', by: 'shell', momentum: 2600, reload: 0.3, launchSpeed: 3400, drop: 30, life: 1.5, harm: 22,
+    power: 118, blast: 22, force: 90, pierce: 0, burn: null,
+    visual: { effect: 'small', light: 1, glow: 70, pool: 44, flash: 70, rays: [[46, 20, 1, '#c64f21'], [26, 0, 2, '#f2be4c'], [7, 0, 2, '#fffaeb']] },
+  },
+  burst: {
+    name: 'Burst', by: 'shell', momentum: 420, reload: 0.085, launchSpeed: 2700, drop: 90, life: 0.9,
+    power: 26, blast: 16, force: 60, pierce: 0, burn: null,
+    visual: { effect: 'small', light: 1, glow: 44, pool: 30, flash: 44, rays: [[26, 8, 1, '#e68f35'], [8, 0, 2, '#fffaeb']] },
+  },
+  flame: {
+    name: 'Flame', by: 'incendiary', momentum: 60, reload: 0.06, launchSpeed: 820, drop: -40, life: 0.34,
+    power: 15, blast: 24, force: 20, pierce: 0, burn: { time: 3.5, dps: 11 },
+    visual: { effect: 'flame', light: 1, glow: 70, pool: 54, flash: 0, rays: [], burns: true },
+  },
+  dart: {
+    name: 'Dart', by: 'bullet', momentum: 0, launchSpeed: 1900, drop: 0, life: 0.5,
+    power: 15, blast: 12, force: 20, pierce: 0, burn: null,
+    visual: { effect: 'small', light: 6, glow: 34, pool: 22, flash: 26, rays: [[14, 3, 1, '#37a5cd'], [5, 0, 2, '#ffffff']] },
+  },
   // The shots of a gunner: slow enough to step out of their way.
   slug: {
     name: 'Slug', by: 'shell', momentum: 5200, harm: 30, launchSpeed: 1050, drop: 0, life: 2,

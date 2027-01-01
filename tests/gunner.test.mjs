@@ -3,7 +3,8 @@
 import { ENEMIES } from '../src/data/enemies.js';
 import { PROJECTILES } from '../src/data/projectiles.js';
 import { DIRECTOR } from '../src/data/tuning.js';
-import { choosePrey, spawnElite } from '../src/sim/elites.js';
+import { spawnElite } from '../src/sim/elites.js';
+import { choosePrey } from '../src/sim/mechHurt.js';
 import { SLOT_KEYS } from '../src/sim/mechHurt.js';
 import { spawnFodder } from '../src/sim/enemies.js';
 import { spawnProjectile } from '../src/sim/projectiles.js';
@@ -13,6 +14,7 @@ const G = ENEMIES.gunner, sturdy = s => { for (const k in s.mech.slots) s.mech.s
 function duel(distance = 320, layout = [], lost = []) {
   const s = sandbox(layout);
   sturdy(s); spawnElite(s, s.mech.x + distance, undefined, 'gunner');
+  s.enemies[0].gear.cooldown = 1e9; // its skill: cores.test.mjs
   for (const p of s.enemies[0].parts) if (lost.includes(p.id)) p.broken = true;
   return { s, e: s.enemies[0] };
 }

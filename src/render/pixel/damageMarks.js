@@ -115,6 +115,16 @@ export const MARKS = {
       }
     }
   },
+  // Fire licks up the part: blistered paint and soot, embers in it. up: away from the ground, in the part's frame.
+  incendiary(map, { u, v, rng, now, down = [0, -1] }) {
+    const D = DAMAGE.incendiary, seed = rng() * 99 | 0;
+    map.around(u - down[0] * 3, v - down[1] * 3, D.radius, (k, x, y, d) => {
+      const n = smoothNoise(x / 2.4 + 50, y / 2.4 + 50, seed), q = 1 - d / D.radius;
+      darken(map, k, map.soot[k] / 255 + q * 0.5 * (0.3 + n)); map.tu[k] = (n - 0.5) * 90 * q;
+      if (n > 0.62) map.warm(k, now + HEAT.span * 0.6 * q * n);
+    });
+    for (let i = 0; i < D.embers; i++) { const a = rng() * TAU, r = rng() * D.radius; map.around(u + Math.cos(a) * r, v + Math.sin(a) * r, 0.7, k => map.warm(k, now + HEAT.span * (0.3 + rng() * 0.6))); }
+  },
   // Soot of a blast next door.
   scorch(map, { u, v, rng }) {
     const r = DAMAGE.blast.radius, seed = rng() * 99 | 0;
@@ -152,6 +162,7 @@ export const BREAKS = {
       else if (w < r + 4) { map.soot[k] = 255; map.warm(k, now + span * (1.1 - (w - r) * 0.2), 1); }
     });
   },
+  incendiary(map, o) { BREAKS.plasma(map, o); },
   claw(map, { u, v, rng }) { across(map, u, v, shortWay(map) + (rng() - 0.5) * 0.8, 1.6, rng); },
   blast(map, { u, v, rng, now }) { // shatters along the borders between random seeds, denser near the blast
     const { edge } = IMAGES[map.id], seeds = [];

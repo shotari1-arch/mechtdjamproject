@@ -13,13 +13,14 @@ import { drawArrow, drawCrosshair } from './overlay.js';
 import { FigureBuffer } from './pixel/figureBuffer.js';
 import { paintRamps } from './pixel/materials.js';
 import { drawMechFigure } from './pixel/mechFigure.js';
-import { SCALE, clamp, css, makeCanvas } from './pixel/palette.js';
+import { RAMPS, SCALE, clamp, css, makeCanvas } from './pixel/palette.js';
 import { drawShadow } from './pixel/sprites.js';
 import { createCity, drawCity, drawFalling, inView, tileKind } from './scene/city.js';
 import { breakLamps, createLamps, drawHangar, drawLampCones, drawLampGlow, drawLamps } from './scene/fixtures.js';
 import { layer } from './scene/layers.js';
 import { bloom, lightWorld } from './scene/lighting.js';
-import { drawClouds, drawFires, drawFlashes, drawGibs, drawParticles, drawProjectiles, drawShards } from './scene/movers.js';
+import { WEAPON_FIGURES } from '../data/weaponFigures.js';
+import { drawClouds, drawCuts, drawFires, drawFlashes, drawGibs, drawParticles, drawProjectiles, drawShards } from './scene/movers.js';
 import { drawBackdrop, drawSunGlow } from './scene/sky.js';
 import { createStamps, drawStreet } from './scene/street.js';
 import { pxX, pxY } from './space.js';
@@ -81,6 +82,18 @@ export function createRenderer(canvas) {
     drawPieces([f.damage], paintRamps(look.paint), L, glow);
   }
 
+  function drawDrones(state, L, glow) {
+    if (!state.drones.length) return;
+    pieces = overPicture(pieces);
+    const ramps = paintRamps(look.paint), colors = RAMPS[PAINTS[look.paint].flame];
+    for (const d of state.drones) {
+      const x = pxX(d.x), y = pxY(d.y), side = d.facing, tilt = -clamp(d.vx * side / 500, -0.5, 0.5);
+      for (const k of [-7, 6]) pieces.flame(x + k, y + 3, -d.vx / 900, 1, 9, 1.8, colors, fx.time + d.seed + k);
+      pieces.part('drone', x, y, tilt, { ramps, side, power: d.cd < 0.1 || state.focus.enemy ? 1 : 0.5 }, lightsNear(L, x, y, ENEMY_LIGHTS));
+    }
+    g.drawImage(pieces.commit(), cam.kx, cam.ky); glow.drawImage(pieces.commitGlow(), cam.kx, cam.ky);
+  }
+
   // What came off the figures and still moves. damages: PartDamage[]
   function drawPieces(damages, ramps, L, glow) {
     const seen = damages.filter(d => d.bodies.some(b => b.x > cam.kx - 60 && b.x < cam.kx + cam.w + 60));
@@ -123,12 +136,12 @@ export function createRenderer(canvas) {
       else drawEnemy(g, glow, e, fx.time, { ...o, shields: fx.enemyShields.get(e), veil }, x0, x1);
     }
     drawPieces([...fx.fodder.values()].map(f => f.damage), rampsOf('fodder'), L, glow); drawGibs(g, glow, fx.gibs, x0, x1);
-    drawMech(state, L, glow, alpha);
+    drawMech(state, L, glow, alpha); drawDrones(state, L, glow); drawCuts(g, fx.cuts, WEAPON_FIGURES.trail);
     drawFires(g, fx.fires, fx.time, x0, x1, false); drawShards(g, fx.rubble, x0, x1); drawProjectiles(g, state.projectiles, false);
     drawClouds(g, fx.clouds, x0, x1, 1); drawClouds(g, fx.clouds, x0, x1, 2); drawParticles(g, fx.particles.list, false); drawFlashes(g, fx.flashes);
     if (shielded) g.drawImage(veil.commit(), kx, ky); // over the explosion that hit it, or nobody sees the shield
     for (const e of state.enemies) drawEnemyMarks(g, glow, e, fx.time, x0, x1);
-    drawFires(glow, fx.fires, fx.time, x0, x1, true); drawProjectiles(glow, state.projectiles, true); drawClouds(glow, fx.clouds, x0, x1, 2); drawParticles(glow, fx.particles.list, true); drawFlashes(glow, fx.flashes); if (shielded) glow.drawImage(veil.commitGlow(), kx, ky);
+    drawFires(glow, fx.fires, fx.time, x0, x1, true); drawCuts(glow, fx.cuts, WEAPON_FIGURES.trail); drawProjectiles(glow, state.projectiles, true); drawClouds(glow, fx.clouds, x0, x1, 2); drawParticles(glow, fx.particles.list, true); drawFlashes(glow, fx.flashes); if (shielded) glow.drawImage(veil.commitGlow(), kx, ky);
     toScreen(g); bloom(g, glow, w, h);
     if (look.skeleton) drawSkeleton(g, pose, kx, ky);
     drawArrow(g, cam, state); drawCrosshair(g, cam, state, fx.time);

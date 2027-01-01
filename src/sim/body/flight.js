@@ -3,7 +3,7 @@ import { ENERGY, GRAVITY, HANDLING, LANDING } from '../../data/kits.js';
 import { legShare, spend } from './drive.js';
 import { dust, emit } from './events.js';
 import { plant } from './foot.js';
-import { groundAt } from './ground.js';
+import { groundAt, stepOff } from './ground.js';
 import { TAU, clamp, pt } from './math.js';
 import { airborne, operational } from './status.js';
 
@@ -18,18 +18,31 @@ export function setHover(body, on) {
 // Boost dash along the world direction dir (-1 or 1). Returns false when it cannot start.
 export function dash(body, dir) {
   const d = body.drive, kit = body.kit;
-  const ready = operational(body) && body.phaseName !== 'crouch' && d.dashCd <= 0 && d.overheat <= 0 && d.energy >= ENERGY.dashMin;
+  const ready = operational(body) && body.phaseName !== 'crouch' && d.dashCd <= 0 && d.overheat <= 0 && d.energy >= ENERGY.dashMin * body.gain.dashCost;
   if (!dir || !ready || !legShare(body)) return false;
   if (d.landing && d.landing.t < d.landing.dur * LANDING.dashAfter) return false; // the legs take the landing first
   dir = Math.sign(dir);
   d.landing = null;
   d.dash = { dir, t: 0, v: dir * kit.dashSpeed, a: kit.dashSpeed / kit.dashRamp };
   d.dashCd = kit.dashCd;
-  spend(body, ENERGY.dash);
+  spend(body, ENERGY.dash * body.gain.dashCost);
   body.springs.turn.set(kit.turnRateFast, 1, 0);
   body.compV += 0.35 * body.H;
   emit(body, 'dash', { x: body.x, y: body.pose.mid.y, dir });
   return true;
+}
+
+// A dash of a skill: no energy, its own speed [units/s] and time, whatever the legs are doing.
+export function charge(body, dir, speed, time) {
+  body.drive.landing = null;
+  body.drive.dash = { dir, t: 0, v: dir * speed, a: speed / body.kit.dashRamp, time };
+  body.springs.turn.set(body.kit.turnRateFast, 1, 0);
+}
+// Throws the mech into the air at this velocity [units/s, up].
+export function jumpAway(body, vx, vy) {
+  if (!airborne(body)) { stepOff(body); body.airY = Math.max(body.airY, 1); body.drive.feetY -= 1; }
+  body.drive.landing = null;
+  body.vy = vy; body.moveV = vx;
 }
 
 // Leg compression: a damped spring that footfalls, recoil and landings push.

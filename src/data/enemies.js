@@ -12,6 +12,7 @@ const ELITE = {
   melee: [], ramDamage: 14, chestBlows: 0.2,
   attackTime: 0.24, attackLunge: 540, recoverTime: 0.45, cooldownTime: 0.55,
   clashPartDamage: 40, launchedImpactDamage: 50,
+  skillShare: 0.35, // what the skills of its Core (data/cores.js) do to the mech, as a share of what they do to enemies
 };
 // The full set of parts, like the mech's: shield and armor of each, and its zones (see fodder). pair: the other leg,
 // which takes the hits once this one is gone; the body sinks only when both are.
@@ -33,7 +34,8 @@ export const ENEMIES = {
     visual: { flame: 'ember', colors: ['#be2e1c', '#802318', '#231415', '#4d4b57', '#98a2ae', '#ffd76a', '#111523', '#a14e2f', '#5f1c15', '#efdc9f'] },
   },
   mauler: {
-    ...ELITE, id: 'mauler', name: 'Mauler', speed: 118, w: 52, h: 84,
+    ...ELITE, id: 'mauler', name: 'Mauler', core: 'duelist', speed: 118, w: 52, h: 84,
+    skillRange: [140, 290], firstSkill: 3, // [px] from the mech it uses its active skill, [s] before the first time
     melee: [{ part: 'leftArm', damage: 34 }, { part: 'rightArm', damage: 26 }],
     parts: [
       { id: 'leftArm', name: 'Maul Arm', ...ARM, zones: [[8, -66, 28, -46]] },
@@ -47,7 +49,8 @@ export const ENEMIES = {
   },
   // Keeps its distance and shoots. Each gun is an arm: without that arm the attack is gone too.
   gunner: {
-    ...ELITE, id: 'gunner', name: 'Gunner', speed: 92, w: 50, h: 84,
+    ...ELITE, id: 'gunner', name: 'Gunner', core: 'gunslinger', speed: 92, w: 50, h: 84,
+    skillRange: [0, 430], firstSkill: 5,
     telegraphTime: 0.8, lockTime: 0.3, // [s] it takes aim; for the last lockTime the aim no longer follows the mech
     attackTime: 0.3, recoverTime: 0.5, cooldownTime: 1.1,
     hold: 300, range: 430,             // it backs off when closer than most of hold, comes closer beyond range

@@ -149,7 +149,7 @@ function pushOffGround(body, h) {
   put(J.hand1, r.end.x, r.end.y);
 }
 
-// The cannon arm: a servo turns it to the target, a two-bone solve places it, the recoil pulls it in.
+// The left arm. swing: what a melee weapon adds to the aim (sim/melee.js). A servo turns it to the target, a two-bone solve places it, the recoil pulls it in.
 function aimCannon(body, h) {
   const { pose: J, len: L, H, turn: t, drive: d } = body, m = body.kit.massRatio, S = J.shoulder0, c = d.target;
   d.aimWeight += ((c && operational(body) ? 1 : 0) - d.aimWeight) * (1 - Math.exp(-8 * h));
@@ -157,7 +157,7 @@ function aimCannon(body, h) {
   d.kick = clamp(d.kick + d.kickV * h, -.2, 1);
   const goal = c ? clamp(Math.atan2(c.y - S.y, Math.max(20, Math.abs(c.x - S.x))), -1.30, 1.05) : d.aimAngle;
   const a = d.aimAngle = d.aimServo.update(h, goal, { speed: 7 / m ** .4, accel: 90 / m ** .5, dead: .004, ring: .012 });
-  const dx = Math.cos(a) * t, dy = Math.sin(a), reach = (L.upperArm + L.foreArm) * (.84 - .30 * Math.max(0, d.kick)), w = smooth(0, 1, d.aimWeight);
+  const at = a + d.swing.angle, dx = Math.cos(at) * t, dy = Math.sin(at), reach = (L.upperArm + L.foreArm) * (.84 + d.swing.reach - .30 * Math.max(0, d.kick)), w = smooth(0, 1, d.aimWeight);
   const r = solveTwoBone(S, pt(S.x + dx * reach, S.y + dy * reach + .035 * H), L.upperArm, L.foreArm, -t);
   const E = J.elbow0, hand = J.hand0;
   put(E, lerp(E.x, r.mid.x, w), lerp(E.y, r.mid.y, w));

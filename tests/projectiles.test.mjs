@@ -9,7 +9,7 @@ import { spawnProjectile } from '../src/sim/projectiles.js';
 import { block, breakSlot, check, count, partOf, run, sandbox, solidCells, total } from './helpers.mjs';
 
 check('every projectile names a known kind of damage', Object.values(PROJECTILES).every(p => DAMAGE[p.by]));
-check('shell, rocket and plasma do different damage', new Set(Object.values(PROJECTILES).map(p => p.by)).size === 3);
+check('shell, rocket and plasma do different damage', new Set(['shell', 'rocket', 'plasma'].map(k => PROJECTILES[k].by)).size === 3);
 
 // One projectile flies level into an elite (or whatever is there).
 function shoot(kind, prepare, steps = 30, layout = []) {

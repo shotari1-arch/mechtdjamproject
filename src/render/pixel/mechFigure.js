@@ -5,12 +5,16 @@ import { paintRamps } from './materials.js';
 import { drawShield } from './shields.js';
 import { RAMPS, SCALE, clamp, lerp } from './palette.js';
 import { PART_SPRITES } from '../../data/partSprites.js';
+import { figureOf } from '../../data/weaponFigures.js';
 
 const HEADS = { scout: 'visor', assault: 'antenna', fortress: 'dome' };
+const LEVEL = ['forward']; // pictures built from shapes
 const AXIS = { forward: 0, up: -Math.PI / 2, down: Math.PI / 2 };
 
 // Every part of a build in drawing order: { id, joint a -> joint b, group, far, key }.
-export function partList({ legs, torso, arms, thrusters }) {
+// leftArm: the id of the weapon it holds.
+export function partList({ legs, torso, arms, thrusters }, leftArm = 'arm-cannon') {
+  const { body, barrel } = figureOf(leftArm);
   const leg = (i, group) => [[`thigh-${legs}`, 'hip' + i, 'knee' + i, group], [`shin-${legs}`, 'knee' + i, 'ankle' + i, group], [`foot-${legs}`, 'ankle' + i, 'toe' + i, group]];
   return [
     [`hand-${arms}`, 'hand1', null, 'arm1'], [`forearm-${arms}`, 'elbow1', 'hand1', 'arm1'], [`shoulder-${arms}`, 'shoulder1', 'elbow1', 'arm1'],
@@ -18,7 +22,7 @@ export function partList({ legs, torso, arms, thrusters }) {
     [`thruster-${thrusters}`, 'mid', 'chest', 'pack'], ['launcher', 'chest', null, 'launcher'], [`head-${HEADS[torso]}`, 'neck', 'head', 'head'],
     [`hips-${torso}`, 'pelvis', 'mid', 'torso'], [`torso-${torso}`, 'mid', 'chest', 'torso'],
     ...leg(0, 'leg0'),
-    ['barrel', 'hand0', 'tip', 'arm0'], [`forearm-${arms}`, 'elbow0', 'hand0', 'arm0'], ['cannon', 'hand0', 'tip', 'arm0'], [`shoulder-${arms}`, 'shoulder0', 'elbow0', 'arm0'],
+    [barrel, 'hand0', 'tip', 'arm0'], [`forearm-${arms}`, 'elbow0', 'hand0', 'arm0'], [body, 'hand0', 'tip', 'arm0'], [`shoulder-${arms}`, 'shoulder0', 'elbow0', 'arm0'],
   ].map(([id, a, b, group]) => ({ id, a, b, group, far: group.endsWith('1'), key: group + ':' + id }));
 }
 
@@ -36,10 +40,10 @@ export function placePart(q, V, body, side, out) {
     if (q.a.startsWith('ankle')) { const heel = V['heel' + q.a.slice(5)]; dx = B.x - heel.x; dy = B.y - heel.y; }
     if (q.group === 'pack') { x += dx * 0.62 + dy / n * 17 * side; y += dy * 0.62 - dx / n * 17 * side; }
     if (q.group === 'head') { x += dx / n * 5 + side * 3; y += dy / n * 5; }
-    if (q.id === 'barrel' && drive) { const back = Math.max(0, body.drive.kick) * 9; x -= dx / n * back; y -= dy / n * back; }
+    if (q.id.startsWith('barrel') && drive) { const back = Math.max(0, body.drive.kick) * 9; x -= dx / n * back; y -= dy / n * back; }
   }
   if (Math.hypot(dx, dy) < 1) { dx = side; dy = 0; }
-  out.x = x * SCALE; out.y = y * SCALE; out.angle = Math.atan2(-dy, side * dx) + AXIS[PART_SPRITES.parts[q.id][0]];
+  out.x = x * SCALE; out.y = y * SCALE; out.angle = Math.atan2(-dy, side * dx) + AXIS[(PART_SPRITES.parts[q.id] || LEVEL)[0]];
   return out;
 }
 
@@ -49,7 +53,7 @@ export const placeParts = (list, V, body, side) => list.map(q => ({ q, side, ...
 function glowPower(q, body, drive) {
   if (q.group === 'pack' || q.id.startsWith('shin')) return 0.25 + (drive ? drive.power : 0);
   if (!drive) return 0.2 + 0.2 * Math.sin(body.time * 22);
-  if (q.id === 'cannon') return clamp(1 - drive.cannonCd / drive.cannonReload, 0.2, 1);
+  if (q.id.startsWith('cannon') || q.id.startsWith('barrel')) return clamp(1 - drive.cannonCd / drive.cannonReload, 0.2, 1);
   return drive.overheat > 0 ? 0.5 + 0.5 * Math.sin(body.time * 30) : 1;
 }
 

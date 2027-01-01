@@ -8,12 +8,13 @@ import { altitude, airborne } from '../../sim/body/status.js';
 import { createMechWorld } from '../../sim/mechWorld.js';
 import { SCALE, clamp } from '../pixel/palette.js';
 import { WORLD_UNITS, unitX, unitY } from '../space.js';
-import { Clouds, DUST, PLASMA, SMOKE } from './clouds.js';
+import { Clouds, DUST, FIRE, PLASMA, SMOKE } from './clouds.js';
 import { breakFodder, crumble, hitFodder, killFodder, stepFodder } from './fodderDamage.js';
 import { ageGibs, shatter } from './gibs.js';
 import { ICE, IMPACTS, flash, spark } from './impacts.js';
 import { breakSlot, createFigure, hitSlot, remountFigure, stepFigure } from './mechDamage.js';
 import { Particles } from './particles.js';
+import { SKILL_EVENTS, stepSkills } from './skills.js';
 import { stepPieces } from './pieces.js';
 import { Rubble } from './rubble.js';
 import { Shake } from './shake.js';
@@ -27,7 +28,7 @@ export function createEffects(state, tileKind, picture = null, bake = null) {
   const world = createMechWorld(state), rubble = new Rubble(WORLD_UNITS, world.solid);
   const fx = {
     time: 0, rest: 0, world, rubble, tileKind, picture, bake, clouds: new Clouds(), particles: new Particles(), shake: new Shake(),
-    flashes: [], fires: [], burstLamps: [], ghosts: [], gibs: [], enemyFlash: new WeakMap(),
+    flashes: [], cuts: [], fires: [], burstLamps: [], ghosts: [], gibs: [], enemyFlash: new WeakMap(),
     enemyShields: new WeakMap(), // elite -> { part: see drawShield in pixel/shields.js }
     fodder: new Map(), wreckPieces: new Map(), // see fodderDamage.js
     groundAt: x => -rubble.heightAt(x),
@@ -69,10 +70,12 @@ function cellDust(fx, x, y, power) {
 }
 
 const HANDLERS = {
+  ...SKILL_EVENTS,
   SHOT(fx, e, x, y) {
     const c = Math.cos(e.angle), s = Math.sin(e.angle), { by, guided, visual } = PROJECTILES[e.kind], cold = isCold(by);
-    flash(fx, x, y, visual.flash, cold ? ICE : 1);
-    if (guided) return;
+    if (visual.flash) flash(fx, x, y, visual.flash, visual.light === ICE ? ICE : 1);
+    if (guided || visual.burns) return;
+    if (visual.effect === 'small') { fx.shake.add(0.03); spark(fx, x, y, c, s, 3, 480, 1); return; }
     fx.shake.add(cold ? 0.07 : 0.16); spark(fx, x, y, c, s, 9, 620, 1.6, cold);
     if (cold) { for (let i = 0; i < 5; i++) fx.clouds.add(PLASMA, x, y, c * (60 + i * 90), s * (60 + i * 90), 6 - i * 0.8, 20, 0.22, 0.9); return; }
     for (let i = 0; i < 6; i++) fx.clouds.add(SMOKE, x, y, c * (80 + i * 60), s * (80 + i * 60) - 10, 7 + i, 50, 0.6, 0.4);
@@ -173,9 +176,10 @@ function step(fx, state, h) {
   fx.time += h;
   fx.clouds.step(h, WIND); fx.particles.step(h); fx.shake.step(h); fx.rubble.update(h);
   trail(fx, state);
+  stepSkills(fx, state, h);
   for (const p of state.projectiles) {
     const visual = p.active && PROJECTILES[p.kind].visual;
-    if (visual && visual.light === ICE && fx.clouds.rng() < 0.5) fx.clouds.add(PLASMA, unitX(p.x), unitY(p.y), (fx.clouds.rng() - 0.5) * 40, (fx.clouds.rng() - 0.5) * 40, 5, -8, 0.3, 0.9);
+    if (visual && visual.effect === 'plasma' && fx.clouds.rng() < 0.5) fx.clouds.add(PLASMA, unitX(p.x), unitY(p.y), (fx.clouds.rng() - 0.5) * 40, (fx.clouds.rng() - 0.5) * 40, 5, -8, 0.3, 0.9);
     if (visual && visual.smoke && ((p.t * 60 | 0) & 1) === 0) fx.clouds.add(SMOKE, unitX(p.x - p.vx * 0.016), unitY(p.y - p.vy * 0.016), 0, 0, 4, 17, 0.75, 0.34);
   }
   for (const b of fx.flashes) b.t += h;
@@ -196,12 +200,12 @@ function step(fx, state, h) {
     fx.enemyFlash.set(e, Math.max(0, (fx.enemyFlash.get(e) || 0) - h));
     const shields = fx.enemyShields.get(e), r = fx.clouds.rng;
     for (const k in shields) { const s = shields[k]; s.t += h; s.x = (unitX(e.x) + s.ox) * SCALE; s.y = (unitY(e.y) + s.oy) * SCALE; if (s.t > (s.left > 0 ? SHIELD.time : SHIELD.burst)) delete shields[k]; }
-    if (e.burn && r() < 0.5) fx.clouds.add(PLASMA, unitX(e.x + (r() - 0.5) * e.w), unitY(e.y - r() * e.h), 0, -50 - r() * 50, 3 + r() * 3, -3, 0.35, 0.9);
+    if (e.burn && r() < 0.5) fx.clouds.add(isCold(e.burn.by) ? PLASMA : FIRE, unitX(e.x + (r() - 0.5) * e.w), unitY(e.y - r() * e.h), 0, -50 - r() * 50, 3 + r() * 3, -3, 0.35, 0.9);
   }
 }
 
 export function updateEffects(fx, state, events, dt) {
-  if (fx.figure.frame !== state.mech.frame) remountFigure(fx, state);
+  if (fx.figure.frame !== state.mech.frame || fx.figure.leftArm !== state.mech.leftArm) remountFigure(fx, state);
   for (const e of events) effectEvent(fx, e, state);
   for (fx.rest += dt; fx.rest >= STEP - 1e-9; fx.rest -= STEP) step(fx, state, STEP);
 }

@@ -21,13 +21,13 @@ const FLAT = { surface: () => 0, solid: () => null, hurt: () => false };
 export function createWorkshop(look) {
   const w = { open: false, assembled: false, walking: false, wear: 0, mode: 0, mouse: null, testing: false, range: createDamageRange(look), draw, show };
   const pose = {};
-  let body = null, frame = null, list = [], t = 0, rest = 0, mix = 0, buffer = null;
+  let body = null, frame = null, held = null, list = [], t = 0, rest = 0, mix = 0, buffer = null;
 
   function show(open) { w.open = open; if (open) { mix = 0; w.assembled = false; w.testing = false; t = 0; } }
-  function mount(next) {
+  function mount(next, leftArm) {
     if (!body) body = createBody({ kit: next, world: FLAT });
     else applyKit(body, next);
-    frame = next; list = partList(next);
+    frame = next; held = leftArm; list = partList(next, leftArm);
   }
   // Cells in two blocks beside the mech; in a narrow window one grid above it.
   function layout(cam) {
@@ -51,7 +51,7 @@ export function createWorkshop(look) {
   }
 
   function draw(g, cam, state, dt) {
-    if (frame !== state.mech.frame) mount(state.mech.frame);
+    if (frame !== state.mech.frame || held !== state.mech.leftArm) mount(state.mech.frame, state.mech.leftArm);
     const { w: bw, h: bh } = cam, { cells, labels, mx, my } = layout(cam), ramps = paintRamps(look.paint), wear = w.wear;
     t += dt; body.orders.move = w.walking ? 1 : 0; body.drive.target = { x: body.x + 600, y: body.pose.chest.y - 20 + Math.sin(t * 0.7) * 130 };
     for (rest += dt; rest >= STEP; rest -= STEP) { stepBody(body, STEP); body.events.length = 0; }

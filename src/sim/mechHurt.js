@@ -3,6 +3,7 @@ import { loseLeg } from './body/drive.js';
 import { applyHit, freeze, hitTest, knockDown } from './body/hits.js';
 import { airborne } from './body/status.js';
 import { syncMech, toBodyX, toBodyY, toStreetX, toStreetY } from './mechWorld.js';
+import { ENEMIES } from '../data/enemies.js';
 import { wear } from './parts.js';
 
 export const SLOT_KEYS = ['leftArm', 'rightArm', 'head', 'chest', 'leftLeg', 'rightLeg'];
@@ -17,6 +18,13 @@ function reachedSlot(mech, key) {
   if (!mech.slots[key].broken) return key;
   const other = LEGS.find(k => k !== key && !mech.slots[k].broken);
   return LEGS.includes(key) && other ? other : 'chest';
+}
+
+// The part of the mech an elite goes for: the same one until that is off, and first one that has already lost its shield.
+export function choosePrey(state, e) {
+  const { slots } = state.mech, left = SLOT_KEYS.filter(k => k !== 'chest' && !slots[k].broken), bare = left.filter(k => slots[k].shield <= 0), from = bare.length ? bare : left;
+  if (!from.includes(e.prey)) e.prey = from[(Math.random() * from.length) | 0] || 'chest';
+  return Math.random() < ENEMIES[e.id].chestBlows ? 'chest' : e.prey;
 }
 
 // Where a part of the mech is, in street pixels.
@@ -38,7 +46,7 @@ function disable(state, key, J, wound) {
 }
 
 // impulse: optional momentum { x, y } of the hit [t * body units / s]; the mass decides how far it throws.
-// wound: { by, dx, dy } - the kind of damage (data/damage.js) and its direction, for the marks it leaves.
+// wound: { by, dx, dy, from } - the kind of damage (data/damage.js), its direction and the elite it came from, if any.
 // MECH_HIT.layer: 'shield' or 'armor', left: what remains of it, 0..1. The part itself follows wear() in parts.js.
 export function damageMechSlot(state, slotKey, dmg, impulse = null, wound = { by: 'crush', dx: 0, dy: 0 }) {
   const mech = state.mech;
@@ -61,12 +69,12 @@ export function damageMechSlot(state, slotKey, dmg, impulse = null, wound = { by
 }
 
 // A shot on its way from a to b, in street pixels. Returns whether it hit the mech.
-export function shootMech(state, type, a, b) {
+export function shootMech(state, type, a, b, from = null) {
   const mech = state.mech;
   if (!mech || state.defeat || Math.abs(b.x - mech.x) > mech.h || Math.abs(b.y - mech.y + mech.h / 2) > mech.h) return false;
   const at = p => ({ x: toBodyX(p.x), y: toBodyY(state, p.y) }), hit = hitTest(mech.body, at(a), at(b));
   if (!hit) return false;
   const n = Math.hypot(b.x - a.x, b.y - a.y) || 1, dx = (b.x - a.x) / n, dy = (b.y - a.y) / n;
-  damageMechSlot(state, slotAt(hit.joint), type.harm, { x: dx * type.momentum, y: dy * type.momentum }, { by: type.by, dx, dy });
+  damageMechSlot(state, slotAt(hit.joint), type.harm, { x: dx * type.momentum, y: dy * type.momentum }, { by: type.by, dx, dy, from });
   return true;
 }

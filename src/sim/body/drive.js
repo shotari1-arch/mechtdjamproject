@@ -15,6 +15,9 @@ export function loseLeg(body, i) {
   body.drive.energy = Math.min(body.drive.energy, energyMax(body));
 }
 
+// Energy back into the tank.
+export const refill = (body, amount) => { body.drive.energy = Math.min(energyMax(body), body.drive.energy + amount); };
+
 // Draining the tank overheats the thrusters for a fixed time.
 export function spend(body, amount) {
   const d = body.drive;
@@ -32,23 +35,24 @@ function recharge(body, h) {
     d.overheat -= h;
     if (d.overheat <= 0) { d.overheat = 0; d.energy = Math.max(d.energy, Math.min(max, ENERGY.restart)); }
   } else if (d.regenDelay > 0) d.regenDelay -= h;
-  else d.energy = Math.min(max, d.energy + (airborne(body) ? ENERGY.regenAir : ENERGY.regenGround) * h);
+  else d.energy = Math.min(max, d.energy + (airborne(body) ? ENERGY.regenAir : ENERGY.regenGround) * body.gain.regen * h);
 }
 
 export function stepDrive(body, h) {
   const d = body.drive, kit = body.kit, { orders } = body, legs = legShare(body);
-  for (const cd of ['dashCd', 'cannonCd', 'rocketCd']) d[cd] = Math.max(0, d[cd] - h);
+  d.dashCd = Math.max(0, d.dashCd - h);
+  for (const cd of ['cannonCd', 'rocketCd']) d[cd] = Math.max(0, d[cd] - h * body.gain.fireRate);
   recharge(body, h);
   if (!operational(body)) {
     d.dash = null; d.hover = false; d.landing = null; body.moveTarget = 0;
     return;
   }
-  if (d.dash && (d.dash.t += h) > kit.dashTime) d.dash = null;
+  if (d.dash && (d.dash.t += h) > (d.dash.time || kit.dashTime)) d.dash = null;
   if (!d.dash && d.dashCd < kit.dashCd * 0.4) body.springs.turn.set(kit.turnRate, 1, 0);
   if (d.landing && (d.landing.t += h) > d.landing.dur) d.landing = null;
   if (d.target) { if (Math.abs(d.target.x - body.x) > HANDLING.turnDeadZone * body.H) face(body, d.target.x - body.x); }
   else face(body, orders.move);
-  const speed = kit.walk * legs;
+  const speed = kit.walk * legs * body.gain.speed;
   body.moveTarget = clamp(orders.move, -1, 1) * (airborne(body) ? HANDLING.airSpeed : 1) * speed * body.H;
   if (orders.up && body.base === 'ground' && !d.landing && d.overheat <= 0 && legs > 0) crouchForJump(body);
   if (orders.up || orders.down) d.hover = false;

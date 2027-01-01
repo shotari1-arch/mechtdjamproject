@@ -28,7 +28,7 @@ export const hostOf = fx => ({
 });
 
 export function createFigure(state, fx) {
-  return { frame: state.mech.frame, list: partList(state.mech.frame), damage: new PartDamage(hostOf(fx)), shields: {}, broke: {}, flash: 0, hits: 0 };
+  return { frame: state.mech.frame, leftArm: state.mech.leftArm, list: partList(state.mech.frame, state.mech.leftArm), damage: new PartDamage(hostOf(fx)), shields: {}, broke: {}, flash: 0, hits: 0 };
 }
 
 const placedNow = (figure, body) => placeParts(figure.list, body.pose, body, body.facing >= 0 ? 1 : -1);
@@ -70,7 +70,7 @@ export function breakSlot(fx, e, state, quiet = false) {
 // After a swap of frame parts the new ones are clean; what was broken stays broken.
 export function remountFigure(fx, state) {
   const { figure } = fx, { mech } = state;
-  figure.frame = mech.frame; figure.list = partList(mech.frame); figure.damage.reset(); figure.shields = {};
+  figure.frame = mech.frame; figure.leftArm = mech.leftArm; figure.list = partList(mech.frame, mech.leftArm); figure.damage.reset(); figure.shields = {};
   for (const slot in SLOTS) if (mech.slots[slot].broken) breakSlot(fx, figure.broke[slot] || { slot, by: 'crush', dx: 1, dy: 0 }, state, true);
 }
 

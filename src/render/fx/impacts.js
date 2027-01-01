@@ -29,6 +29,12 @@ function explosion(fx, x, y, vx, vy, R, big) {
 export const IMPACTS = {
   shell: (fx, x, y, vx, vy, R) => explosion(fx, x, y, vx, vy, R, true),
   blast: (fx, x, y, vx, vy, R) => explosion(fx, x, y, vx, vy, R, false),
+  // A light round: a few sparks and a puff.
+  small(fx, x, y, vx, vy, R) {
+    const r = fx.clouds.rng, [c, s] = around(r);
+    flash(fx, x, y, R * 1.8); spark(fx, x, y, -vx, -vy, 5, 420, 2.2); fx.clouds.add(SMOKE, x, y, c * 0.3, s * 0.3 - 20, R * 0.3, 34, 0.45, 0.35);
+  },
+  flame(fx, x, y, vx, vy) { const r = fx.clouds.rng; fx.clouds.add(FIRE, x, y, vx * 0.05, -60 - r() * 60, 7 + r() * 5, 26, 0.3 + r() * 0.2, 0.9); },
   // No smoke and no fire: a splash of blue drops that cling and go out.
   plasma(fx, x, y, vx, vy, R) {
     const r = fx.clouds.rng;

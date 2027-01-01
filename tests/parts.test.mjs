@@ -73,7 +73,7 @@ for (const id of ['mauler', 'gunner']) check(`the ${id} has the same set`, ENEMI
 }
 // --- Arms of an elite ---
 {
-  const { s, e } = meet('mauler', 90), hits = () => { e.cooldown = 0; return run(s, 260, () => { for (const k of SLOT_KEYS) Object.assign(s.mech.slots[k], { shield: 1e6, maxShield: 1e6 }); }).filter(v => v.type === 'MECH_HIT').map(v => v.amount); };
+  const { s, e } = meet('mauler', 90), hits = () => { e.cooldown = 0; return run(s, 260, () => { e.gear.ready = false; for (const k of SLOT_KEYS) Object.assign(s.mech.slots[k], { shield: 1e6, maxShield: 1e6 }); }).filter(v => v.type === 'MECH_HIT').map(v => v.amount); };
   const both = new Set(hits()), d = ENEMIES.mauler;
   check('a mauler strikes with both arms in turn', d.melee.every(m => both.has(m.damage)));
   breakPart(s, e, 'leftArm');
