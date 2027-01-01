@@ -90,7 +90,7 @@ tutorializes by doing: move, shoot, one building collapse) and a clear ending (b
 
 ## 11. Art direction
 
-64 px pixel-art in the Beyshell style: baked silhouettes, one shared palette, readability through
+64 px pixel-art: baked silhouettes, one shared palette, readability through
 silhouette and color - no text labels or fine detail on parts. Night location with lit windows and
 bloom. Sparks, explosions and debris particles carry the impact. Fodder reads as dark masses with
 glowing implant points.
