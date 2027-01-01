@@ -1,0 +1,80 @@
+// tests/world.test.mjs - explosions, falling debris and enemy behavior.
+import { ENEMIES } from '../src/data/enemies.js';
+import { SANDBOX } from '../src/data/waves.js';
+import { CELL, damageCell, debrisDamage, isSolid } from '../src/sim/buildings.js';
+import { spawnElite, spawnFodder } from '../src/sim/enemies.js';
+import { block, check, count, run, sandbox } from './helpers.mjs';
+
+const totalHp = s => Object.values(s.mech.slots).reduce((sum, slot) => sum + slot.hp, 0);
+
+// --- Explosions ---
+{
+  const s = sandbox([block(40, 8, 1, 0, [[0, 0], [1, 0], [2, 0]])]);
+  damageCell(s, 40, 0, 999);
+  const booms = run(s, 60).filter(ev => ev.type === 'EXPLOSION').map(ev => (ev.step + 1) / 60);
+  check('explosive cells chain', booms.length === 3);
+  check('each link of the chain waits 0.08 s',
+    booms.every((t, i) => Math.abs(t - (i ? booms[i - 1] : 0) - 0.08) < 1 / 60));
+  check('a blast breaks the cells around it', !isSolid(s.grid, 43, 0) && isSolid(s.grid, 44, 0));
+}
+{
+  const s = sandbox([block(40, 1, 1, 0, [[0, 0]])]);
+  spawnFodder(s, 40 * CELL + 20);
+  spawnFodder(s, 40 * CELL + 400);
+  damageCell(s, 40, 0, 999);
+  run(s, 8);
+  check('a blast kills nearby fodder only', s.kills === 1 && s.enemies.length === 1);
+}
+
+// --- Falling debris ---
+{
+  const s = sandbox();
+  spawnElite(s, 40.5 * CELL);
+  const e = s.enemies[0];
+  s.defeat = true; // the elite stands still without a target
+  s.debris.push({ x: 40 * CELL, y: SANDBOX.groundY - 6 * CELL, vy: 0, mat: 1, height: 5, hits: new Set() });
+  const events = run(s, 60);
+  check('one debris piece hits an enemy once for 35 + height * 6',
+    count(events, 'DEBRIS_HIT') === 1 && e.hp === ENEMIES.mauler.hp - debrisDamage(5));
+}
+
+// --- Fodder ---
+{
+  const s = sandbox([block(40, 1, 3)]);
+  spawnFodder(s, 41 * CELL + 40);
+  const events = run(s, 600);
+  check('fodder gnaws through a wall and brings it down',
+    count(events, 'GNAW') > 3 && !isSolid(s.grid, 40, 0));
+}
+{
+  const s = sandbox();
+  s.mech.x = 1500;
+  spawnFodder(s, 320);
+  const events = run(s, 180);
+  check('fodder that reaches the hangar is not a kill', count(events, 'REACH_BASE') === 1 && s.kills === 0);
+}
+{
+  const s = sandbox();
+  spawnFodder(s, s.mech.x + 20);
+  const before = totalHp(s);
+  run(s, 1);
+  check('touching fodder damages the mech', totalHp(s) === before - ENEMIES.fodder.contactDamage);
+}
+
+// --- Elite ---
+{
+  const s = sandbox();
+  spawnElite(s, s.mech.x + 400);
+  const before = totalHp(s);
+  const events = run(s, 240);
+  check('an elite hunts the mech down and telegraphs first',
+    events.find(ev => ev.type === 'TELEGRAPH').step < events.find(ev => ev.type === 'MECH_HIT').step);
+  check('an elite hit deals its melee damage',
+    before - totalHp(s) === count(events, 'MECH_HIT') * ENEMIES.mauler.meleeDamage);
+}
+{
+  const s = sandbox([block(25, 2, 3)]);
+  s.mech.x = 500;
+  spawnElite(s, 900);
+  check('an elite climbs a low building to reach the mech', count(run(s, 300), 'TELEGRAPH') > 0);
+}
