@@ -219,11 +219,14 @@ and scaled up by a whole number. One building cell is a 32 px tile.
   off as a fourth part.
 - Elites: one shield around the body, as now, or one per part like the player's mech; how the machine parts and the armor
   of the mauler and the gunner map to a full set of parts.
-- An idea for a prototype, not decided: an offline generator paints every part once from its definition (geometry and
-  palette) and saves it as a PNG, which the game loads into the same part buffers. The rig, the buffers and the
-  destruction system would stay. To settle first: the buffers hold normals, material and tone, because parts are lit
-  every frame and the paint is chosen at runtime; a finished color picture would give up both. Until then parts are
-  rendered as they are now.
+- How parts are rendered. The graphic style of the mechs is not settled, so two options are compared in playtests,
+  the current one included:
+  - (a) the current renderer, which draws the parts at runtime;
+  - (b) an offline generator that paints the base image of every part into a PNG, loaded into the same part buffers.
+
+  The rig and the destruction system are the same in both. To watch in the comparison: the buffers hold normals,
+  material and tone, because parts are lit every frame and the paint is chosen at runtime; a PNG with finished colors
+  would give up both.
 - Whether the itch.io build ships as one bundled file (esbuild on day 27) or as a folder upload.
 
 ## 13. Implementation order (scope guard)
