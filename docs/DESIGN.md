@@ -28,19 +28,27 @@ Target full-run length: 34-38 minutes (waves scale from ~1.5 min to ~4 min).
 
 ## 4. Controls (decided)
 
-- WASD: move / climb. Mouse: aim. Left mouse: fire/use arm weapon.
-- Shift or Space: dash in the movement direction, or in the aim direction when no movement key is held (clash window tool, booster-dependent).
-- W held in the air: ascend. E in the air: hover at the current altitude (W, S or E again ends it).
-- The mech can stand on rooftops. Heavy landings damage the cells underneath.
+- A / D: walk. W, arrow up or Space: jump, then climb on the thrusters while held. S: drop faster. Mouse: aim.
+- Left mouse (J): arm cannon. Right mouse (K): a salvo of guided rockets. A short press is buffered for 0.15 s.
+- Shift: dash in the movement direction, or in the facing direction when no movement key is held (clash window tool, booster-dependent).
+- E or Q in the air: hover at the current altitude (W, S or E again ends it). Climbing, hovering and dashing
+  share one energy bar; an empty bar overheats the thrusters.
+- C: parts workshop (pauses the game). 1 / 2 / 3: light, medium and heavy build. Z: picture scale. T: auto aim.
+  B: skeleton. R: restart. H: hide the help bar. On touch screens a tap aims and fires; the other orders have buttons.
+- The mech can stand on rooftops. Hard landings damage the cells underneath.
 
 ## 5. The mech - 5 slots, loss of function
 
 Slots: leftArm, rightArm, legs, torso, booster. Every part has HP; a slot at 0 HP is broken:
 
-- broken arm: that weapon cannot fire (the arm drops off as debris VFX)
+- broken arm: that weapon cannot fire (right arm: the gun and forearm drop off; left arm: the whole arm and the rocket pod)
 - broken legs: 35% speed, no jump, the rig limps
 - broken booster: no flight/hover, no dash
-- broken torso: defeat
+- broken torso: defeat, the mech goes down as a wreck
+
+The body is an articulated rig in `src/sim/body/`: planted feet, a gait that depends on speed, two-bone legs
+and arms, recoil, and compression on landing. Every mass-dependent number (walking speed, turning, dash, landing
+force, servo speed) comes from the build in `src/data/kits.js`; `src/data/rig.js` holds the gait and the poses.
 
 Anti-death-spiral: after a won wave, destroyed parts are repaired in the hangar for free. Scrap is spent
 only on new parts, base upgrades and hangar HP - never on basic part repairs.
@@ -61,7 +69,7 @@ One shared 2D cell grid for the whole street (CELL = 28 px, up to 14 cells high)
 plague pylons dropped mid-run are just filled cells in the same grid. Two materials: FRAME and
 EXPLOSIVE (0.08 s delayed detonation, chain reactions). Support is recomputed with BFS + cantilever
 cost only when a cell is destroyed: unsupported cells fall as debris, damage enemies on the way down,
-and settle as visual decals (no collision with settled debris). Full algorithm: header of
+and settle as visual rubble (no collision with settled debris). Full algorithm: header of
 `src/sim/buildings.js`. Cyber-plague pylons drop in waves 5 and 9, adding vertical structures mid-run.
 
 ## 8. Enemies
@@ -91,10 +99,15 @@ tutorializes by doing: move, shoot, one building collapse) and a clear ending (b
 
 ## 11. Art direction
 
-64 px pixel-art: baked silhouettes, one shared palette, readability through
-silhouette and color - no text labels or fine detail on parts. Night location with lit windows and
-bloom. Sparks, explosions and debris particles carry the impact. Fodder reads as dark masses with
-glowing implant points.
+Pixel art in one shared night palette. The world is drawn in a small buffer (640 x 360 in a 1280 x 720 window)
+and scaled up by a whole number. One building cell is a 32 px tile.
+
+- The mech is composed from 64 px part images that carry normals and materials instead of colors. Every frame
+  they are turned with the skeleton, lit by the nearest lights, dithered to the palette and outlined with ink.
+- Enemies use the same lighting. Fodder reads as dark masses with glowing implant points.
+- The street is multiplied by a light map (lamps, lit windows, neon signs, fires, explosions, thrusters);
+  a bloom pass adds the glow. Smoke dissolves through dithered frames, never through transparency.
+- Sparks, explosions and rubble carry the impact. No fine detail on parts; text only on signs and in the HUD.
 
 ## 12. Open points (decide before the relevant phase)
 

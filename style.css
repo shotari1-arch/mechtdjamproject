@@ -64,6 +64,7 @@ button[aria-pressed=true] kbd { color: #802318; }
   #touch div:last-child { grid-template-columns: repeat(3, 60px); }
   #touch button { height: 54px; padding: 0; font-size: 18px; touch-action: none; user-select: none; -webkit-user-select: none; }
 }
+@media (pointer: coarse) and (max-width: 560px) { #mech-panel { top: 96px; } }
 @media (max-width: 1000px), (max-height: 560px) {
   .workshop #bench { display: flex; width: auto; margin: 0; bottom: max(6px, env(safe-area-inset-bottom)); align-items: end; gap: 14px; overflow-x: auto; padding: 4px 14px; scrollbar-width: none; }
   #bench > * { flex: none; }
