@@ -25,7 +25,7 @@ export function createState() {
     hitStop: 0,
     defeat: false,
     kills: 0,
-    camera: { x: 0, y: 0, zoom: 1, zoomTarget: 1, shake: 0, zoomTimer: 0 },
+    camera: { x: 0, y: 0, lift: 0, zoom: 1, zoomTarget: 1, shake: 0, zoomTimer: 0 },
     input: createInput(),
     mech: null,        // created by sim/mech.js spawnMech()
     grid: null,        // created by sim/buildings.js buildStreet()

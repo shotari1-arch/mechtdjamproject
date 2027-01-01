@@ -1,7 +1,8 @@
-// render/renderer.js - camera (shake, clash zoom), draw layers, the 3 act palettes, debris decals.
+// render/renderer.js - draw layers, the 3 act palettes, debris decals.
 // Only reads state and drains state.events. Canvas draws the battlefield, effects and HP bars above objects.
 import { CELL, MAT_EXPLOSIVE, cellTopY, surfaceBelow } from '../sim/buildings.js';
 import { SANDBOX } from '../data/waves.js';
+import { updateCamera } from './camera.js';
 import { createRig, drawMech } from './mechRig.js';
 import { createVfx, handleVfxEvent, updateVfx, drawVfx } from './vfx.js';
 import { drawFodder, drawElite, hpBar } from './enemySprites.js';
@@ -72,36 +73,6 @@ export function createRenderer(canvas) {
     };
   }
   const lastCam = { x: SANDBOX.mechStartX, y: SANDBOX.groundY - 320, zoom: 1 };
-
-  function updateCamera(state, events, rdt) {
-    const cam = state.camera;
-    const mech = state.mech;
-    if (cam.zoomTimer > 0) {
-      cam.zoomTimer -= rdt;
-      cam.zoomTarget = 1.18;
-    } else {
-      cam.zoomTarget = 1;
-    }
-    cam.zoom += (cam.zoomTarget - cam.zoom) * Math.min(1, rdt * 9);
-    for (const ev of events) {
-      if (ev.type === 'CLASH') cam.shake = Math.max(cam.shake, 15);
-      else if (ev.type === 'EXPLOSION') cam.shake = Math.max(cam.shake, 9);
-      else if (ev.type === 'COLLAPSE') cam.shake = Math.max(cam.shake, 7);
-      else if (ev.type === 'IMPACT') cam.shake = Math.max(cam.shake, 8);
-      else if (ev.type === 'HEAVY_LAND') cam.shake = Math.max(cam.shake, 5);
-      else if (ev.type === 'MECH_DOWN') cam.shake = Math.max(cam.shake, 12);
-    }
-    cam.shake = Math.max(0, cam.shake - rdt * 34);
-    if (mech) {
-      const tx = mech.x + mech.facing * 46;
-      cam.x += (tx - cam.x) * Math.min(1, rdt * 5);
-    }
-    const halfW = viewW / 2 / cam.zoom;
-    if (SANDBOX.worldWidth > halfW * 2) cam.x = Math.min(SANDBOX.worldWidth - halfW, Math.max(halfW, cam.x));
-    else cam.x = SANDBOX.worldWidth / 2;
-    cam.y = SANDBOX.groundY - (viewH / cam.zoom) * 0.32; // ground sits ~82% down the screen
-    lastCam.x = cam.x; lastCam.y = cam.y; lastCam.zoom = cam.zoom;
-  }
 
   function drawBackground(state) {
     const grad = ctx.createLinearGradient(0, 0, 0, viewH);
@@ -232,7 +203,8 @@ export function createRenderer(canvas) {
   function render(state, events, rdt) {
     adaptResolution();
     ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
-    updateCamera(state, events, rdt);
+    updateCamera(state.camera, state, events, { w: viewW, h: viewH }, rdt);
+    lastCam.x = state.camera.x; lastCam.y = state.camera.y; lastCam.zoom = state.camera.zoom;
     for (const ev of events) handleVfxEvent(vfx, ev);
     updateVfx(vfx, rdt);
     drawBackground(state);
