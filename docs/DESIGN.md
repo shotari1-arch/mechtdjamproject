@@ -1,20 +1,21 @@
 # Design Document - mechtdjamproject
 
-Status: v1, 2027-01-01. Game built for Asmongold's AI Game Jam (build window 2027-01-01 to 2027-01-28).
+Status: v2, 2027-01-01 (enemies are virus-reanimated mechs, see section 8). Game built for Asmongold's AI Game Jam (build window 2027-01-01 to 2027-01-28).
 Architecture contract: see `AGENTS.md`. This document is the game design; `AGENTS.md` is the tech contract.
 
 ## 1. Pitch
 
 A mech survivor combined with real-time hangar defense. You pilot a hand-built mech - no neural link,
-no automation - against waves of humans turned into machine-zombies by a cyber-plague. Between waves you
-spend one shared scrap currency on mech parts and hangar defense. Survive 12 waves and kill the final boss.
+no automation - against waves of mechs reanimated by a virus. Between waves you spend one shared scrap currency
+on mech parts and hangar defense. Survive 12 waves and kill the final boss, which builds itself from the wrecks
+you left behind.
 
 ## 2. Lore (three sentences)
 
-A cyber-plague hijacks neural implants and rewrites their owners into machine-zombies that build the
-plague's towers out of the ruins. The last implant-free planet refuses implants on principle, so its
-defenders fight in mechs steered by hand - levers, pedals and muscle - because a mech with no link
-cannot be turned. The hangar you defend is the last workshop that can still build them.
+A virus takes over machines through their control systems: dead mechs get up again, fight for it and build its
+towers out of the ruins. The last implant-free planet refuses implants on principle, so its
+defenders fight in mechs steered by hand - levers, pedals and muscle - because the virus
+finds no way into a mech without a neural link. The hangar you defend is the last workshop that can still build them.
 
 ## 3. Core loop
 
@@ -39,6 +40,8 @@ Target full-run length: 34-38 minutes (waves scale from ~1.5 min to ~4 min).
 - The mech can stand on rooftops. Hard landings damage the cells underneath.
 
 ## 5. The mech - 5 slots, loss of function
+
+The player chooses a class - light, medium or heavy - and the weapons.
 
 Slots: leftArm, rightArm, legs, torso, booster. Every slot has an energy shield: its HP. While the shield holds, hits
 only light it up and the part stays clean. The hit that breaks it is the first to reach the part: it triggers the
@@ -80,7 +83,7 @@ buildings are cover until they fall.
 ### Kinds of damage
 
 Values: `src/data/damage.js`. The mark and the break are what a part gets when its shield is gone; the last column is how
-an enemy dies. To try all of them: C, then "Damage range".
+an enemy comes apart when it dies; what is left of it becomes its wreck (section 8). To try all of them: C, then "Damage range".
 
 | Kind | Source | Mark | Break | Enemy death |
 | --- | --- | --- | --- | --- |
@@ -88,14 +91,14 @@ an enemy dies. To try all of them: C, then "Damage range".
 | Blast | rockets, explosive cells | soot, embers and cracks, also on the neighbors | shattered, nothing stays on the joint | eight charred pieces in all directions |
 | Plasma | cannon, gunners | a molten hole with runs of metal, glows blue and cools to black | a band melts out of the part | dissolves from the top down |
 | Crush | mauls, rubble, flights into walls | a dent that bends the outline | snaps at the dent | three pieces |
-| Claws | husks | parallel gashes | a ragged tear | two pieces |
+| Claws | fodder, until its rework (section 8) | parallel gashes | a ragged tear | two pieces |
 | Laser | range only | a cut that glows from white to red and stays black | wherever the beam has passed | two halves |
 | Bullets | range only | small black holes with a bright rim | a ragged tear | two pieces |
 
 - The damage of a part is a map in the part's own frame, so it turns with the limb and is lit like the rest.
 - A severed piece falls with everything it carries. The stump stays and sparks. Broken legs, booster and torso are only
   marked, they still carry the mech; a broken torso costs the head, the arms and the launcher.
-- An elite has one shield around its whole body: its HP. Husks have none.
+- In the current build an elite has one shield around its whole body, its HP, and fodder has none.
 - A hit sends a wave over the shield (`src/render/pixel/shields.js`): blue while it is strong, orange below 35%.
 - Marks, pieces and shields are visual only. HP and loss of function stay in the simulation.
 
@@ -103,33 +106,75 @@ an enemy dies. To try all of them: C, then "Damage range".
 
 Defense is placed on 3 fixed pads on the hangar (no free placement): turret, gate, drone/mines.
 The decision is what stands there and how it is upgraded, not where. Hangar has its own HP;
-if it falls, the run ends even if the mech is intact.
+if it falls, the run ends even if the mech is intact. A destroyed turret leaves a wreck of the player's side, which
+the final boss can use (section 8).
 
 ## 7. Buildings and destruction (the signature system)
 
 One shared 2D cell grid for the whole street (CELL = 28 px, up to 14 cells high). Buildings and the
-plague pylons dropped mid-run are just filled cells in the same grid. Two materials: FRAME and
+virus pylons dropped mid-run are just filled cells in the same grid. Two materials: FRAME and
 EXPLOSIVE (0.08 s delayed detonation, chain reactions). Support is recomputed with BFS + cantilever
 cost only when a cell is destroyed: unsupported cells fall as debris, damage enemies on the way down,
 and settle as visual rubble (no collision with settled debris). Full algorithm: header of
-`src/sim/buildings.js`. Cyber-plague pylons drop in waves 5 and 9, adding vertical structures mid-run.
+`src/sim/buildings.js`. Virus pylons drop in waves 5 and 9, adding vertical structures mid-run.
 
 ## 8. Enemies
 
-- Fodder: cyber-zombies in mass. Dark hunched silhouettes with glowing implants (never bare stick
-  figures). They head for the hangar and gnaw through building cells in their path - they cause
-  collapses themselves.
-- Elites (3 archetypes): zombie-machine hybrids. They hunt the mech, climb and jump, and fight in
-  melee clashes. Their machine parts are loot and armor: each intact part lowers the weapon damage that
-  gets through (`armor` in `src/data/enemies.js`), so a clash is the fast way to kill one. Falling rubble
-  ignores the armor. Two are in: they take turns, at most one of each at a time.
-  - Mauler: walks up and strikes with its maul.
-  - Gunner: stays about 300 px away, backs off when the mech comes close, and fires its arm gun and its plasma coil in
-    turn. For 0.8 s a line shows where it aims (red: shell, blue: plasma); for the last 0.3 s the line is solid and no
-    longer follows the mech. Each gun is a machine part: a clash that tears it off takes that attack away, without both
-    it strikes like a mauler. Behind a wall it waits 2 s, then shoots the wall down.
-- Boss (wave 12): phases driven by its destroyed parts; killing it drops a signature part.
-  The boss gets its own spec section before implementation (open point, section 12).
+Enemies of every tier are virus-reanimated mechs. The virus takes over a machine through its control systems. The
+player's mech is steered by hand, without a neural link, so the virus cannot take it over.
+
+### Telling them apart
+
+- Shape: enemies are round and triangular, the player's mech is angular.
+- Motion: enemies move in jerks and look vicious.
+- Color is the tier: fodder is red and black, elites and bosses are violet and black. Violet is the virus core.
+
+### Fodder
+
+Small frames in mass, made of three parts: the arms (one part: one sprite, mirrored for left and right), the legs (one
+part) and the torso with the head grown into it. The head can be split off as a fourth part. They head for the hangar
+and break through the building cells in their path, so they cause collapses themselves.
+
+| Lost part | State |
+| --- | --- |
+| Arms | can only ram |
+| Legs | a stationary turret |
+| Head (when it is a part of its own) | fires blind: its accuracy drops |
+
+These states are loss of function, like a broken slot of the player's mech: fodder does not change its plan because of
+them. The visible damage comes from the same damage engine as on the player's mech.
+
+### Elites
+
+A full set of parts, like the player's mech. Elites and bosses are the only enemies whose AI reacts to a lost part by
+changing its behavior. They hunt the mech, climb and jump, and can be clashed (section 9). Three archetypes are planned.
+Their machine parts are loot and armor: each intact part lowers the weapon damage that gets through (`armor` in
+`src/data/enemies.js`), so a clash is the fast way to kill one. Falling rubble ignores the armor. Two are in the game;
+they take turns, at most one of each at a time:
+
+- Mauler: walks up and strikes with its maul.
+- Gunner: the first reanimated frame with a weapon. It stays about 300 px away, backs off when the mech comes close, and
+  fires its arm gun and its plasma coil in turn. For 0.8 s a line shows where it aims (red: shell, blue: plasma); for the
+  last 0.3 s the line is solid and no longer follows the mech. Each gun is a machine part: a clash that tears it off takes
+  that attack away, without both it strikes like a mauler. Behind a wall it waits 2 s, then shoots the wall down.
+
+### Wrecks
+
+A dead enemy stays on the field as a wreck. The wreck is rendered once into a static sprite (baked) and is not simulated
+any further. At most 24 wrecks lie on the field; beyond that the oldest one crumbles into flat rubble. The game counts
+the wrecks of enemies and the wrecks of the player's side (for example destroyed turrets) separately.
+
+### The final boss: the symbiont
+
+An amorphous mass that appears in wave 12 and gathers the wrecks from the field: it absorbs their parts and uses them as
+its own limbs and weapons. Its strength and its composition depend on what it has gathered, and on whose wrecks they
+were. The boss is the consumer of the wrecks: it is what clears the field. It is an original creation, without names or
+marks of anyone else.
+
+### State of the build
+
+The fodder art in the code is older than this section. Its rework into small mech frames is a separate, later phase, and
+so are the wrecks and the boss.
 
 ## 9. Clash (the iconic mechanic)
 
@@ -155,14 +200,25 @@ and scaled up by a whole number. One building cell is a 32 px tile.
 
 - The mech is composed from 64 px part images that carry normals and materials instead of colors. Every frame
   they are turned with the skeleton, lit by the nearest lights, dithered to the palette and outlined with ink.
-- Enemies use the same lighting. Fodder reads as dark masses with glowing implant points.
+- The player's mech is blue and white, with an angular silhouette. The current orange and white paint changes when the
+  variants of the classes are built.
+- Enemies use the same lighting. They are round and triangular and move in jerks; fodder is red and black, elites and
+  bosses are violet and black (section 8).
+- Wrecks are baked: drawn once, then only copied.
 - The street is multiplied by a light map (lamps, lit windows, neon signs, fires, explosions, thrusters);
   a bloom pass adds the glow. Smoke dissolves through dithered frames, never through transparency.
 - Sparks, explosions and rubble carry the impact. No fine detail on parts; text only on signs and in the HUD.
 
 ## 12. Open points (decide before the relevant phase)
 
-- Boss spec: parts, phase changes, arena entry (needed by day 8-14 phase).
+- Boss spec (needed by day 8-14 phase): how wrecks turn into limbs, weapons and HP, what the two wreck counts change,
+  its strength when the field is nearly empty, phases, arena entry, and whether it still drops a signature part.
+- Wrecks: whether they stay on the field from one wave to the next, whether wrecks of the player's side count toward the
+  limit of 24, what happens to a wreck when the roof under it falls, and what is left of an enemy that plasma dissolves.
+- Fodder: HP of its parts, the weapon it fires, what it does without both arms and legs, and whether the head is split
+  off as a fourth part.
+- Elites: one shield around the body, as now, or one per part like the player's mech; how the machine parts and the armor
+  of the mauler and the gunner map to a full set of parts.
 - Whether the itch.io build ships as one bundled file (esbuild on day 27) or as a folder upload.
 
 ## 13. Implementation order (scope guard)
@@ -172,5 +228,7 @@ and scaled up by a whole number. One building cell is a 32 px tile.
   recording of this sandbox looks strong on its own.
 - Days 3-7: the loop and 12 waves - base, economy, waves, garageUI, 3 acts, pylon drops.
 - Days 8-14: content and the boss - full 15 parts, 4 corruptions, 3 elite archetypes, boss.
+- Separate phases of their own, not scheduled yet: fodder as small mech frames, the class variants of the player's mech
+  in blue and white, wrecks.
 - Days 15-22: playtest and balance - full 35-minute runs, economy tuning, first-10-seconds clarity.
 - Days 23-28: juice, bugfix, trailer (60 s, at least 30 s unedited gameplay), itch.io submission.
