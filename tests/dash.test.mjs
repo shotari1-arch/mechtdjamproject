@@ -1,41 +1,40 @@
-// tests/dash.test.mjs - dash direction and the gamble of dashing on a nearly empty tank.
-import { PARTS } from '../src/data/parts.js';
-import { check, count, run, sandbox } from './helpers.mjs';
+// tests/dash.test.mjs - dash direction, its energy gamble and the walls it breaks.
+import { ENERGY } from '../src/data/kits.js';
+import { CELL, isSolid } from '../src/sim/buildings.js';
+import { block, check, count, placeMech, run, sandbox } from './helpers.mjs';
 
-const booster = PARTS.find(p => p.id === 'ion-booster').stats;
-
-// Dash direction for the given keys; the mouse aims up and to the right.
-function direction(keys, inAir = false) {
+function direction(keys, aimX = 300) {
   const s = sandbox();
-  if (inAir) { s.mech.y -= 800; s.mech.grounded = false; }
-  Object.assign(s.input, { mouseWorldX: s.mech.x + 300, mouseWorldY: s.mech.y - 74 - 300, dashPressed: true }, keys);
-  run(s, 1);
-  return [s.mech.dashDirX, s.mech.dashDirY];
+  Object.assign(s.input, { mouseWorldX: s.mech.x + aimX });
+  run(s, 2);
+  Object.assign(s.input, { dashPressed: true }, keys);
+  return run(s, 1).find(ev => ev.type === 'DASH').dir;
 }
-const is = ([x, y], ex, ey) => Math.abs(x - ex) < 0.01 && Math.abs(y - ey) < 0.01;
-const D = Math.SQRT1_2;
-check('a dash follows the movement keys, not the mouse', is(direction({ left: true }), -1, 0));
-check('without movement keys a dash follows the aim', is(direction({}), D, -D));
-check('two keys dash diagonally', is(direction({ left: true, up: true }, true), -D, -D));
-check('opposite keys cancel out and fall back to the aim', is(direction({ left: true, right: true }), D, -D));
-check('S dashes down in the air', is(direction({ down: true }, true), 0, 1));
-check('on the ground S does not waste a sideways dash', is(direction({ right: true, down: true }), 1, 0));
-check('on the ground S alone falls back to the aim', is(direction({ down: true }), D, -D));
+check('a dash follows the movement keys, not the mouse', direction({ left: true }) === -1);
+check('without movement keys a dash follows the facing', direction({}) === 1 && direction({}, -300) === -1);
+check('opposite keys cancel out and fall back to the facing', direction({ left: true, right: true }) === 1);
 
 function dashWith(energy) {
   const s = sandbox();
-  s.mech.energy = energy;
-  s.mech.y -= 400; s.mech.grounded = false; // no ground recharge
+  s.mech.body.drive.energy = energy; s.mech.body.drive.regenDelay = 9;
   s.input.dashPressed = true;
   return { s, events: run(s, 1) };
 }
 {
-  const { s, events } = dashWith(booster.dashMinEnergy + 0.1);
+  const { s, events } = dashWith(ENERGY.dashMin + 0.1);
   check('a nearly empty tank still dashes', count(events, 'DASH') === 1);
-  check('and overheats the booster for it', s.mech.energy === 0 && count(events, 'OVERHEAT') === 1);
+  check('and overheats the booster for it', s.mech.energy === 0 && s.mech.overheated && count(events, 'OVERHEAT') === 1);
 }
-check('below the minimum there is no dash', count(dashWith(booster.dashMinEnergy - 0.1).events, 'DASH') === 0);
+check('below the minimum there is no dash', count(dashWith(ENERGY.dashMin - 0.1).events, 'DASH') === 0);
+check('a dash costs 24 energy', dashWith(100).s.mech.energy === 76);
 {
-  const { s } = dashWith(100);
-  check('a dash costs 24 energy', s.mech.energy === 76);
+  const s = sandbox([block(18, 1, 8)]);
+  placeMech(s, 400);
+  s.input.right = true;
+  run(s, 60);
+  check('a walking mech is stopped by a wall', isSolid(s.grid, 18, 2) && s.mech.x < 18 * CELL);
+  placeMech(s, 400);
+  s.input.dashPressed = true;
+  const events = run(s, 40);
+  check('a dashing mech breaks through it', count(events, 'RAM') > 0 && s.mech.x > 19 * CELL);
 }

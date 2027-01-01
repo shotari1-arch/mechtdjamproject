@@ -11,14 +11,15 @@ export const PHASES = Object.freeze({
 export function createInput() {
   return {
     left: false, right: false, up: false, down: false,
-    jumpPressed: false, dashPressed: false, hoverPressed: false, restartPressed: false,
-    fireL: false, fireR: false,
+    dashPressed: false, hoverPressed: false, restartPressed: false,
+    fireL: false, fireR: false, fireLPressed: false, fireRPressed: false,
+    frame: null, // a new set of frame parts to mount, see PRESETS in data/kits.js
     mouseX: 0, mouseY: 0, mouseWorldX: 0, mouseWorldY: 0,
   };
 }
 
 const HELD = ['left', 'right', 'up', 'down', 'fireL', 'fireR'];
-const PRESSED = ['jumpPressed', 'dashPressed', 'hoverPressed', 'restartPressed'];
+const PRESSED = ['dashPressed', 'hoverPressed', 'restartPressed', 'fireLPressed', 'fireRPressed'];
 
 // Focus loss: key-up events will not arrive, so let go of everything.
 export function releaseHeldInput(input) {
@@ -30,6 +31,7 @@ export function releaseHeldInput(input) {
 export function createState(previousInput = null) {
   const input = Object.assign(createInput(), previousInput);
   for (const k of PRESSED) input[k] = false;
+  input.frame = null;
 
   return {
     phase: PHASES.TITLE,
@@ -42,9 +44,8 @@ export function createState(previousInput = null) {
     mech: null,        // created by sim/mech.js spawnMech()
     grid: null,        // created by sim/buildings.js buildStreet()
     enemies: [],
-    projectiles: [],   // pooled by sim/combat.js initProjectiles()
+    projectiles: [],   // pooled by sim/projectiles.js initProjectiles()
     debris: [],        // FallingDebris from sim/buildings.js
-    decals: [],        // settled debris, visual only
     pendingBooms: [],  // scheduled EXPLOSIVE detonations { col, row, t }
     director: { fodderTimer: 0, eliteTimer: 9 },
   };

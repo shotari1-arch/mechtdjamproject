@@ -1,0 +1,37 @@
+// render/lights.js - collects every light of the frame, in game pixels. pool: radius of the patch on walls and
+// street; r and z: reach and depth for figures (negative z = behind them, only their edges catch it).
+import { PAINTS } from '../data/paints.js';
+import { SCALE, noise } from './pixel/palette.js';
+import { inView } from './scene/city.js';
+import { hangarLights, signOf } from './scene/fixtures.js';
+import { TILE, pxX, pxY } from './space.js';
+
+export function collectLights(state, fx, city, lamps, paint, x0, x1) {
+  const L = [], seen = (x, r) => x > x0 - r && x < x1 + r, body = state.mech.body;
+  for (const b of fx.flashes) { const u = 1 - b.t / 0.22, r = b.r * SCALE; L.push({ x: b.x * SCALE, y: b.y * SCALE, z: 34, r: r * 2.3, power: 1.05 * u, kind: 1, pool: r * 2.2 }); }
+  for (const p of state.projectiles) {
+    if (p.active) L.push({ x: pxX(p.x), y: pxY(p.y), z: 20, r: p.kind === 'cannon' ? 120 : 62, power: 0.6, kind: p.kind === 'rifle' ? 2 : 1, pool: p.kind === 'cannon' ? 76 : 40 });
+  }
+  for (const o of fx.fires) {
+    const x = o.x * SCALE, f = 0.85 + 0.15 * noise(fx.time * 12 | 0, o.x);
+    if (seen(x, 130)) L.push({ x, y: o.y * SCALE - 14, z: 12, r: 120 * o.k, power: 1.4 * f, kind: 1, pool: 100 * o.k * f });
+  }
+  for (const l of lamps) if (l.on && seen(l.x, 110)) L.push({ x: l.x + 20, y: l.y + 8, z: 14, r: 120, power: 0.7, kind: 3, pool: 90 });
+  if (seen(110, 130)) L.push(...hangarLights(fx.time));
+  for (const b of city.buildings) {
+    if (!inView(b, x0 - 100, x1 + 100)) continue;
+    const n = signOf(b, fx.time);
+    if (n && n.on) L.push({ x: n.x + n.w / 2, y: n.y + n.h / 2, z: 11, r: 140, power: 0.8, kind: n.kind, pool: 104 });
+    for (const i of b.lit) { const x = b.x + (i % b.cols + 0.5) * TILE; if (seen(x, 50)) L.push({ x, y: b.y + ((i / b.cols | 0) + 0.5) * TILE, z: -5, r: 64, power: 0.7, kind: 3 }); }
+  }
+  if (body.base !== 'wreck' && body.drive.power > 0.1) {
+    const c = body.pose.mid, p = body.drive.power;
+    L.push({ x: c.x * SCALE - body.facing * 18, y: c.y * SCALE + 24, pool: 48 + 42 * p, power: 0.8 * p, kind: PAINTS[paint].flame === 'ice' ? 6 : 1, r: 0 });
+  }
+  return L;
+}
+// The few lights that matter for a figure at (x, y).
+export function lightsNear(L, x, y, n) {
+  const far = l => Math.hypot(l.x - x, l.y - y) - l.r;
+  return L.filter(l => l.r && far(l) < 90).sort((a, b) => far(a) - far(b)).slice(0, n);
+}

@@ -1,249 +1,182 @@
-// sim/mech.js - mech movement, energy, boost/hover, recoil, slot HP and loss of function.
-// 5 slots: leftArm, rightArm, legs, torso, booster. Each slot has hp and broken (hp === 0).
+// sim/mech.js - the player's mech: parts in 5 slots, orders for the animated body (sim/body/), weapons,
+// slot HP and loss of function.
+// Slots: leftArm, rightArm, legs, torso, booster. Each has hp and broken (hp === 0).
 // broken arm -> that slot's weapon cannot fire. broken legs -> 35% speed, no jump.
-// broken booster -> no flight/hover and no dash. broken torso -> defeat.
+// broken booster -> no flight/hover and no dash. broken torso -> defeat, the mech collapses.
 // Pure logic: no Canvas, document or window. Imports only data/ and sim/.
-import { partById } from '../data/parts.js';
+import { BODY_HEIGHT, DASH_BUFFER, FIRE_BUFFER, HANDLING, LANDING, PRESETS, UNIT, WALLS } from '../data/kits.js';
+import { partByFrame, partById } from '../data/parts.js';
 import { SANDBOX } from '../data/waves.js';
-import { LANDING, MASS, MOVEMENT } from '../data/tuning.js';
-import { moveAndCollide, damageCell, colAtX } from './buildings.js';
+import { applyKit, createBody, stepBody } from './body/body.js';
+import { dash, setHover } from './body/flight.js';
+import { applyHit, freeze, knockDown } from './body/hits.js';
+import { airborne, muzzle, operational } from './body/status.js';
+import { fireCannon, fireRockets, recoil } from './body/weapons.js';
+import { createMechWorld, toBodyX, toBodyY, toStreetX, toStreetY } from './mechWorld.js';
+import { rocketTarget, spawnProjectile } from './projectiles.js';
 
 export const SLOT_KEYS = ['leftArm', 'rightArm', 'legs', 'torso', 'booster'];
+const TRIGGERS = [['rightArm', 'fireL'], ['leftArm', 'fireR']]; // slot, input
 
-// Walk speed multiplier on top of the legs' own speed.
-export function walkFactorForMass(mass) {
-  const a = MASS.walkFactor;
-  if (mass <= a[0][0]) return a[0][1];
-  for (let i = 1; i < a.length; i++) {
-    if (mass <= a[i][0]) {
-      const t = (mass - a[i - 1][0]) / (a[i][0] - a[i - 1][0]);
-      return a[i - 1][1] + (a[i][1] - a[i - 1][1]) * t;
-    }
-  }
-  return a[a.length - 1][1];
-}
-export function massClassForMass(mass) {
-  return mass < MASS.lightBelow ? 'light' : mass <= MASS.heavyAbove ? 'medium' : 'heavy';
-}
-export function dashCooldownForMass(mass) {
-  const c = MASS.dashCooldown;
-  const t = Math.min(1, Math.max(0, (mass - c.lightMass) / (c.heavyMass - c.lightMass)));
-  return c.light + t * (c.heavy - c.light);
+function makeSlot(part) {
+  return { part, hp: part.maxHp, maxHp: part.maxHp, broken: false, cd: 0, buffer: 0 };
 }
 
-// Everything the mass number decides. Called whenever the loadout changes.
-export function applyMass(mech, mass) {
-  const { legs, booster } = mech.slots;
-  mech.mass = mass;
-  mech.massClass = massClassForMass(mass);
-  mech.walkSpeed = legs.part.stats.speed * walkFactorForMass(mass);
-  mech.dashSpeed = booster.part.stats.dashImpulse / mass;
-}
-
-function makeSlot(partId) {
-  const part = partById(partId);
-  return { part, hp: part.maxHp, maxHp: part.maxHp, broken: false, cd: 0 };
-}
-
-export function spawnMech(state) {
-  const slots = {
-    leftArm: makeSlot('clash-maul'),
-    rightArm: makeSlot('pulse-rifle'),
-    legs: makeSlot('servo-legs'),
-    torso: makeSlot('plated-torso'),
-    booster: makeSlot('ion-booster'),
-  };
-  let mass = 0;
-  for (const k of SLOT_KEYS) mass += slots[k].part.mass;
+export function spawnMech(state, frame = PRESETS.medium) {
+  const body = createBody({ kit: frame, x: toBodyX(SANDBOX.mechStartX), world: createMechWorld(state) });
   state.mech = {
-    x: SANDBOX.mechStartX, y: SANDBOX.groundY, vx: 0, vy: 0, w: 40, h: 92,
-    facing: 1, aim: 0, grounded: true, boosting: false, hovering: false, hoverY: null,
-    energy: partById('ion-booster').stats.energy,
-    overheated: false, moveLock: 0, landLock: 0,
-    dashTimer: 0, dashCd: 0, dashBuffer: 0, dashDirX: 1, dashDirY: 0,
-    landTimer: 0, gaitPhase: 0, skidding: false,
-    slots,
+    body, frame, paint: 'bone', dashBuffer: 0,
+    slots: {
+      leftArm: makeSlot(partById('shoulder-launcher')),
+      rightArm: makeSlot(partById('arm-cannon')),
+      legs: makeSlot(partByFrame('legs', frame.legs)),
+      torso: makeSlot(partByFrame('torso', frame.torso)),
+      booster: makeSlot(partByFrame('booster', frame.thrusters)),
+    },
   };
-  applyMass(state.mech, mass);
   state.defeat = false;
+  syncMech(state);
 }
 
-export function damageMechSlot(state, slotKey, dmg) {
+// The street-pixel view of the body that enemies, the camera and the HUD work with.
+function syncMech(state) {
+  const mech = state.mech, body = mech.body, drive = body.drive;
+  Object.assign(mech, {
+    x: toStreetX(body.x), y: toStreetY(state, body.wreck ? body.pose.pelvis.y + HANDLING.wreckFeet * BODY_HEIGHT : drive.feetY),
+    vx: toStreetX(body.moveV + body.pushV), vy: -toStreetX(body.vy),
+    w: 2 * WALLS.halfWidth * BODY_HEIGHT * body.kit.parts.torso.bulk * UNIT, h: 0.92 * BODY_HEIGHT * UNIT,
+    facing: body.facing, grounded: !airborne(body), dashing: !!drive.dash, hovering: drive.hover,
+    energy: drive.energy, overheated: drive.overheat > 0, mass: body.kit.mass,
+  });
+}
+
+// Swaps frame parts in the field: the armor left cannot exceed what the new part holds.
+export function changeFrame(state, frame) {
+  const mech = state.mech;
+  if (state.defeat) return;
+  mech.frame = frame;
+  for (const [key, slot, id] of [['legs', 'legs', frame.legs], ['torso', 'torso', frame.torso], ['booster', 'booster', frame.thrusters]]) {
+    const s = mech.slots[key];
+    s.part = partByFrame(slot, id);
+    s.maxHp = s.part.maxHp;
+    s.hp = Math.min(s.hp, s.maxHp);
+  }
+  applyKit(mech.body, frame);
+  syncMech(state);
+}
+
+// impulse: optional momentum { x, y } of the hit [t * body units / s]; the mass decides how far it throws.
+export function damageMechSlot(state, slotKey, dmg, impulse = null) {
   const mech = state.mech;
   if (!mech || state.defeat) return;
-  const slot = mech.slots[slotKey];
+  const slot = mech.slots[slotKey], body = mech.body;
   if (!slot || slot.broken) return;
+  const J = impulse && { x: impulse.x / mech.mass, y: impulse.y / mech.mass };
   slot.hp -= dmg;
-  state.events.push({ type: 'MECH_HIT', x: mech.x, y: mech.y - mech.h / 2, slot: slotKey });
+  state.events.push({ type: 'MECH_HIT', x: mech.x, y: mech.y - mech.h / 2, slot: slotKey, heavy: !!J });
   if (slot.hp <= 0) {
     slot.hp = 0;
     slot.broken = true;
     state.events.push({ type: 'PART_BROKEN', x: mech.x, y: mech.y - mech.h / 2, slot: slotKey, partId: slot.part.id, facing: mech.facing });
+    body.disabled.legs = mech.slots.legs.broken;
+    body.disabled.thrusters = mech.slots.booster.broken;
+    if (slotKey === 'leftArm') body.drive.salvo = 0; // the rest of a salvo goes down with the launcher
     if (slotKey === 'torso') {
       state.defeat = true;
-      mech.dashTimer = 0;
       state.events.push({ type: 'MECH_DOWN', x: mech.x, y: mech.y - mech.h / 2 });
+      const push = J || { x: -body.facing * 60, y: 0 };
+      knockDown(body, { x: push.x * 2.2 + body.moveV * 0.4, y: push.y - 120 });
+      syncMech(state);
+      return;
     }
+  }
+  if (!J) return;
+  applyHit(body, J);
+  if (airborne(body)) body.vy -= J.y * 0.5;
+  freeze(body, 0.045);
+}
+
+// Plain weapons fire along the barrel; the cannon and the launcher belong to the body.
+function firePlain(state, mech, slot) {
+  const body = mech.body, weapon = slot.part.weapon;
+  if (slot.cd > 0 || !operational(body) || Math.abs(body.turn) < 0.75 || body.drive.aimWeight < 0.8) return false;
+  const tip = muzzle(body), x = toStreetX(tip.x), y = toStreetY(state, tip.y), angle = Math.atan2(tip.dy, tip.dx);
+  slot.cd = weapon.cooldown;
+  recoil(body, -tip.dx, -tip.dy, weapon.momentum, 1);
+  spawnProjectile(state, weapon.archetype, x, y, angle, weapon);
+  state.events.push({ type: 'SHOT', x, y, angle, kind: weapon.archetype });
+  return true;
+}
+
+function triggerWeapons(state, mech, input, dt) {
+  for (const [key, trigger] of TRIGGERS) {
+    const slot = mech.slots[key];
+    slot.cd = Math.max(0, slot.cd - dt);
+    slot.buffer = input[trigger + 'Pressed'] ? FIRE_BUFFER : slot.buffer - dt; // a short click is not lost
+    if (slot.broken || !(input[trigger] || slot.buffer > 0)) continue;
+    const kind = slot.part.weapon.archetype;
+    const fired = kind === 'cannon' ? fireCannon(mech.body) : kind === 'rockets' ? fireRockets(mech.body) : firePlain(state, mech, slot);
+    if (fired) slot.buffer = 0;
   }
 }
 
-// Spend booster energy; hitting exactly 0 overheats the boosters.
-function spendEnergy(state, mech, amount) {
-  mech.energy -= amount;
-  if (mech.energy <= 0) {
-    mech.energy = 0;
-    if (!mech.overheated) {
-      mech.overheated = true;
-      state.events.push({ type: 'OVERHEAT', x: mech.x, y: mech.y - mech.h });
+function giveOrders(state, mech, input, dt) {
+  const body = mech.body, { orders, drive } = body, dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  orders.move = dir; orders.up = input.up; orders.down = input.down;
+  drive.target = { x: toBodyX(input.mouseWorldX), y: toBodyY(state, input.mouseWorldY) };
+  if (input.dashPressed) mech.dashBuffer = DASH_BUFFER;
+  if (mech.dashBuffer > 0) {
+    mech.dashBuffer -= dt;
+    if (dash(body, dir || body.facing)) mech.dashBuffer = 0;
+  }
+  if (input.hoverPressed) setHover(body, !drive.hover);
+  triggerWeapons(state, mech, input, dt);
+}
+
+// Body events happen in body units; the rest of the game gets them in street pixels.
+function forwardEvents(state, mech) {
+  const body = mech.body;
+  for (const e of body.events) {
+    const x = toStreetX(e.x ?? body.x), y = toStreetY(state, e.y ?? body.drive.feetY), push = more => state.events.push({ x, y, ...more });
+    switch (e.type) {
+      case 'shot': {
+        const slot = e.kind === 'cannon' ? mech.slots.rightArm : mech.slots.leftArm;
+        const target = e.kind === 'rocket' && body.drive.target ? rocketTarget(state, toStreetX(body.drive.target.x), toStreetY(state, body.drive.target.y)) : null;
+        spawnProjectile(state, e.kind, x, y, e.angle, slot.part.weapon, { index: e.index, target });
+        push({ type: 'SHOT', kind: e.kind, angle: e.angle });
+        break;
+      }
+      case 'land': landOn(state, body, e); push({ type: 'LAND', speed: e.speed, force: e.force }); break;
+      case 'footstep': push({ type: 'FOOTSTEP', weight: body.kit.massRatio }); break;
+      case 'dust': push({ type: 'DUST', power: e.power, dir: e.dir }); break;
+      case 'dash': push({ type: 'DASH', dir: e.dir }); break;
+      case 'ram': push({ type: 'RAM', dir: Math.sign(body.moveV || 1) }); break;
+      case 'overheat': push({ type: 'OVERHEAT' }); break;
+      case 'takeoff': push({ type: 'TAKEOFF' }); break;
     }
   }
+  body.events.length = 0;
 }
 
-// A defeated mech is a wreck: it keeps falling and sliding, but takes no orders.
-const NO_INPUT = Object.freeze({});
-
-function approach(v, target, delta) {
-  if (v < target) return Math.min(v + delta, target);
-  if (v > target) return Math.max(v - delta, target);
-  return v;
-}
-
-// Dash direction: the held movement keys, or the aim when none are held.
-function setDashDirection(mech, input) {
-  let x = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-  let y = (input.down && !mech.grounded ? 1 : 0) - (input.up ? 1 : 0);
-  if (x === 0 && y === 0) { x = Math.cos(mech.aim); y = Math.sin(mech.aim); }
-  const len = Math.hypot(x, y);
-  mech.dashDirX = x / len;
-  mech.dashDirY = y / len;
-}
-
-// Dash: Shift or Space, booster-dependent. It may be started on less energy than
-// it costs - at the price of an overheat.
-function tryDash(state, mech, input, dt) {
-  const booster = mech.slots.booster, stats = booster.part.stats;
-  if (input.dashPressed) mech.dashBuffer = MOVEMENT.dashBuffer;
-  if (mech.dashBuffer <= 0) return;
-  mech.dashBuffer -= dt;
-  const absorbing = mech.moveLock > mech.landLock * (1 - LANDING.dashAfter);
-  const able = !state.defeat && !absorbing && !booster.broken && !mech.overheated;
-  if (!able || mech.dashCd > 0 || mech.energy < stats.dashMinEnergy) return;
-  spendEnergy(state, mech, stats.dashCost);
-  mech.dashBuffer = 0;
-  mech.hoverY = null; // a hover re-anchors where the dash ends
-  mech.dashTimer = stats.dashTime;
-  mech.dashCd = dashCooldownForMass(mech.mass);
-  setDashDirection(mech, input);
-  state.events.push({ type: 'DASH', x: mech.x, y: mech.y - mech.h / 2 });
-}
-
-// Booster flight. W ascends: thrust only tops up the climb, so it never brakes a
-// jump. Hover (toggle) first sheds vertical speed, then holds that altitude.
-function thrust(state, mech, input, dt) {
-  const booster = mech.slots.booster, stats = booster.part.stats;
-  const able = !mech.grounded && !booster.broken && !mech.overheated && !state.defeat;
-  mech.boosting = false;
-  if (input.hoverPressed) { mech.hovering = !mech.hovering; mech.hoverY = null; }
-  if (!able || input.up || input.down) mech.hovering = false;
-  if (able && input.up && mech.vy > -stats.ascendVel) {
-    mech.vy = approach(mech.vy, -stats.ascendVel, MOVEMENT.thrustAccel * dt);
-    spendEnergy(state, mech, stats.ascendDrain * dt);
-    mech.boosting = true;
-  } else if (mech.hovering) {
-    if (mech.hoverY === null && Math.abs(mech.vy) < 40) mech.hoverY = mech.y;
-    const drift = mech.hoverY === null ? 0 : mech.hoverY - mech.y;
-    const climb = Math.max(-stats.ascendVel, Math.min(stats.ascendVel, drift * MOVEMENT.hoverStiffness));
-    mech.vy = approach(mech.vy, climb, MOVEMENT.thrustAccel * dt);
-    spendEnergy(state, mech, stats.hoverDrain * dt);
-    mech.boosting = true;
+// A hard landing cracks the roof under the feet.
+function landOn(state, body, e) {
+  if (e.force <= LANDING.roofForce) return;
+  const damage = LANDING.roofDamage * e.force * e.speed / LANDING.roofSpeed * Math.sqrt(body.kit.massRatio);
+  for (const dx of LANDING.roofProbes) {
+    const cell = body.world.solid(body.x + dx, e.y + 6);
+    if (cell) body.world.hurt(cell, damage, 0, LANDING.roofPush);
   }
 }
 
 export function updateMech(state, dt) {
   const mech = state.mech;
   if (!mech) return;
-  const input = state.defeat ? NO_INPUT : state.input;
-  const legs = mech.slots.legs, booster = mech.slots.booster;
-  const legStats = legs.part.stats, boostStats = booster.part.stats;
-  const g = SANDBOX.gravity;
-
-  for (const k of SLOT_KEYS) if (mech.slots[k].cd > 0) mech.slots[k].cd -= dt;
-  if (mech.dashCd > 0) mech.dashCd -= dt;
-  if (mech.landTimer > 0) mech.landTimer -= dt;
-  if (mech.moveLock > 0) mech.moveLock -= dt;
-
-  // Booster overheat: emptying the energy tank overheats the boosters;
-  // dash and hover stay locked out until the tank recovers to the reset threshold.
-  // The trigger lives in spendEnergy() - regen would lift the tank above 0 within
-  // the same step, so a start-of-step check would never see the empty tank.
-  if (mech.overheated && mech.energy >= boostStats.overheatReset) mech.overheated = false;
-
-  // Aim and facing follow the mouse (world coords computed in main.js).
-  if (!state.defeat) {
-    const shoulderY = mech.y - 74;
-    mech.aim = Math.atan2(input.mouseWorldY - shoulderY, input.mouseWorldX - mech.x);
-    mech.facing = input.mouseWorldX >= mech.x ? 1 : -1;
-  }
-
-  tryDash(state, mech, input, dt);
-
-  const walkSpeed = mech.walkSpeed * (legs.broken ? MOVEMENT.brokenLegsSpeed : 1);
-  if (mech.dashTimer > 0) {
-    mech.dashTimer -= dt;
-    mech.vx = mech.dashDirX * mech.dashSpeed;
-    mech.vy = mech.dashDirY * mech.dashSpeed;
-  } else {
-    const locked = mech.moveLock > 0; // heavy-landing recovery: no drive, no jump
-    const dir = locked ? 0 : (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    if (mech.grounded) {
-      mech.vx = approach(mech.vx, dir * walkSpeed, legStats.accel * dt);
-    } else {
-      // In the air momentum carries on; only speed above the jets' limit is shed quickly.
-      const limit = walkSpeed * MOVEMENT.airSpeedFactor;
-      const over = Math.abs(mech.vx) > limit;
-      const target = over && !dir ? Math.sign(mech.vx) * limit : dir * limit;
-      const rate = over ? legStats.accel : dir ? MOVEMENT.airAccel : MOVEMENT.airGlide;
-      mech.vx = approach(mech.vx, target, rate * dt);
-    }
-    // Jump (W edge). Broken legs: no jump.
-    if (input.jumpPressed && mech.grounded && !legs.broken && !locked) {
-      mech.vy = -legStats.jumpVel;
-      mech.grounded = false;
-    }
-    // Gravity, with S as fast-fall.
-    mech.vy += g * dt * (input.down && !mech.grounded ? MOVEMENT.fastFall : 1);
-    if (mech.vy > MOVEMENT.fallCap) mech.vy = MOVEMENT.fallCap;
-    thrust(state, mech, input, dt);
-  }
-  if (mech.grounded) mech.energy = Math.min(boostStats.energy, mech.energy + boostStats.regen * dt);
-
-  const wasGrounded = mech.grounded, fromX = mech.x;
-  const res = moveAndCollide(state, mech, dt);
-  mech.grounded = res.grounded;
-  if (res.grounded && !wasGrounded) {
-    mech.landTimer = 0.28;
-    state.events.push({ type: 'LAND', x: mech.x, y: mech.y, vy: res.landedVy });
-    if (res.landedVy > LANDING.heavyVy) {
-      const force = (res.landedVy - LANDING.heavyVy) / (MOVEMENT.fallCap - LANDING.heavyVy);
-      const share = LANDING.lockFloor + (1 - LANDING.lockFloor) * Math.min(1, force);
-      mech.moveLock = mech.landLock = LANDING.lock[mech.massClass] * share;
-      state.events.push({ type: 'HEAVY_LAND', x: mech.x, y: mech.y, vy: res.landedVy });
-      // Heavy landing damages the cells under the mech's feet (DESIGN.md section 4).
-      if (res.groundRow >= 0) {
-        const cL = colAtX(mech.x - mech.w / 2 + 1), cR = colAtX(mech.x + mech.w / 2 - 1);
-        for (let c = cL; c <= cR; c++) damageCell(state, c, res.groundRow, LANDING.heavyCellDamage);
-      }
-    }
-  }
-
-  // Walk cycle: the phase (0..1) advances with the distance covered, signed by
-  // direction. The left foot lands at phase 0, the right foot at phase 0.5.
-  mech.skidding = mech.grounded && Math.abs(mech.vx) > walkSpeed * MOVEMENT.skidFactor;
-  if (mech.grounded && !mech.skidding) {
-    const before = Math.floor(mech.gaitPhase * 2);
-    mech.gaitPhase = (mech.gaitPhase + (mech.x - fromX) / legStats.strideLength + 1) % 1;
-    if (Math.abs(mech.vx) > 20 && Math.floor(mech.gaitPhase * 2) !== before) {
-      state.events.push({ type: 'FOOTSTEP', x: mech.x, y: mech.y });
-    }
-  }
+  const body = mech.body, input = state.input;
+  if (input.frame) { changeFrame(state, input.frame); input.frame = null; }
+  if (!state.defeat) giveOrders(state, mech, input, dt);
+  stepBody(body, dt);
+  const edge = WALLS.worldEdge, width = toBodyX(state.grid.worldWidth);
+  body.x = Math.max(edge, Math.min(width - edge, body.x));
+  forwardEvents(state, mech);
+  syncMech(state);
 }

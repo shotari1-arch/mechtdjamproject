@@ -1,0 +1,47 @@
+// ui/workshop.js - controls of the parts workshop: pick legs, torso, arms, thrusters and paint.
+import { ARMS, CANNON, LAUNCHER, LEGS, PRESETS, THRUSTERS, TORSOS } from '../data/kits.js';
+import { PAINTS } from '../data/paints.js';
+
+const GROUPS = [['legs', 'Legs', LEGS], ['torso', 'Torso and head', TORSOS], ['arms', 'Arms', ARMS], ['thrusters', 'Thrusters', THRUSTERS], ['paint', 'Paint', PAINTS]];
+const MODES = ['picture', 'normals', 'materials'], WEAR = [0, 0.45, 0.9];
+
+// Returns { toggle, setFrame, refresh }. Opening the workshop pauses the game.
+export function createWorkshopUi(renderer, getState) {
+  const view = renderer.workshop, look = renderer.look, root = document.getElementById('bench'), buttons = [];
+  const button = (parent, label, onClick) => {
+    const b = document.createElement('button');
+    b.textContent = label; b.addEventListener('click', () => { onClick(); refresh(); b.blur(); }); parent.append(b);
+    return b;
+  };
+  const frame = () => getState().input.frame || getState().mech.frame;
+  const setFrame = next => { getState().input.frame = next; refresh(); };
+  for (const [key, title, options] of GROUPS) {
+    const box = document.createElement('div'), head = document.createElement('span');
+    head.textContent = title; box.append(head); root.append(box);
+    for (const id in options) {
+      const pick = key === 'paint' ? () => { look.paint = id; } : () => setFrame({ ...frame(), [key]: id, name: 'Custom' });
+      buttons.push([button(box, options[id].name, pick), () => (key === 'paint' ? look.paint : frame()[key]) === id]);
+    }
+  }
+  const actions = document.createElement('div');
+  actions.className = 'actions'; root.append(actions);
+  const build = button(actions, '', () => { view.assembled = !view.assembled; });
+  const walk = button(actions, '', () => { view.walking = !view.walking; if (view.walking) view.assembled = true; });
+  const wear = button(actions, '', () => { view.wear = WEAR[(WEAR.indexOf(view.wear) + 1) % WEAR.length]; });
+  const mode = button(actions, '', () => { view.mode = (view.mode + 1) % MODES.length; });
+  button(actions, 'Back to the street', toggle);
+
+  function refresh() {
+    for (const [b, on] of buttons) b.setAttribute('aria-pressed', on());
+    build.textContent = view.assembled ? 'Take apart' : 'Assemble'; walk.textContent = view.walking ? 'Stop' : 'Walk';
+    wear.textContent = `Wear ${Math.round(view.wear * 100)}%`; mode.textContent = `View: ${MODES[view.mode]}`;
+    const f = frame(), parts = [['legs', LEGS], ['torso', TORSOS], ['arms', ARMS], ['thrusters', THRUSTERS]], guns = CANNON.mass + LAUNCHER.mass;
+    document.getElementById('build').textContent = `${parts.reduce((sum, [k, set]) => sum + set[f[k]].mass, guns)} t: ` +
+      parts.map(([k, set]) => `${k} ${set[f[k]].name} ${set[f[k]].mass}`).join(', ') + `, weapons ${guns}`;
+    for (const id in PRESETS) document.querySelector(`[data-preset="${id}"]`).setAttribute('aria-pressed', f.name === PRESETS[id].name);
+  }
+  function toggle() { view.show(!view.open); document.body.classList.toggle('workshop', view.open); renderer.resize(); refresh(); }
+  for (const b of document.querySelectorAll('[data-preset]')) b.addEventListener('click', () => { setFrame(PRESETS[b.dataset.preset]); b.blur(); });
+  refresh();
+  return { toggle, setFrame, refresh };
+}

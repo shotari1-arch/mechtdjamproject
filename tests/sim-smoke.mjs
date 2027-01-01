@@ -1,15 +1,16 @@
 // tests/sim-smoke.mjs - headless Node smoke suite for the simulation.
 // Run: node tests/sim-smoke.mjs
 // Covers: state factory, the support grid (the heart of the collapse system), the debris
-// damage formula, a headless sandbox run, the clash -> launch -> building impact chain and
-// the energy budget. The imported *.test.mjs suites cover one behavior area each.
+// damage formula, a headless sandbox run and the clash -> launch -> building impact chain. The imported *.test.mjs suites cover one behavior area each.
 import { createState, PHASES } from '../src/state.js';
 import {
   createGrid, buildStreet, recomputeSupport, debrisDamage, isSolid, damageCell,
 } from '../src/sim/buildings.js';
 import { spawnMech, updateMech } from '../src/sim/mech.js';
 import { spawnInitial, spawnElite, updateEnemies } from '../src/sim/enemies.js';
-import { initProjectiles, updateCombat, triggerClash } from '../src/sim/combat.js';
+import { updateCombat } from '../src/sim/combat.js';
+import { triggerClash } from '../src/sim/clash.js';
+import { initProjectiles } from '../src/sim/projectiles.js';
 import { updateBuildings } from '../src/sim/buildings.js';
 import { DT, check, counter } from './helpers.mjs';
 
@@ -70,7 +71,7 @@ const B = (col, w, h, row = 0) => ({ col, row, w, h, hp: 60, explosiveCells: [] 
   let shots = 0;
   for (let i = 0; i < 240; i++) {
     s.input.left = i < 60;
-    s.input.fireL = i >= 70 && i < 190;
+    s.input.fireL = i >= 70;
     s.input.mouseWorldX = 2000;
     s.input.mouseWorldY = 480;
     updateMech(s, DT);
@@ -82,7 +83,7 @@ const B = (col, w, h, row = 0) => ({ col, row, w, h, hp: 60, explosiveCells: [] 
     if (s.hitStop > 0) s.hitStop = 0; // main loop owns hit-stop timing; skip it here
   }
   check('mech walked left toward the hangar', s.mech.x < startX - 60);
-  check('rifle fired during the run', shots > 8);
+  check('the cannon fired during the run', shots >= 2);
   check('mech still alive after 4 s of sandbox', !s.defeat && s.mech.slots.torso.hp > 0);
 }
 
@@ -111,48 +112,6 @@ const B = (col, w, h, row = 0) => ({ col, row, w, h, hp: 60, explosiveCells: [] 
   check('building impact destroyed cells', countCells(s) < cellsBefore);
 }
 
-// --- Energy: dash cost and overheat. ---
-{
-  const s = createState();
-  buildStreet(s);
-  spawnMech(s);
-  initProjectiles(s);
-  s.phase = PHASES.COMBAT;
-
-  // Dash: costs 24 energy, cooldown inside the 0.63-0.88 s band.
-  s.input.mouseWorldX = s.mech.x + 300;
-  s.input.mouseWorldY = s.mech.y - 74;
-  s.input.dashPressed = true;
-  updateMech(s, DT);
-  s.input.dashPressed = false;
-  check('dash costs 24 energy', s.mech.energy > 75.5 && s.mech.energy < 77.5); // + grounded regen in the same step
-  check('dash cooldown in 0.63-0.88 s band', s.mech.dashCd >= 0.63 && s.mech.dashCd <= 0.88);
-
-  // Overheat: a dash that empties the tank locks the booster until 35 energy.
-  const s2 = createState();
-  buildStreet(s2);
-  spawnMech(s2);
-  s2.phase = PHASES.COMBAT;
-  s2.input.mouseWorldX = s2.mech.x + 300;
-  s2.input.mouseWorldY = s2.mech.y - 74;
-  s2.mech.energy = 24;
-  s2.input.dashPressed = true;
-  updateMech(s2, DT);
-  s2.input.dashPressed = false;
-  check('emptying the tank overheats the booster', s2.mech.energy < 1 && s2.mech.overheated === true);
-  // With energy above the dash cost but below the reset threshold, only the
-  // overheat flag can be blocking the dash.
-  s2.mech.energy = 30;
-  s2.mech.dashCd = 0;
-  s2.mech.dashTimer = 0;
-  s2.input.dashPressed = true;
-  updateMech(s2, DT);
-  s2.input.dashPressed = false;
-  check('dash is locked while overheated', s2.mech.dashTimer <= 0 && s2.mech.energy > 29 && s2.mech.energy < 31);
-  for (let i = 0; i < 90; i++) updateMech(s2, DT); // grounded regen: 46/s
-  check('overheat clears after recharge', s2.mech.overheated === false && s2.mech.energy >= 35);
-}
-
 function countCells(s) {
   let n = 0;
   for (let i = 0; i < s.grid.mat.length; i++) if (s.grid.mat[i] > 0) n++;
@@ -162,17 +121,16 @@ function countCells(s) {
 await import('./buildings.test.mjs');
 await import('./loss-of-function.test.mjs');
 await import('./clash.test.mjs');
-await import('./gait.test.mjs');
 await import('./surface.test.mjs');
 await import('./landing.test.mjs');
 await import('./camera.test.mjs');
-await import('./auto-res.test.mjs');
 await import('./loop.test.mjs');
 await import('./mass.test.mjs');
 await import('./flight.test.mjs');
 await import('./dash.test.mjs');
+await import('./weapons.test.mjs');
 await import('./world.test.mjs');
-await import('./debris-limb.test.mjs');
+await import('./effects.test.mjs');
 await import('./director.test.mjs');
 await import('./body.test.mjs');
 await import('./data-contract.test.mjs');

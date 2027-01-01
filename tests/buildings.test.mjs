@@ -1,12 +1,12 @@
 // tests/buildings.test.mjs - body contact with cells, and support rules seen from the outside.
-import { SANDBOX } from '../src/data/waves.js';
+import { ENERGY } from '../src/data/kits.js';
 import { CELL, damageCell, isSolid, recomputeSupport } from '../src/sim/buildings.js';
 import { updateMech } from '../src/sim/mech.js';
-import { DT, block, check, count, run, sandbox, solidCells } from './helpers.mjs';
+import { DT, block, check, count, placeMech, run, sandbox, solidCells } from './helpers.mjs';
 
 function onRoof(rows) {
   const s = sandbox([block(10, 12, rows)]);
-  s.mech.y = SANDBOX.groundY - rows * CELL;
+  placeMech(s, 400);
   return s;
 }
 
@@ -23,17 +23,16 @@ function onRoof(rows) {
   for (let delay = 0; delay < 10; delay++) {
     const s = onRoof(5);
     for (let i = 0; i < delay; i++) updateMech(s, DT);
-    s.input.jumpPressed = true;
-    updateMech(s, DT);
-    if (s.mech.vy < 0) accepted++;
+    s.input.up = true;
+    if (count(run(s, 30), 'TAKEOFF') === 1) accepted++;
   }
   check('a roof jump is accepted on every step', accepted === 10);
 }
 {
   const s = onRoof(5);
-  s.mech.energy = 0;
+  s.mech.body.drive.energy = 0;
   run(s, 60);
-  check('energy recharges at full rate on a roof', Math.abs(s.mech.energy - 46) < 1);
+  check('energy recharges at full rate on a roof', Math.abs(s.mech.energy - ENERGY.regenGround) < 1);
 }
 
 // --- Support rules. ---
@@ -56,6 +55,6 @@ function onRoof(rows) {
   const s = sandbox([block(40, 1, 5)]);
   damageCell(s, 40, 0, 999);
   const events = run(s, 120);
-  check('fallen cells settle as decals', s.debris.length === 0 && s.decals.length === 4);
+  check('fallen cells break up where they land', s.debris.length === 0 && count(events, 'DEBRIS_LAND') === 4);
   check('settled debris never becomes solid', solidCells(s) === 0 && count(events, 'COLLAPSE') === 1);
 }

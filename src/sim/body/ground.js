@@ -27,7 +27,7 @@ export function followGround(body, h) {
 }
 
 // Walked off an edge, or the roof went away.
-function stepOff(body) {
+export function stepOff(body) {
   Object.assign(body, { base: 'jump', phaseName: 'air', phaseT: 0, jumpPower: 0.2, vy: 0, clocked: false });
   for (const f of body.feet) {
     f.state = 'air'; f.free = false; f.curDrop = f.liftDrop = 0;

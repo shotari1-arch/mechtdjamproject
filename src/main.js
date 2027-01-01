@@ -1,125 +1,73 @@
-// main.js - main loop (rAF around loop.js), input (keyboard + mouse), bridge to the UI.
+// main.js - wires the simulation (loop.js) to the renderer, the input and the HUD.
 // Contract: sim/ never touches DOM or Canvas; render/ and ui/ only read state and state.events.
-import { createState, releaseHeldInput, PHASES } from './state.js';
-import { MAX_DT, advance } from './loop.js';
+import { createState, PHASES } from './state.js';
+import { FIXED_DT, MAX_DT, advance } from './loop.js';
+import { PRESETS } from './data/kits.js';
 import { buildStreet } from './sim/buildings.js';
-import { spawnMech, SLOT_KEYS } from './sim/mech.js';
+import { changeFrame, spawnMech } from './sim/mech.js';
 import { spawnInitial } from './sim/enemies.js';
-import { initProjectiles } from './sim/combat.js';
+import { initProjectiles } from './sim/projectiles.js';
 import { createRenderer } from './render/renderer.js';
-import { unlockAudio, handleAudioEvent } from './render/audio.js';
+import { loadPartImages } from './render/pixel/partImages.js';
+import { FONT } from './render/pixel/draw.js';
+import { handleAudioEvent } from './render/audio.js';
+import { aimPoint, createInput } from './ui/input.js';
+import { createHud } from './ui/hud.js';
+import { createWorkshopUi } from './ui/workshop.js';
 
 const canvas = document.getElementById('game');
-const renderer = createRenderer(canvas);
+await Promise.all([loadPartImages(), document.fonts.load(FONT).catch(() => {})]);
 
+const renderer = createRenderer(canvas);
 let state = null;
 function setup() {
-  state = createState(state ? state.input : null); // a restart keeps held keys and the mouse
+  const frame = state ? state.mech.frame : PRESETS.medium; // a restart keeps the build, held keys and the mouse
+  state = createState(state ? state.input : null);
   buildStreet(state);
-  spawnMech(state);
+  spawnMech(state, frame);
   initProjectiles(state);
   spawnInitial(state);
   state.phase = PHASES.COMBAT;
-  renderer.reset();
+  renderer.reset(state);
 }
 setup();
 
-// --- Input: written into state.input; the sim never touches the DOM. ---
-const KEYMAP = {
-  KeyA: 'left', ArrowLeft: 'left',
-  KeyD: 'right', ArrowRight: 'right',
-  KeyW: 'up', ArrowUp: 'up',
-  KeyS: 'down', ArrowDown: 'down',
-};
-window.addEventListener('keydown', (e) => {
-  unlockAudio();
-  if (KEYMAP[e.code]) {
-    state.input[KEYMAP[e.code]] = true;
-    if (e.code === 'KeyW' && !e.repeat) state.input.jumpPressed = true;
-    if (e.code.startsWith('Arrow')) e.preventDefault();
-  }
-  if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'Space') && !e.repeat) {
-    state.input.dashPressed = true;
-    if (e.code === 'Space') e.preventDefault();
-  }
-  if (e.code === 'KeyE' && !e.repeat) state.input.hoverPressed = true;
-  if (e.code === 'KeyR' && !e.repeat) state.input.restartPressed = true;
+const hud = createHud(), bench = createWorkshopUi(renderer, () => state);
+const pointer = createInput(canvas, () => state, {
+  KeyC: bench.toggle,
+  KeyZ: renderer.nextZoom,
+  KeyH: () => document.getElementById('help').classList.toggle('hidden'),
+  KeyT: () => { pointer.autoAim = !pointer.autoAim; showToggles(); },
+  KeyB: () => { renderer.look.skeleton = !renderer.look.skeleton; showToggles(); },
+  Digit1: () => bench.setFrame(PRESETS.light),
+  Digit2: () => bench.setFrame(PRESETS.medium),
+  Digit3: () => bench.setFrame(PRESETS.heavy),
 });
-window.addEventListener('keyup', (e) => {
-  if (KEYMAP[e.code]) state.input[KEYMAP[e.code]] = false;
-});
-window.addEventListener('mousemove', (e) => {
-  state.input.mouseX = e.clientX;
-  state.input.mouseY = e.clientY;
-});
-window.addEventListener('mousedown', (e) => {
-  unlockAudio();
-  if (e.button === 0) state.input.fireL = true;
-  if (e.button === 2) state.input.fireR = true;
-});
-window.addEventListener('mouseup', (e) => {
-  if (e.button === 0) state.input.fireL = false;
-  if (e.button === 2) state.input.fireR = false;
-});
-window.addEventListener('contextmenu', (e) => e.preventDefault());
-window.addEventListener('blur', () => releaseHeldInput(state.input));
-
-// --- HUD: slot bars + kill counter, updated only when values change. ---
-const hudFills = {};
-for (const k of SLOT_KEYS) hudFills[k] = document.getElementById('slot-' + k);
-const hudKills = document.getElementById('kills-value');
-const hudEnergy = document.getElementById('energy-fill');
-const hudPrev = { kills: -1, energy: -1 };
-function updateHUD() {
-  const mech = state.mech;
-  if (!mech) return;
-  for (const k of SLOT_KEYS) {
-    const s = mech.slots[k];
-    const pct = Math.round((s.hp / s.maxHp) * 100);
-    if (hudPrev[k] !== pct) {
-      hudPrev[k] = pct;
-      const el = hudFills[k];
-      if (el) {
-        el.style.width = pct + '%';
-        el.style.background = s.broken ? '#ff5a4e' : pct > 50 ? '#7dd069' : pct > 25 ? '#ffb347' : '#ff5a4e';
-      }
-    }
-  }
-  const energyPct = Math.round(mech.energy);
-  if (hudPrev.energy !== energyPct) {
-    hudPrev.energy = energyPct;
-    if (hudEnergy) hudEnergy.style.width = energyPct + '%';
-  }
-  if (hudPrev.kills !== state.kills) {
-    hudPrev.kills = state.kills;
-    if (hudKills) hudKills.textContent = String(state.kills);
-  }
+function showToggles() {
+  for (const [key, on] of [['KeyT', pointer.autoAim], ['KeyB', renderer.look.skeleton]]) document.querySelector(`[data-key="${key}"]`).setAttribute('aria-pressed', on);
 }
+showToggles();
 
-// --- Main loop. Hit-stop freezes the sim but not rendering. ---
-let last = performance.now();
-let acc = 0;
+// --- Main loop. Hit-stop freezes the sim but not rendering; the workshop pauses the game. ---
+let last = performance.now(), acc = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  let rdt = (now - last) / 1000;
+  const dt = Math.min(MAX_DT, (now - last) / 1000);
   last = now;
-  if (rdt > MAX_DT) rdt = MAX_DT;
-
-  if (state.input.restartPressed) {
-    setup();
+  if (state.input.restartPressed) { setup(); bench.refresh(); }
+  if (renderer.workshop.open) {
+    renderer.workshop.mouse = pointer.mouse ? pointer : null;
+    if (state.input.frame) { changeFrame(state, state.input.frame); state.input.frame = null; } // parts are swapped at once
   } else if (state.hitStop > 0) {
-    state.hitStop -= rdt;
-    acc = 0;
+    state.hitStop -= dt; acc = 0;
   } else {
-    const w = renderer.screenToWorld(state.input.mouseX, state.input.mouseY);
-    state.input.mouseWorldX = w.x;
-    state.input.mouseWorldY = w.y;
-    acc = advance(state, acc + rdt);
+    const aim = aimPoint(pointer, state, renderer.screenToWorld, dt);
+    state.input.mouseWorldX = aim.x; state.input.mouseWorldY = aim.y;
+    acc = advance(state, acc + dt);
   }
-
   for (const ev of state.events) handleAudioEvent(ev);
-  renderer.render(state, state.events, rdt);
+  renderer.render(state, state.events, dt, acc / FIXED_DT);
   state.events.length = 0;
-  updateHUD();
+  hud(state);
 }
 requestAnimationFrame(frame);

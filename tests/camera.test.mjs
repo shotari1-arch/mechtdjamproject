@@ -1,55 +1,59 @@
-// tests/camera.test.mjs - the camera keeps the mech in view and returns to the street.
-import { SANDBOX } from '../src/data/waves.js';
-import { createCamera, updateCamera } from '../src/render/camera.js';
-import { DT, check, run, sandbox } from './helpers.mjs';
+// tests/camera.test.mjs - the frame follows the mech, returns to the street and zooms on a clash.
+import { spawnElite } from '../src/sim/enemies.js';
+import { createCamera, defaultZoom, resizeCamera, screenToWorld, updateCamera } from '../src/render/camera.js';
+import { pxX, pxY } from '../src/render/space.js';
+import { DT, check, placeMech, run, sandbox } from './helpers.mjs';
 
-const view = { w: 1280, h: 720 };
-const screenY = (cam, y) => (y - cam.y) * cam.zoom + view.h / 2;
-const follow = (cam, s, n) => run(s, n, () => updateCamera(cam, s, [], view, DT));
+const still = { x: 0, y: 0 };
+function setup(x = 1000) {
+  const s = sandbox(), cam = createCamera(s.mech.body);
+  placeMech(s, x); cam.x = pxX(x); resizeCamera(cam, 1280, 720, 2);
+  return { s, cam, follow: (n, each) => run(s, n, () => { updateCamera(cam, s, [], still, DT); if (each) each(); }) };
+}
+check('the picture scale is a whole number that grows with the window', defaultZoom(360) === 1 && defaultZoom(720) === 2 && defaultZoom(2160) === 4);
 {
-  const s = sandbox(), cam = createCamera();
-  follow(cam, s, 1);
-  check('the street starts in place, without a camera swoop',
-    Math.abs(screenY(cam, SANDBOX.groundY) - view.h * 0.82) < 1);
+  const { s, cam, follow } = setup();
+  check('the buffer covers the window at the chosen scale', cam.w === 640 && cam.h === 360);
+  follow(1);
+  const street = cam.ky;
+  s.input.up = true;
   let top = Infinity;
-  s.input.jumpPressed = true; s.input.up = true;
-  run(s, 200, () => {
-    updateCamera(cam, s, [], view, DT);
-    top = Math.min(top, screenY(cam, s.mech.y - s.mech.h));
-  });
-  check('a long ascent keeps the mech on screen', s.mech.y < SANDBOX.groundY - 600 && top > 20);
+  follow(200, () => { top = Math.min(top, pxY(s.mech.y - s.mech.h) - cam.ky); });
+  check('a long climb keeps the mech in the frame', s.grid.groundY - s.mech.y > 300 && top > 5);
   s.input.up = false;
-  follow(cam, s, 300);
-  check('the camera comes back down to the street', Math.abs(screenY(cam, SANDBOX.groundY) - view.h * 0.82) < 2);
+  follow(400);
+  check('the frame comes back down to the street', Math.abs(cam.ky - street) <= 1);
 }
 {
-  const s = sandbox(), cam = createCamera();
-  follow(cam, s, 1);
-  const y = cam.y;
-  s.input.jumpPressed = true;
-  let moved = 0;
-  run(s, 50, () => { updateCamera(cam, s, [], view, DT); moved = Math.max(moved, Math.abs(cam.y - y)); });
-  check('a plain jump does not move the camera', moved < 1);
+  const { s, cam, follow } = setup();
+  s.input.mouseWorldX = s.mech.x + 400; follow(120);
+  const right = cam.x - pxX(s.mech.x);
+  s.input.mouseWorldX = s.mech.x - 400; follow(200);
+  check('the frame leads toward the facing', right > 60 && cam.x - pxX(s.mech.x) < -60);
+  s.input.mouseWorldX = s.mech.x - 400;
+  spawnElite(s, s.mech.x + 200); s.enemies[0].state = 'recover'; s.enemies[0].stateT = -99;
+  follow(120);
+  check('a nearby elite is taken into the frame', cam.x > pxX(s.mech.x) + 60);
 }
-
-// --- Clash zoom ---
 {
-  const s = sandbox();
-  const cam = createCamera();
-  updateCamera(cam, s, [{ type: 'CLASH' }], view, DT);
-  let peak = 0, over = 0;
-  for (let t = DT; t < 1.5; t += DT) {
-    updateCamera(cam, s, [], view, DT);
-    peak = Math.max(peak, cam.zoom);
-    if (peak === cam.zoom) over = t;
-  }
+  const { s, cam, follow } = setup(70);
+  follow(200);
+  check('the frame stops at the end of the street', cam.kx === 0);
+}
+{
+  const { s, cam } = setup();
+  updateCamera(cam, s, [{ type: 'CLASH' }], still, DT);
+  let peak = 0, at = 0;
+  for (let t = DT; t < 1.5; t += DT) { updateCamera(cam, s, [], still, DT); if (cam.zoom > peak) { peak = cam.zoom; at = t; } }
   check('a clash zooms in to 1.18', peak > 1.16 && peak <= 1.18);
-  check('the zoom holds for 0.4 s and then releases', Math.abs(over - 0.4) < 0.03 && cam.zoom < 1.01);
+  check('the zoom holds for 0.4 s and then releases', Math.abs(at - 0.4) < 0.03 && cam.zoom < 1.01);
 }
 {
-  const s = sandbox();
-  const before = JSON.stringify({ ...s, grid: null });
-  const cam = createCamera();
-  for (let i = 0; i < 30; i++) updateCamera(cam, s, [{ type: 'CLASH' }], view, DT);
-  check('the camera only reads the game state', JSON.stringify({ ...s, grid: null }) === before && !('camera' in s));
+  const { s, cam, follow } = setup();
+  follow(60);
+  for (const zoom of [1, 1.18]) {
+    cam.zoom = zoom;
+    const p = screenToWorld(cam, 640 + 2 * zoom * (pxX(1100) - cam.kx - 320), 360 + 2 * zoom * (pxY(500) - cam.ky - 180));
+    check(`the cursor maps back to the street at zoom ${zoom}`, Math.abs(p.x - 1100) < 0.01 && Math.abs(p.y - 500) < 0.01);
+  }
 }

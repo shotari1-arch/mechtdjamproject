@@ -2,13 +2,14 @@
 import { ENEMIES } from '../src/data/enemies.js';
 import { SANDBOX } from '../src/data/waves.js';
 import { CELL, isSolid } from '../src/sim/buildings.js';
-import { triggerClash } from '../src/sim/combat.js';
+import { triggerClash } from '../src/sim/clash.js';
 import { spawnElite, spawnFodder } from '../src/sim/enemies.js';
-import { block, check, count, run, sandbox, solidCells, step } from './helpers.mjs';
+import { block, check, count, placeMech, run, sandbox, solidCells, step } from './helpers.mjs';
 
 // An elite next to the mech, forced into the given state.
 function duel(eliteState, stateT = 0) {
   const s = sandbox();
+  run(s, 40);
   spawnElite(s, s.mech.x + 100);
   Object.assign(s.enemies[0], { state: eliteState, stateT, cooldown: 99 });
   return s;
@@ -34,14 +35,18 @@ for (const [name, state, stateT, clashes] of [
 }
 {
   const s = duel('telegraph');
-  s.input.fireR = true;
-  check('a canClash weapon clashes', count(run(s, 15), 'CLASH') === 1);
+  s.enemies[0].x += 30;
+  Object.assign(s.input, { mouseWorldX: s.enemies[0].x, mouseWorldY: s.enemies[0].y - 40, fireRPressed: true });
+  const hold = () => { if (s.enemies[0] && s.enemies[0].state === 'telegraph') s.enemies[0].stateT = 0; };
+  check('a canClash weapon clashes', count(run(s, 110, hold), 'CLASH') === 1);
 }
 {
   const s = duel('telegraph');
-  s.input.fireL = true;
+  Object.assign(s.input, { mouseWorldX: s.enemies[0].x, mouseWorldY: s.enemies[0].y - 40 });
+  run(s, 10, () => { s.enemies[0].stateT = 0; });
+  s.input.fireLPressed = true;
   const events = run(s, 15);
-  check('a rifle hit does not clash', count(events, 'HIT_ENEMY') > 0 && count(events, 'CLASH') === 0);
+  check('a cannon hit does not clash', count(events, 'HIT_ENEMY') > 0 && count(events, 'CLASH') === 0);
 }
 {
   const s = sandbox();
@@ -53,7 +58,7 @@ for (const [name, state, stateT, clashes] of [
 // --- Launch impact ---
 function launch(layout, x, y, dir) {
   const s = sandbox(layout);
-  s.mech.x = 60;
+  placeMech(s, 64);
   spawnElite(s, x);
   const e = s.enemies[0];
   e.y = y;

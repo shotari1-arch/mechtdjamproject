@@ -2,7 +2,7 @@
 // Materials: 1 = FRAME (structure), 2 = EXPLOSIVE (detonates after a 0.08 s delay, chain reactions).
 // recomputeSupport(): BFS with cantilever cost - up costs 0, sideways +1, down only from cost 0 (cost 2),
 // CANTILEVER_LIMIT = 2. Unsupported cells fall as FallingDebris (damage = 35 + height * 6),
-// then become ground decals only - no collision with settled debris.
+// then break into rubble (DEBRIS_LAND) - visual only, no collision with settled debris.
 // Runs only when a cell drops to 0 HP.
 import { SANDBOX, SANDBOX_LAYOUT } from '../data/waves.js';
 import { BLAST } from '../data/tuning.js';
@@ -45,7 +45,6 @@ export function createGrid(worldWidth, groundY, layout) {
 export function buildStreet(state) {
   state.grid = createGrid(SANDBOX.worldWidth, SANDBOX.groundY, SANDBOX_LAYOUT);
   state.debris.length = 0;
-  state.decals.length = 0;
   state.pendingBooms.length = 0;
 }
 
@@ -155,7 +154,8 @@ export function recomputeSupport(state) {
 }
 
 // Damage one cell. On death: EXPLOSIVE schedules a detonation, then support is recomputed.
-export function damageCell(state, col, row, dmg) {
+// vx, vy: push on its shards in body units per second, for the renderer.
+export function damageCell(state, col, row, dmg, vx = 0, vy = 0) {
   const grid = state.grid;
   if (!grid || !isSolid(grid, col, row)) return false;
   const i = cellIndex(grid, col, row);
@@ -164,7 +164,7 @@ export function damageCell(state, col, row, dmg) {
   const mat = grid.mat[i];
   grid.mat[i] = 0; grid.hp[i] = 0;
   if (mat === MAT_EXPLOSIVE) state.pendingBooms.push({ col, row, t: BLAST.delay });
-  state.events.push({ type: 'CELL_BREAK', x: cellLeftX(col) + CELL / 2, y: cellTopY(grid, row) + CELL / 2, mat });
+  state.events.push({ type: 'CELL_BREAK', x: cellLeftX(col) + CELL / 2, y: cellTopY(grid, row) + CELL / 2, mat, col, row, vx, vy });
   recomputeSupport(state);
   return true;
 }
@@ -278,8 +278,7 @@ export function updateBuildings(state, dt) {
         const col = colAtX(d.x + CELL / 2), row = rowAtY(grid, restY - 1);
         state.pendingBooms.push({ col, row: Math.max(0, row), t: BLAST.delay });
       } else {
-        state.decals.push({ x: d.x, y: restY - 7, mat: d.mat, shade: ((colC * 31 + d.height * 17) % 5) / 5 });
-        if (state.decals.length > 220) state.decals.shift();
+        state.events.push({ type: 'DEBRIS_LAND', x: d.x + CELL / 2, y: restY - CELL / 2, vy: d.vy, col: colC, row: d.height });
       }
     }
   }

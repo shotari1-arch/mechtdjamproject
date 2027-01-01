@@ -1,5 +1,7 @@
 // render/audio.js - procedural Web Audio API: footsteps, shots, clash, collapses.
 // Driven by events from state.events.
+import { LANDING } from '../data/kits.js';
+
 let actx = null;
 let master = null;
 
@@ -59,14 +61,24 @@ export function handleAudioEvent(ev) {
   if (!actx) return;
   switch (ev.type) {
     case 'SHOT':
-      if (ev.archetype === 'maul') { tone(170, 55, 0.16, 'sawtooth', 0.13); noise(0.1, 'lowpass', 900, 200, 0.1); }
+      if (ev.kind === 'maul') { tone(170, 55, 0.16, 'sawtooth', 0.13); noise(0.1, 'lowpass', 900, 200, 0.1); }
+      else if (ev.kind === 'cannon') { tone(150, 38, 0.28, 'sawtooth', 0.2); noise(0.3, 'lowpass', 2200, 120, 0.28); }
+      else if (ev.kind === 'rocket') noise(0.16, 'bandpass', 700, 2100, 0.08);
       else tone(880, 210, 0.07, 'square', 0.07);
       break;
+    case 'BLAST':
+      if (ev.kind === 'cannon') { noise(0.45, 'lowpass', 700, 60, 0.26); tone(95, 34, 0.35, 'sine', 0.2); }
+      else noise(0.22, 'lowpass', 900, 120, 0.12);
+      break;
+    case 'RAM': noise(0.2, 'lowpass', 700, 100, 0.2); tone(110, 45, 0.18, 'square', 0.1); break;
+    case 'TAKEOFF': noise(0.22, 'bandpass', 300, 900, 0.07); break;
     case 'HIT_ENEMY': noise(0.05, 'highpass', 1800, 0, 0.05); break;
     case 'HIT_CELL': noise(0.05, 'lowpass', 900, 300, 0.06); break;
     case 'FOOTSTEP': noise(0.04, 'lowpass', 480, 0, 0.035); break;
-    case 'LAND': noise(0.08, 'lowpass', 300, 120, 0.09); break;
-    case 'HEAVY_LAND': noise(0.25, 'lowpass', 200, 60, 0.2); tone(72, 38, 0.25, 'sine', 0.2); break;
+    case 'LAND':
+      noise(0.08 + 0.2 * ev.force, 'lowpass', 300, 80, 0.09 + 0.12 * ev.force);
+      if (ev.force > LANDING.roofForce) tone(72, 38, 0.25, 'sine', 0.2 * Math.min(1, ev.force * 2));
+      break;
     case 'DASH': noise(0.18, 'bandpass', 500, 1900, 0.1); break;
     case 'TELEGRAPH': tone(310, 950, ev.dur || 0.45, 'sine', 0.05); break;
     case 'ELITE_ATTACK': noise(0.12, 'bandpass', 950, 300, 0.08); break;

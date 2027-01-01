@@ -1,7 +1,6 @@
 // tests/loop.test.mjs - fixed-step loop, hit-stop, input lifetime and input buffering.
 import { createState, releaseHeldInput } from '../src/state.js';
 import { FIXED_DT, advance } from '../src/loop.js';
-import { dashCooldownForMass } from '../src/sim/mech.js';
 import { spawnElite } from '../src/sim/enemies.js';
 import { check, count, run, sandbox } from './helpers.mjs';
 
@@ -14,11 +13,11 @@ import { check, count, run, sandbox } from './helpers.mjs';
 }
 {
   const s = sandbox();
-  s.input.jumpPressed = true;
+  s.input.dashPressed = true;
   advance(s, FIXED_DT * 0.5);
-  check('a key press survives a frame without a step', s.input.jumpPressed === true);
+  check('a key press survives a frame without a step', s.input.dashPressed === true);
   advance(s, FIXED_DT);
-  check('a key press is consumed by the first step', s.input.jumpPressed === false && s.mech.vy < 0);
+  check('a key press is consumed by the first step', s.input.dashPressed === false && s.mech.dashing);
 }
 {
   const s = sandbox();
@@ -43,13 +42,13 @@ import { check, count, run, sandbox } from './helpers.mjs';
   Object.assign(s.input, { left: true, up: true, fireR: true, dashPressed: true, mouseX: 300 });
   releaseHeldInput(s.input);
   check('losing focus releases every key and button but keeps the mouse position',
-    Object.entries(s.input).every(([k, v]) => k.startsWith('mouse') || v === false) && s.input.mouseX === 300);
+    Object.entries(s.input).every(([k, v]) => k.startsWith('mouse') || !v) && s.input.mouseX === 300);
 }
 
 // --- Dash buffer ---
 function dashPressedBeforeReady(seconds) {
   const s = sandbox();
-  s.mech.dashCd = seconds;
+  s.mech.body.drive.dashCd = seconds;
   s.input.dashPressed = true;
   return count(run(s, 30), 'DASH');
 }
@@ -58,5 +57,5 @@ check('a dash pressed 0.3 s early is forgotten', dashPressedBeforeReady(0.3) ===
 {
   const s = sandbox();
   s.input.dashPressed = true;
-  check('one press gives one dash', count(run(s, Math.ceil(dashCooldownForMass(s.mech.mass) * 60) + 10), 'DASH') === 1);
+  check('one press gives one dash', count(run(s, Math.ceil(s.mech.body.kit.dashCd * 60) + 10), 'DASH') === 1);
 }

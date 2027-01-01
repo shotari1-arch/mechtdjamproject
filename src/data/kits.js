@@ -3,6 +3,8 @@
 // speeds and momentum use body units (190 units = the mech's height, gravity 1000 units/s^2).
 
 export const BODY_HEIGHT = 190;
+export const UNIT = 0.7;       // street pixels per body unit
+export const CELL_UNITS = 40;  // edge of a building cell in body units
 export const GRAVITY = 1000;
 export const REFERENCE_MASS = 67; // a build's mass ratio m = mass / REFERENCE_MASS
 
@@ -29,8 +31,19 @@ export const THRUSTERS = {
   haul: { name: 'Haul', mass: 9, thrust: 160, climb: 340, dash: 78000, bulk: 1.35 },
 };
 // momentum: of the shell and its gases; the mech's velocity change is momentum / mass.
-export const CANNON = { name: 'Arm cannon', mass: 8, momentum: 11500, reload: 1.05 };
-export const LAUNCHER = { name: 'Shoulder launcher', mass: 5, momentum: 1500, salvo: 6, interval: 0.085, openTime: 0.22, reload: 4.2 };
+// speed, launchSpeed, blast (radius) and force (push on debris) use body units, damage is before the
+// multipliers in WEAPON_EFFECT.
+export const CANNON = { name: 'Arm cannon', mass: 8, momentum: 11500, reload: 1.05, launchSpeed: 2500, drop: 160, damage: 210, blast: 74, force: 260 };
+export const LAUNCHER = {
+  name: 'Shoulder launcher', mass: 5, momentum: 1500, salvo: 6, interval: 0.085, openTime: 0.22, reload: 4.2,
+  launchSpeed: 430, speed: 820, accel: 900, damage: 78, blast: 62, force: 150,
+  guideAfter: 0.30, turnRate: 4.2, sag: 0.3, life: 4.5, // [s], [rad/s] toward the target, [rad/s] without one, [s]
+  lockRange: 230, spread: [13, 11],                     // an enemy this close to the cursor is tracked; offsets per rocket
+};
+// What a blast does: share of the damage for a direct hit and for a near miss (fading to zero at
+// splashRadius blasts), and how the damage scales against enemies and building cells.
+export const WEAPON_EFFECT = { direct: 0.75, splash: 0.3, splashRadius: 1.5, enemies: 0.55, cells: 0.667, hitRadius: 7 };
+export const FIRE_BUFFER = 0.15, DASH_BUFFER = 0.14; // [s] a press this early still counts
 
 export const PRESETS = {
   light: { name: 'Light', legs: 'reverse', torso: 'scout', arms: 'light', thrusters: 'jump' },
@@ -52,12 +65,14 @@ export const HANDLING = {
   stepUp: 0.24, stepDown: 0.22, // [H] ledges the legs take without a jump
   hoverStiffness: 2.4, fastFall: 0.7, fallCap: 1150,
   brokenLegs: 0.35,        // walk speed without working legs
+  wreckFeet: 0.06,         // [H] a wreck counts as standing this far below its pelvis
 };
 export const LANDING = {
   softV: 240, hardV: 1000, // landing speed where the absorption starts and where it is full
   lockBase: 0.12, lockFull: 0.55, // [s]
+  roofForce: 0.12, roofDamage: 95, roofSpeed: 600, roofPush: 160, roofProbes: [-34, 0, 34], // hard landings crack the cells below
   plantForce: 0.30,        // harder landings stop the walk until they are absorbed
   dashAfter: 0.5,          // share of the absorption before a dash is possible
 };
 // Walls: a mech faster than ramSpeed [H/s] breaks through with its kinetic energy.
-export const WALLS = { halfWidth: 0.17, probes: [.32, .52, .74, .95], ramSpeed: 1.9, ramShare: 0.24, ramDrag: 0.86, headSpeed: 1.4, headShare: 0.7, digRate: 420 };
+export const WALLS = { halfWidth: 0.17, probes: [.32, .52, .74, .95], ramSpeed: 1.9, ramShare: 0.24, ramDrag: 0.86, headSpeed: 1.4, headShare: 0.7, digRate: 420, worldEdge: 90 };

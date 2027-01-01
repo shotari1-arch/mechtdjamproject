@@ -3,7 +3,7 @@ import { ENEMIES } from '../src/data/enemies.js';
 import { SANDBOX } from '../src/data/waves.js';
 import { CELL, MAT_EXPLOSIVE, damageCell, debrisDamage, isSolid } from '../src/sim/buildings.js';
 import { spawnElite, spawnFodder } from '../src/sim/enemies.js';
-import { block, check, count, run, sandbox } from './helpers.mjs';
+import { block, check, count, placeMech, run, sandbox } from './helpers.mjs';
 
 const totalHp = s => Object.values(s.mech.slots).reduce((sum, slot) => sum + slot.hp, 0);
 
@@ -58,7 +58,7 @@ const totalHp = s => Object.values(s.mech.slots).reduce((sum, slot) => sum + slo
 }
 {
   const s = sandbox();
-  s.mech.x = 1500;
+  placeMech(s, 1500);
   spawnFodder(s, 320);
   const events = run(s, 180);
   check('fodder that reaches the hangar is not a kill', count(events, 'REACH_BASE') === 1 && s.kills === 0);
@@ -84,7 +84,7 @@ const totalHp = s => Object.values(s.mech.slots).reduce((sum, slot) => sum + slo
 }
 {
   const s = sandbox([block(25, 2, 3)]);
-  s.mech.x = 500;
+  placeMech(s, 500);
   spawnElite(s, 900);
   check('an elite climbs a low building to reach the mech', count(run(s, 300), 'TELEGRAPH') > 0);
 }

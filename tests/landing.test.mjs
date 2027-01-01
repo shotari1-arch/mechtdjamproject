@@ -1,77 +1,43 @@
-// tests/landing.test.mjs - landings: how deep the hips sink, and what a landing costs.
-import { createRig, updateLandingSpring } from '../src/render/mechRig.js';
+// tests/landing.test.mjs - what a landing costs: absorption time, and the roof under the feet.
 import { CELL } from '../src/sim/buildings.js';
-import { applyMass } from '../src/sim/mech.js';
-import { DT, block, check, count, run, sandbox, step } from './helpers.mjs';
+import { block, check, count, placeMech, run, sandbox } from './helpers.mjs';
 
-// Drops the mech from a height and returns the deepest hip drop as a fraction of its height.
-function hipBend(massClass, height) {
-  const s = sandbox();
-  s.mech.massClass = massClass;
-  s.mech.y -= height; s.mech.grounded = false;
-  const rig = createRig();
-  let deepest = 0;
-  for (let i = 0; i < 120; i++) {
-    updateLandingSpring(rig, s.mech, step(s), DT);
-    deepest = Math.max(deepest, rig.springOff);
-  }
-  return { bend: deepest / s.mech.h, rest: Math.abs(rig.springOff) };
-}
-for (const [massClass, bend] of [['light', 0.17], ['medium', 0.20], ['heavy', 0.24]]) {
-  const r = hipBend(massClass, 300);
-  check(`a ${massClass} mech sinks ${bend} H on a hard landing`, Math.abs(r.bend - bend) < bend * 0.1);
-  check(`a ${massClass} mech stands back up`, r.rest < 0.5);
-}
-{
-  const soft = hipBend('medium', 30).bend, hard = hipBend('medium', 300).bend;
-  check('a soft landing bends the legs far less', soft > 0 && soft < hard * 0.3);
-}
-
-// --- Heavy landings ---
-function drop(mass, height, press = {}) {
-  const s = sandbox();
-  applyMass(s.mech, mass);
-  s.mech.y -= height; s.mech.grounded = false;
+function drop(preset, height, press = {}) {
+  const s = sandbox([], preset);
+  placeMech(s, 340, height);
+  let land = null;
+  while (!land) land = run(s, 1).find(ev => ev.type === 'LAND');
   Object.assign(s.input, press);
-  while (!s.mech.grounded) step(s);
-  return s;
+  return { s, land, hold: s.mech.body.drive.landing.dur };
 }
 {
-  const s = sandbox();
-  s.input.jumpPressed = true;
-  const events = run(s, 60);
-  check('a plain jump is a light landing', count(events, 'LAND') === 1 && count(events, 'HEAVY_LAND') === 0);
-  check('a plain jump does not lock the legs', s.mech.moveLock <= 0);
+  const hold = ['light', 'medium', 'heavy'].map(p => drop(p, 320).hold);
+  check('heavier builds need longer to absorb a landing', hold[0] < hold[1] && hold[1] < hold[2]);
+  check('a harder landing takes longer', drop('medium', 320).hold > drop('medium', 120).hold);
+  check('a hop is a soft landing', drop('medium', 15).land.force === 0);
 }
 {
-  const s = sandbox([block(10, 12, 4)]);
-  s.mech.y -= 4 * CELL;
-  const hp = s.grid.hp.slice();
-  s.input.jumpPressed = true;
-  run(s, 60);
-  check('a plain jump does not damage the roof', s.grid.hp.every((v, i) => v === hp[i]));
-  s.mech.y -= 400; s.mech.grounded = false;
-  check('a hard landing damages the roof', count(run(s, 60), 'HEAVY_LAND') === 1 && s.grid.hp.some((v, i) => v < hp[i]));
-}
-{
-  const locks = [40, 59, 80].map(mass => drop(mass, 400).mech.moveLock);
-  check('heavier builds need longer to absorb a landing', locks[0] < locks[1] && locks[1] < locks[2] && locks[0] > 0.2);
-  check('a harder landing locks for longer', drop(59, 480).mech.moveLock > drop(59, 250).mech.moveLock);
-}
-{
-  const s = drop(59, 400, { right: true });
-  const lock = s.mech.moveLock;
+  const { s, hold } = drop('medium', 320, { right: true });
   run(s, 12);
-  const stopped = s.mech.vx === 0;
-  run(s, Math.ceil(lock * 60));
-  check('the legs give no drive until the landing is absorbed', stopped && s.mech.vx > 100);
+  const stopped = Math.abs(s.mech.vx) < 15;
+  run(s, Math.ceil(hold * 60) + 30);
+  check('the legs give no drive until the landing is absorbed', stopped && s.mech.vx > 60);
 }
 {
-  const s = drop(59, 400), half = Math.round(s.mech.moveLock * 30);
+  const { s, hold } = drop('medium', 320, { dashPressed: true });
+  const early = count(run(s, Math.floor(hold * 30) - 10), 'DASH');
+  run(s, 12);
   s.input.dashPressed = true;
-  const early = count(run(s, half - 10), 'DASH');
-  run(s, 10);
-  s.input.dashPressed = true;
-  check('the first half of a heavy landing blocks the dash, the second half does not',
-    early === 0 && count(run(s, 3), 'DASH') === 1);
+  check('the first half of a hard landing blocks the dash, the second half does not', early === 0 && count(run(s, 3), 'DASH') === 1);
+}
+{
+  const s = sandbox([block(8, 12, 4)]);
+  placeMech(s, 400);
+  check('the mech stands on a roof', s.mech.y === s.grid.groundY - 4 * CELL);
+  const hp = s.grid.hp.slice();
+  s.input.up = true; run(s, 1); s.input.up = false; run(s, 70);
+  check('a short hop does not damage the roof', s.mech.grounded && s.grid.hp.every((v, i) => v === hp[i]));
+  placeMech(s, 400, 330);
+  run(s, 80);
+  check('a hard landing damages the roof', s.grid.hp.some((v, i) => v < hp[i]));
 }

@@ -75,8 +75,8 @@ function createFoot(body, i) {
   };
 }
 
-// Places the mech at x and resets everything that moves.
-export function teleport(body, x) {
+// Places the mech at x, standing on the surface at y, and resets everything that moves.
+export function teleport(body, x, y = 0) {
   const T = body.tuning, L = body.len, s = body.facing, n = CHANNELS.length;
   Object.assign(body, {
     x, moveV: 0, moveA: 0, accelX: 0, moveTarget: 0, want: 0, pushV: 0, pulse: 1, leadFoot: 1, airY: 0, vy: 0,
@@ -94,7 +94,7 @@ export function teleport(body, x) {
     turn: follower(T.turn, s), headTurn: follower(T.headTurn, s), head: follower(T.head),
     arm0: follower(T.arms, 0), fore0: follower(T.arms, 1), arm1: follower(T.arms, 0), fore1: follower(T.arms, 0.3),
   };
-  body.drive = createDrive(0);
+  body.drive = createDrive(y);
   body.drive.feetY = groundAt(body, x);
   body.gait = gaitAt(body, 0);
   body.feet = [createFoot(body, 0), createFoot(body, 1)];

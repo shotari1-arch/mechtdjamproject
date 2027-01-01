@@ -1,0 +1,36 @@
+// ui/hud.js - the panels around the picture. Reads state, touches the DOM only when a value changes.
+import { ENERGY } from '../data/kits.js';
+import { altitude } from '../sim/body/status.js';
+import { SLOT_KEYS } from '../sim/mech.js';
+
+const METER = 19; // body units
+const $ = id => document.getElementById(id);
+
+function status(mech, defeat) {
+  const body = mech.body, d = body.drive, high = Math.max(0, Math.round(altitude(body) / METER));
+  if (defeat) return 'mech down';
+  if (d.overheat > 0) return 'thrusters overheated';
+  if (d.dash) return 'dash';
+  if (d.landing && d.landing.force > 0.3) return 'hard landing';
+  if (!mech.grounded) return `${d.hover ? 'hover' : 'flight'} ${high} m`;
+  return d.slide > 0.3 ? 'slide' : Math.abs(body.moveV) > 12 ? 'walking' : 'standing';
+}
+
+export function createHud() {
+  const shown = new Map();
+  const set = (key, value, apply) => { if (shown.get(key) !== value) { shown.set(key, value); apply(value); } };
+  const bar = (id, part, mood = '') => {
+    const el = $(id);
+    set(id, Math.round(part * 200) / 200, v => { el.style.transform = `scaleX(${v})`; });
+    set(id + '?', mood, v => { el.parentNode.dataset.state = v; });
+  };
+  return function update(state) {
+    const mech = state.mech, d = mech.body.drive;
+    bar('energy', d.energy / ENERGY.max, d.overheat > 0 ? 'bad' : d.energy < 30 ? 'low' : '');
+    bar('dash', Math.max(0, 1 - d.dashCd / mech.body.kit.dashCd));
+    for (const k of SLOT_KEYS) { const s = mech.slots[k], p = s.hp / s.maxHp; bar('slot-' + k, p, s.broken || p <= 0.25 ? 'bad' : p <= 0.5 ? 'low' : ''); }
+    set('status', status(mech, state.defeat), v => { $('status').textContent = v; });
+    set('kills', state.kills, v => { $('kills').textContent = v; });
+    set('end', state.defeat, v => $('end-screen').classList.toggle('hidden', !v));
+  };
+}

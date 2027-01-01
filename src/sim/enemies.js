@@ -134,8 +134,7 @@ function eliteMeleeHit(state, e) {
       Math.abs(mech.y - e.y) < d.meleeHeight) {
     e.hitDone = true;
     const slots = ['torso', 'leftArm', 'rightArm', 'legs'];
-    damageMechSlot(state, slots[(Math.random() * slots.length) | 0], d.meleeDamage);
-    mech.vx += e.facing * d.meleeKnockback;
+    damageMechSlot(state, slots[(Math.random() * slots.length) | 0], d.meleeDamage, { x: e.facing * d.meleeMomentum, y: 0 });
   }
 }
 

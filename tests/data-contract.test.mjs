@@ -18,4 +18,4 @@ check('sim/ holds no balance constants ' + stray.join(' '), stray.length === 0);
 check('data/ imports nothing', files('data').every(f => !/^import /m.test(read('data', f))));
 check('sim/ never touches the DOM or Canvas',
   files('sim').every(f => !/\b(document|window|getContext|requestAnimationFrame)\b/.test(read('sim', f).replace(/\/\/.*$/gm, ''))));
-check('sprites read their colors from data', !/#(15151f|1d1d2b|ff4fd8|57f7ff|8a93a6)'/.test(read('render', 'enemySprites.js').split('// Part pips')[0]));
+check('enemy figures read their colors from data', !/rampsOf\('#/.test(read('render', 'enemyFigures.js')) && /buildRamps\(ENEMIES/.test(read('render', 'enemyFigures.js')));

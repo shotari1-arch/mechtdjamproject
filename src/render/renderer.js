@@ -1,259 +1,126 @@
-// render/renderer.js - draw layers, the 3 act palettes, debris decals.
-// Only reads state and drains state.events. Canvas draws the battlefield, effects and HP bars above objects.
-import { CELL, MAT_EXPLOSIVE, cellTopY, surfaceBelow } from '../sim/buildings.js';
-import { SANDBOX } from '../data/waves.js';
-import { createAutoRes, sampleAutoRes } from './autoRes.js';
-import { createCamera, updateCamera } from './camera.js';
-import { createRig, drawMech } from './mechRig.js';
-import { createVfx, handleVfxEvent, updateVfx, drawVfx } from './vfx.js';
-import { drawFodder, drawElite, hpBar } from './enemySprites.js';
+// render/renderer.js - composes the frame in a small pixel buffer that CSS scales up by a whole number.
+// Only reads state and its events. Order: sky, world layer times the light map, dust behind, figures, effects, bloom, overlay.
+import { PAINTS } from '../data/paints.js';
+import { groundAt } from '../sim/body/ground.js';
+import { viewPose } from '../sim/body/body.js';
+import { createCamera, defaultZoom, resizeCamera, screenToWorld, updateCamera, ZOOMS } from './camera.js';
+import { drawEnemy, drawEnemyMarks } from './enemyFigures.js';
+import { createEffects, updateEffects } from './fx/effects.js';
+import { collectLights, lightsNear } from './lights.js';
+import { drawArrow, drawCrosshair } from './overlay.js';
+import { disc } from './pixel/draw.js';
+import { FigureBuffer } from './pixel/figureBuffer.js';
+import { paintRamps } from './pixel/materials.js';
+import { drawMechFigure } from './pixel/mechFigure.js';
+import { SCALE, clamp, css, makeCanvas } from './pixel/palette.js';
+import { drawShadow } from './pixel/sprites.js';
+import { createCity, drawCity, drawFalling, inView, tileKind } from './scene/city.js';
+import { breakLamps, createLamps, drawHangar, drawLampCones, drawLampGlow, drawLamps } from './scene/fixtures.js';
+import { layer } from './scene/layers.js';
+import { bloom, lightWorld } from './scene/lighting.js';
+import { drawClouds, drawFires, drawFlashes, drawParticles, drawProjectiles, drawShards } from './scene/movers.js';
+import { drawBackdrop, sun } from './scene/sky.js';
+import { createStamps, drawStreet } from './scene/street.js';
+import { createWorkshop, drawSkeleton } from './workshopView.js';
 
-// Act 1 night palette (acts 2-3 recolor later; slice ships act 1 only).
-const PALETTE = {
-  skyTop: '#07070f', skyBottom: '#161a30', far: '#101222',
-  ground: '#14131d', groundLine: '#2c2a3d',
-  frame: '#262a44', frameDark: '#1d2138', window: '#ffd98a',
-  explosive: '#6e2a1a', explosiveCore: '#ff9a3c',
-  hangar: '#1b1e2c', hangarDoor: '#0d0e16',
-};
-
-function hash2(a, b) {
-  let h = (a * 73856093) ^ (b * 19349663);
-  h = (h ^ (h >> 13)) * 1274126177;
-  return ((h ^ (h >> 16)) >>> 0) / 4294967295;
-}
+const SLOT_OF = { head: 'torso', torso: 'torso', arm0: 'rightArm', arm1: 'leftArm', launcher: 'leftArm', leg0: 'legs', leg1: 'legs', pack: 'booster' };
+const MECH_LIGHTS = 6, ENEMY_LIGHTS = 3;
 
 export function createRenderer(canvas) {
-  const ctx = canvas.getContext('2d');
-  let cam = createCamera(), rig = createRig(), vfx = createVfx();
-  let viewW = 0, viewH = 0;
-  const stars = [];
-  for (let i = 0; i < 130; i++) stars.push({ x: Math.random(), y: Math.random() * 0.55, s: Math.random() * 1.6 + 0.4 });
-
-  // ?dpr=1 in the URL pins the canvas to full resolution.
-  const autoResOn = new URLSearchParams(window.location.search).get('dpr') !== '1';
-  const autoRes = createAutoRes();
-  let lastFrame = performance.now();
+  const g = canvas.getContext('2d', { alpha: false }), look = { paint: 'bone', skeleton: false, zoom: defaultZoom(window.innerHeight) };
+  const figure = new FigureBuffer(272, 244), small = new FigureBuffer(68, 68), sieves = {}, workshop = createWorkshop(look);
+  let cam = null, fx = null, city = null, lamps = null, stamps = null, frames = 0;
 
   function resize() {
-    viewW = window.innerWidth;
-    viewH = window.innerHeight;
-    canvas.width = Math.max(2, Math.round(viewW * autoRes.scale));
-    canvas.height = Math.max(2, Math.round(viewH * autoRes.scale));
+    const w = window.innerWidth, h = window.innerHeight, scale = workshop.open ? Math.max(1, Math.floor(Math.min(w / 640, h / 360))) : look.zoom;
+    resizeCamera(cam, w, h, scale);
+    canvas.width = cam.w; canvas.height = cam.h; canvas.style.width = cam.w * scale + 'px'; canvas.style.height = cam.h * scale + 'px';
+    g.imageSmoothingEnabled = false;
   }
-  window.addEventListener('resize', resize);
-  resize();
-
-  function adaptResolution() {
-    const now = performance.now();
-    const dt = (now - lastFrame) / 1000;
-    lastFrame = now;
-    if (autoResOn && sampleAutoRes(autoRes, dt)) resize();
+  // A new run starts with a fresh city, effects and camera.
+  function reset(state) {
+    cam = createCamera(state.mech.body); city = createCity(state.grid); lamps = createLamps(); stamps = createStamps();
+    fx = createEffects(state, (c, r) => tileKind(city, c, r));
+    resize();
   }
+  window.addEventListener('resize', () => { if (cam) resize(); });
 
-  function screenToWorld(sx, sy) {
-    return {
-      x: cam.x + (sx - viewW / 2) / cam.zoom,
-      y: cam.y + (sy - viewH / 2) / cam.zoom,
-    };
-  }
+  const sieve = c => { // a checkerboard of one color, for dash ghosts
+    if (!sieves[c]) { const k = makeCanvas(2, 2), q = k.getContext('2d'); q.fillStyle = c; q.fillRect(0, 0, 1, 1); q.fillRect(1, 1, 1, 1); sieves[c] = g.createPattern(k, 'repeat'); }
+    return sieves[c];
+  };
 
-  // A new run starts with a fresh camera, rig and effects.
-  function reset() {
-    cam = createCamera();
-    rig = createRig();
-    vfx = createVfx();
-  }
-
-  function drawBackground() {
-    const grad = ctx.createLinearGradient(0, 0, 0, viewH);
-    grad.addColorStop(0, PALETTE.skyTop);
-    grad.addColorStop(1, PALETTE.skyBottom);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, viewW, viewH);
-    ctx.fillStyle = '#cfd6ff';
-    for (const s of stars) {
-      ctx.globalAlpha = 0.35 + s.s * 0.3;
-      ctx.fillRect(s.x * viewW - (cam.x * 0.02) % viewW, s.y * viewH, s.s, s.s);
+  function drawMech(state, L, glow, alpha) {
+    const { mech } = state, body = mech.body, V = viewPose(body, alpha), x = body.pose.mid.x * SCALE, y = body.pose.mid.y * SCALE, lights = lightsNear(L, x, y, MECH_LIGHTS), wear = {};
+    for (const k in SLOT_OF) { const s = mech.slots[SLOT_OF[k]]; wear[k] = 1 - s.hp / s.maxHp; }
+    for (const i of [1, 0]) {
+      const a = V['ankle' + i], ground = groundAt(body, a.x);
+      drawShadow(g, a.x * SCALE, ground * SCALE, 24 * clamp(1 - (ground - a.y) / 130, 0, 1) * body.kit.parts.legs.bulk ** 0.5);
     }
-    ctx.globalAlpha = 1;
-    // Moon.
-    ctx.fillStyle = '#e8e4c9';
-    ctx.beginPath();
-    ctx.arc(viewW - 130 - cam.x * 0.01 % 60, 84, 27, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#11142a';
-    ctx.beginPath();
-    ctx.arc(viewW - 118 - cam.x * 0.01 % 60, 76, 23, 0, Math.PI * 2);
-    ctx.fill();
-    // Far skyline with parallax.
-    const horizon = (SANDBOX.groundY - cam.y) * cam.zoom + viewH / 2;
-    ctx.fillStyle = PALETTE.far;
-    const seg = 170;
-    const off = cam.x * 0.35;
-    const base = Math.floor(off / seg);
-    for (let k = -1; k < viewW / seg + 2; k++) {
-      const idx = base + k;
-      const bx = k * seg - (off - base * seg);
-      const bh = 90 + hash2(idx, 7) * 170;
-      ctx.fillRect(bx, horizon - bh, seg - 26, bh);
+    const f = fx.figure;
+    drawMechFigure(figure, V, body, { paint: look.paint, list: f.list, missing: f.missing, flash: f.flash > 0, wear, lights });
+    const image = figure.commit();
+    if (body.drive.dash && frames % 4 === 0) {
+      const k = makeCanvas(figure.w, figure.h), q = k.getContext('2d');
+      q.drawImage(image, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = sieve(css(PAINTS[look.paint].flame === 'ice' ? '#37a5cd' : '#e46b26')); q.fillRect(0, 0, k.width, k.height);
+      fx.ghosts.push({ image: k, x: figure.ox, y: figure.oy, t: 0 });
+    }
+    g.drawImage(image, figure.ox, figure.oy);
+    glow.globalCompositeOperation = 'destination-out'; glow.drawImage(image, figure.ox, figure.oy); glow.globalCompositeOperation = 'source-over'; // covers the lights behind, adds its own
+    glow.globalAlpha = 0.4; glow.drawImage(figure.commitGlow(), figure.ox, figure.oy); glow.globalAlpha = 1;
+    for (const l of f.loose) {
+      small.clear(); small.ox = Math.round(l.x) - 34; small.oy = Math.round(l.y) - 34;
+      small.part(l.q.id, l.x, l.y, l.angle, { ramps: paintRamps(look.paint), side: l.side, far: false, wear: Math.max(0.35, wear[l.q.group]), power: 0.1 }, lights);
+      g.drawImage(small.commit(), small.ox, small.oy);
     }
   }
 
-  function drawHangar(state) {
-    const gy = SANDBOX.groundY;
-    ctx.fillStyle = PALETTE.hangar;
-    ctx.fillRect(6, gy - 196, SANDBOX.hangarWidth - 12, 196);
-    ctx.fillStyle = PALETTE.hangarDoor;
-    ctx.fillRect(52, gy - 128, 120, 128);
-    ctx.strokeStyle = '#333850';
-    ctx.lineWidth = 2;
-    for (let i = 1; i < 4; i++) {
-      ctx.beginPath();
-      ctx.moveTo(52, gy - 128 + i * 32);
-      ctx.lineTo(172, gy - 128 + i * 32);
-      ctx.stroke();
+  function drawWorld(state, alpha) {
+    const { kx, ky, w, h } = cam, x0 = kx - 40, x1 = kx + w + 40, L = collectLights(state, fx, city, lamps, look.paint, kx, kx + w), toWorld = q => q.setTransform(1, 0, 0, 1, -kx, -ky), toScreen = q => q.setTransform(1, 0, 0, 1, 0, 0);
+    frames++;
+    toScreen(g);
+    drawBackdrop(g, w, h, kx, ky + h, h - Math.min(116 / cam.scale + 8, h * 0.24) - Math.min(0, ky + h - 74) * 0.12 | 0);
+    // glow: everything that shines. world: walls and street, multiplied by the light map.
+    const glow = layer('glow', w, h), world = layer('world', w, h), { sx, sy } = sun();
+    glow.fillStyle = css('#f2be4c'); disc(glow, sx, sy, 18);
+    toWorld(world); toWorld(glow);
+    drawCity(world, city, x0, x1);
+    const signs = layer('signs', w, h); toWorld(signs);
+    drawHangar(world, signs, x0); drawLamps(world, lamps, x0, x1); drawStreet(world, fx.rubble, stamps, kx, w, ky + h); drawFalling(world, city, state.debris, x0, x1);
+    toScreen(glow); glow.globalCompositeOperation = 'destination-out'; glow.drawImage(world.canvas, 0, 0); glow.globalCompositeOperation = 'source-over'; glow.drawImage(signs.canvas, 0, 0); toWorld(glow);
+    for (const b of city.buildings) {
+      if (!inView(b, x0, x1)) continue;
+      glow.drawImage(b.glow, b.x, b.y);
+      if (b.sign) { world.drawImage(b.sign.board, b.sign.x, b.sign.y); if (b.sign.on) { world.drawImage(b.sign.tubes, b.sign.x, b.sign.y); glow.drawImage(b.sign.tubes, b.sign.x, b.sign.y); } }
     }
-    ctx.fillStyle = (Math.sin(state.time * 2.4) > 0) ? '#ff5a4e' : '#5a2320';
-    ctx.beginPath();
-    ctx.arc(112, gy - 208 + 12, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#8a93a6';
-    ctx.font = 'bold 15px monospace';
-    ctx.fillText('HANGAR', 76, gy - 168);
+    drawLampGlow(glow, lamps, x0, x1);
+    toScreen(g); lightWorld(g, world, w, h, kx, ky, L, city.buildings, glow.canvas);
+    toWorld(g); g.globalCompositeOperation = 'lighter'; drawLampCones(g, lamps, x0, x1); g.globalCompositeOperation = 'source-over';
+    drawClouds(g, fx.clouds, x0, x1, 0);
+    for (const d of fx.ghosts) g.drawImage(d.image, d.x, d.y);
+    for (const e of state.enemies) drawEnemy(g, glow, e, fx.time, (fx.enemyFlash.get(e) || 0) > 0, lightsNear(L, e.x * SCALE / 0.7, (e.y - e.h / 2 - state.grid.groundY) * SCALE / 0.7, ENEMY_LIGHTS), x0, x1);
+    drawMech(state, L, glow, alpha);
+    drawFires(g, fx.fires, fx.time, x0, x1, false); drawShards(g, fx.rubble, x0, x1); drawProjectiles(g, state.projectiles, false);
+    drawClouds(g, fx.clouds, x0, x1, 1); drawClouds(g, fx.clouds, x0, x1, 2); drawParticles(g, fx.particles.list, false); drawFlashes(g, fx.flashes);
+    for (const e of state.enemies) drawEnemyMarks(g, glow, e, fx.time, x0, x1);
+    drawFires(glow, fx.fires, fx.time, x0, x1, true); drawProjectiles(glow, state.projectiles, true); drawClouds(glow, fx.clouds, x0, x1, 2); drawParticles(glow, fx.particles.list, true); drawFlashes(glow, fx.flashes);
+    toScreen(g); bloom(g, glow, w, h);
+    if (look.skeleton) drawSkeleton(g, state.mech.body.view, kx, ky);
+    drawArrow(g, cam, state); drawCrosshair(g, cam, state, fx.time);
   }
 
-  function drawGrid(state) {
-    const grid = state.grid;
-    if (!grid) return;
-    const halfW = viewW / 2 / cam.zoom + CELL;
-    const c0 = Math.max(0, Math.floor((cam.x - halfW) / CELL));
-    const c1 = Math.min(grid.cols - 1, Math.ceil((cam.x + halfW) / CELL));
-    for (let row = 0; row < grid.rows; row++) {
-      const y = cellTopY(grid, row);
-      for (let col = c0; col <= c1; col++) {
-        const i = row * grid.cols + col;
-        const mat = grid.mat[i];
-        if (mat === 0) continue;
-        const x = col * CELL;
-        if (mat === MAT_EXPLOSIVE) {
-          ctx.fillStyle = PALETTE.explosive;
-          ctx.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
-          ctx.fillStyle = PALETTE.explosiveCore;
-          ctx.fillRect(x + 9, y + 9, CELL - 18, CELL - 18);
-        } else {
-          ctx.fillStyle = hash2(col, row) > 0.5 ? PALETTE.frame : PALETTE.frameDark;
-          ctx.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
-          if (row >= 1 && hash2(col * 3, row * 7) < 0.34) {
-            ctx.fillStyle = PALETTE.window;
-            ctx.globalAlpha = 0.75;
-            ctx.fillRect(x + 10, y + 9, 7, 10);
-            ctx.globalAlpha = 1;
-          }
-        }
-        // Damage cracks.
-        const frac = grid.hp[i] / grid.maxHp[i];
-        if (frac < 0.55) {
-          ctx.strokeStyle = `rgba(0,0,0,${0.55 - frac * 0.6})`;
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.moveTo(x + 5, y + 4);
-          ctx.lineTo(x + 14, y + 13);
-          ctx.lineTo(x + 9, y + 23);
-          ctx.moveTo(x + 22, y + 6);
-          ctx.lineTo(x + 15, y + 16);
-          ctx.stroke();
-        }
-      }
-    }
+  // alpha: how far the picture is between the last two simulation steps.
+  function render(state, events, dt, alpha) {
+    if (workshop.open) { workshop.draw(g, cam, state, dt); return; }
+    updateEffects(fx, state, events, dt); breakLamps(lamps, fx.burstLamps.splice(0));
+    updateCamera(cam, state, events, fx.shake.offset, dt);
+    canvas.style.transform = cam.zoom > 1.002 ? `scale(${cam.zoom.toFixed(3)})` : '';
+    drawWorld(state, alpha);
   }
 
-  function drawDecals(state) {
-    ctx.fillStyle = '#241f1a';
-    for (const d of state.decals) {
-      ctx.globalAlpha = 0.55 + d.shade * 0.3;
-      ctx.beginPath();
-      ctx.ellipse(d.x + CELL / 2, d.y + 5, CELL * 0.62, 6, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-  }
-
-  function drawMechPips(state) {
-    const mech = state.mech;
-    if (!mech) return;
-    const keys = ['leftArm', 'torso', 'rightArm', 'legs', 'booster'];
-    for (let i = 0; i < keys.length; i++) {
-      const s = mech.slots[keys[i]];
-      hpBar(ctx, mech.x - 30 + i * 13, mech.y - mech.h - 22, 11, s.hp / s.maxHp, 3.4);
-    }
-  }
-
-  function render(state, events, rdt) {
-    adaptResolution();
-    ctx.setTransform(autoRes.scale, 0, 0, autoRes.scale, 0, 0);
-    updateCamera(cam, state, events, { w: viewW, h: viewH }, rdt);
-    for (const ev of events) handleVfxEvent(vfx, ev);
-    const groundAt = (x, y) => surfaceBelow(state.grid, x, y);
-    updateVfx(vfx, rdt, groundAt);
-    drawBackground();
-    const shX = (Math.random() - 0.5) * cam.shake;
-    const shY = (Math.random() - 0.5) * cam.shake;
-    ctx.save();
-    ctx.translate(viewW / 2, viewH / 2);
-    ctx.scale(cam.zoom, cam.zoom);
-    ctx.translate(-cam.x + shX, -cam.y + shY);
-    // Ground.
-    ctx.fillStyle = PALETTE.ground;
-    ctx.fillRect(-80, SANDBOX.groundY, SANDBOX.worldWidth + 160, 320);
-    ctx.fillStyle = PALETTE.groundLine;
-    ctx.fillRect(-80, SANDBOX.groundY, SANDBOX.worldWidth + 160, 3);
-    drawHangar(state);
-    drawDecals(state);
-    drawGrid(state);
-    // Settled debris is visual only; falling debris are live entities.
-    for (const d of state.debris) {
-      ctx.fillStyle = d.mat === MAT_EXPLOSIVE ? PALETTE.explosive : '#333a58';
-      ctx.fillRect(d.x + 1, d.y + 1, CELL - 2, CELL - 2);
-    }
-    for (const e of state.enemies) {
-      if (e.kind === 'fodder') drawFodder(ctx, state, e);
-      else drawElite(ctx, state, e);
-    }
-    drawMech(ctx, rig, state, events, rdt, groundAt);
-    drawMechPips(state);
-    // Projectiles as short glowing tracers.
-    for (const p of state.projectiles) {
-      if (!p.active) continue;
-      ctx.strokeStyle = p.canClash ? '#ffb347' : '#57f7ff';
-      ctx.lineWidth = p.canClash ? 4 : 3;
-      ctx.shadowColor = ctx.strokeStyle;
-      ctx.shadowBlur = 6;
-      ctx.beginPath();
-      ctx.moveTo(p.x - p.vx * 0.014, p.y - p.vy * 0.014);
-      ctx.lineTo(p.x, p.y);
-      ctx.stroke();
-    }
-    ctx.shadowBlur = 0;
-    drawVfx(ctx, vfx);
-    ctx.restore();
-    // Clash/explosion flash in screen space.
-    if (vfx.flash > 0.02) {
-      ctx.fillStyle = `rgba(255,246,220,${vfx.flash * 0.4})`;
-      ctx.fillRect(0, 0, viewW, viewH);
-    }
-    if (state.defeat) {
-      ctx.fillStyle = 'rgba(30,4,6,0.45)';
-      ctx.fillRect(0, 0, viewW, viewH);
-      ctx.fillStyle = '#ff8a7a';
-      ctx.font = 'bold 34px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('MECH DOWN', viewW / 2, viewH / 2 - 12);
-      ctx.font = '16px monospace';
-      ctx.fillText('press R to restart', viewW / 2, viewH / 2 + 20);
-      ctx.textAlign = 'left';
-    }
-  }
-
-  return { render, screenToWorld, reset };
+  return {
+    render, reset, resize, look, workshop,
+    screenToWorld: (x, y) => screenToWorld(cam, x, y),
+    nextZoom() { look.zoom = look.zoom % ZOOMS + 1; resize(); },
+  };
 }

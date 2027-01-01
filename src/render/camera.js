@@ -1,36 +1,38 @@
-// render/camera.js - camera follow, clash zoom and shake. Pure math: no Canvas.
+// render/camera.js - the frame: a small buffer at a whole-number scale that follows the mech, leads toward its
+// facing, takes in a nearby elite and zooms on a clash. Pure math in game pixels: no Canvas.
 import { CLASH } from '../data/tuning.js';
-import { SANDBOX } from '../data/waves.js';
+import { clamp, lerp } from './pixel/palette.js';
+import { SCALE } from './pixel/palette.js';
+import { WORLD_PX, pxX, pxY, streetX, streetY } from './space.js';
 
-const SHAKE = { CLASH: 15, MECH_DOWN: 12, EXPLOSION: 9, IMPACT: 8, COLLAPSE: 7, HEAVY_LAND: 5 };
-const STREET_LINE = 0.32;  // the street sits this far below the screen center (82% down)
-const HEADROOM = 0.16;     // a flying mech is held this far above the screen center
+export const ZOOMS = 4;
+export const defaultZoom = viewH => clamp(Math.round(viewH / 430), 1, ZOOMS);
 
-export function createCamera() {
-  return { x: SANDBOX.mechStartX, y: SANDBOX.groundY, lift: 0, zoom: 1, shake: 0, zoomTimer: 0 };
+export function createCamera(body) {
+  return { x: body.pose.mid.x * SCALE + 100, y: null, kx: 0, ky: 0, w: 640, h: 360, scale: 1, zoom: 1, zoomTimer: 0 };
 }
-
-// Reads the state, writes only cam. view: { w, h } in CSS pixels.
-export function updateCamera(cam, state, events, view, rdt) {
-  const mech = state.mech;
-  for (const ev of events) {
-    cam.shake = Math.max(cam.shake, SHAKE[ev.type] || 0);
-    if (ev.type === 'CLASH') cam.zoomTimer = CLASH.zoomTime;
-  }
-  const zoomTarget = cam.zoomTimer > 0 ? CLASH.zoom : 1;
-  cam.zoomTimer -= rdt;
-  cam.zoom += (zoomTarget - cam.zoom) * Math.min(1, rdt * 9);
-  cam.shake = Math.max(0, cam.shake - rdt * 34);
-
-  const halfW = view.w / 2 / cam.zoom;
-  if (mech) cam.x += (mech.x + mech.facing * 46 - cam.x) * Math.min(1, rdt * 5);
-  if (SANDBOX.worldWidth > halfW * 2) cam.x = Math.min(SANDBOX.worldWidth - halfW, Math.max(halfW, cam.x));
-  else cam.x = SANDBOX.worldWidth / 2;
-
-  // Vertically the street is the anchor; lift is added only once the mech climbs out of frame.
-  const viewH = view.h / cam.zoom;
-  const streetY = SANDBOX.groundY - viewH * STREET_LINE;
-  const wanted = mech ? Math.min(0, mech.y - mech.h / 2 + viewH * HEADROOM - streetY) : 0;
-  cam.lift += (wanted - cam.lift) * Math.min(1, rdt * 7);
-  cam.y = streetY + cam.lift;
+// View in CSS pixels; scale = CSS pixels per game pixel.
+export function resizeCamera(cam, viewW, viewH, scale) {
+  cam.viewW = viewW; cam.viewH = viewH; cam.scale = scale; cam.w = Math.ceil(viewW / scale); cam.h = Math.ceil(viewH / scale);
 }
+// kx, ky: top left corner of the frame. The street stays near the bottom edge; the frame only rises with the mech.
+export function updateCamera(cam, state, events, shake, dt) {
+  const body = state.mech.body, a = body.pose.mid, { w, h } = cam;
+  let elite = null, d = Infinity;
+  for (const e of state.enemies) if (e.kind === 'elite' && Math.abs(pxX(e.x) - a.x * SCALE) < d) { elite = e; d = Math.abs(pxX(e.x) - a.x * SCALE); }
+  const together = elite ? 1 - clamp((d - w * 0.62) / (w * 0.25), 0, 1) : 0, margin = Math.min(116 / cam.scale + 14, h * 0.26);
+  const cx = lerp(a.x * SCALE + body.facing * w * 0.14, elite ? (a.x * SCALE + pxX(elite.x)) / 2 : 0, together), cy = Math.min(-(h / 2 - margin), a.y * SCALE + h * 0.10);
+  if (cam.y === null) cam.y = cy;
+  cam.x += (cx - cam.x) * (1 - Math.exp(-4 * dt)); cam.y += (cy - cam.y) * (1 - Math.exp(-(cy < cam.y ? 6 : 7) * dt));
+  cam.x = w >= WORLD_PX ? WORLD_PX / 2 : clamp(cam.x, w / 2, WORLD_PX - w / 2);
+  cam.kx = Math.round(cam.x - w / 2 + shake.x * 0.5); cam.ky = Math.round(cam.y - h / 2 + shake.y * 0.5);
+  for (const e of events) if (e.type === 'CLASH') cam.zoomTimer = CLASH.zoomTime;
+  cam.zoom += ((cam.zoomTimer > 0 ? CLASH.zoom : 1) - cam.zoom) * Math.min(1, dt * 9);
+  cam.zoomTimer -= dt;
+}
+// Screen point -> street pixels. The clash zoom scales the picture around the middle of the view.
+export function screenToWorld(cam, sx, sy) {
+  const x = (sx - cam.viewW / 2) / cam.zoom + cam.viewW / 2, y = (sy - cam.viewH / 2) / cam.zoom + cam.viewH / 2;
+  return { x: streetX(x / cam.scale + cam.kx), y: streetY(y / cam.scale + cam.ky) };
+}
+export const eliteOnScreen = (cam, e) => { const x = pxX(e.x) - cam.kx, y = pxY(e.y - e.h / 2) - cam.ky; return { x, y, visible: x > -10 && x < cam.w + 10 && y > -10 }; };
