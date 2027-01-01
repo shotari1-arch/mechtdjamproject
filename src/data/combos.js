@@ -5,6 +5,7 @@
 //   damage     times the damage of the weapon, cells: times what it does to walls
 //   sweep      the angle of the arm from the aim [rad], negative is up; equal ends make a thrust
 //   reach      how far the arm is pulled in and pushed out, in arm lengths
+//   span       share of the reach of the weapon, 1 unless given
 //   step       how far the machine goes with it [street px]; it stops in front of an enemy
 //   shove, rise  speed of what it hits, along and up [street px/s]. stop: the world stands still when it lands [s]
 //   stun       an elite that is hit loses its turn. quake: the blow ends in the ground
@@ -18,9 +19,9 @@ export const COMBOS = {
     { time: 0.66, next: 0.56, from: 0.4, to: 0.58, damage: 2.1, cells: 2, sweep: [-2.5, 1.3], reach: [-0.2, 0.18], step: 86, shove: 430, rise: 190, stop: 0.11, stun: true, quake: true, lean: [-0.3, 0.46], twist: [-10, 11], sink: [-5, 17], wide: [2, 24] },
   ],
   pike: [
-    { time: 0.38, next: 0.3, from: 0.32, to: 0.56, damage: 1, cells: 1, sweep: [0, 0], reach: [-0.4, 0.42], step: 56, shove: 120, rise: 0, stop: 0.05, lean: [-0.18, 0.2], twist: [-9, 11], sink: [3, 7], wide: [6, 18] },
-    { time: 0.46, next: 0.36, from: 0.34, to: 0.62, damage: 1.1, cells: 1, sweep: [0.75, -0.95], reach: [-0.1, 0.5], step: 40, shove: 200, rise: 120, stop: 0.055, lean: [0.26, -0.18], twist: [9, -9], sink: [9, 2], wide: [12, 16] },
-    { time: 0.74, next: 0.64, from: 0.42, to: 0.6, damage: 2.1, cells: 2.4, sweep: [0, 0], reach: [-0.65, 0.75], step: 150, shove: 520, rise: 140, stop: 0.12, stun: true, lean: [-0.3, 0.3], twist: [-12, 13], sink: [10, 13], wide: [8, 26] },
+    { time: 0.38, next: 0.3, from: 0.32, to: 0.56, damage: 1, cells: 1, sweep: [0, 0], reach: [-0.4, 0.52], step: 56, shove: 120, rise: 0, stop: 0.05, lean: [-0.18, 0.2], twist: [-9, 11], sink: [3, 7], wide: [6, 18] },
+    { time: 0.46, next: 0.36, from: 0.34, to: 0.62, damage: 1.1, cells: 1, span: 0.76, sweep: [0.75, -0.95], reach: [-0.1, 0.86], step: 40, shove: 200, rise: 120, stop: 0.055, lean: [0.26, -0.18], twist: [9, -9], sink: [9, 2], wide: [12, 16] },
+    { time: 0.74, next: 0.64, from: 0.42, to: 0.6, damage: 2.1, cells: 2.4, sweep: [0, 0], reach: [-0.65, 0.8], step: 150, shove: 520, rise: 140, stop: 0.12, stun: true, lean: [-0.3, 0.3], twist: [-12, 13], sink: [10, 13], wide: [8, 26] },
   ],
   fists: [
     { time: 0.24, next: 0.16, from: 0.25, to: 0.6, damage: 1, cells: 1, sweep: [0, 0], reach: [-0.4, 0.3], step: 34, shove: 70, rise: 0, stop: 0.035, arm: 0, lean: [-0.06, 0.3], twist: [-8, 11], sink: [2, 7], wide: [4, 13] },

@@ -136,7 +136,7 @@ export function poseRig(m, V, body, side) {
     else { const { x, y } = at['arm1:hand']; m.tip1 = { x: x + side * Math.cos(f) * m.reach1, y: y - Math.sin(f) * m.reach1 }; }
   });
   if (pike) { // held across the body, leveled at the enemy
-    const { grip, shaft } = pike, hand = pointOf(at['arm0:forearm'], grip, side), r = dirOf(shaft), dir = wreck ? r + spine : r + (wrap(aim - r - Math.PI) + Math.PI) * m.ready, push = wreck ? 0 : d.swing.reach * 105 + 34 * m.ready;
+    const { grip, shaft } = pike, hand = pointOf(at['arm0:forearm'], grip, side), r = dirOf(shaft), dir = wreck ? r + spine : r + (wrap(aim - r - Math.PI) + Math.PI) * m.ready, push = wreck ? 0 : Math.min(126, d.swing.reach * (d.swing.reach > 0 ? 150 : 105) + 34 * m.ready) /* the hand stays on the shaft */;
     set('arm0:hand-pike', { x: hand.x + side * Math.cos(dir) * push, y: hand.y - Math.sin(dir) * push }, dir - r);
     m.tip = pointOf(at['arm0:hand-pike'], shaft, side); m.aim = dir; set('arm0:hand', at['arm0:hand-pike'], dir);
   }

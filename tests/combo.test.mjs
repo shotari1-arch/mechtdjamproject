@@ -5,6 +5,8 @@ import { PARTS } from '../src/data/parts.js';
 import { createEffects, updateEffects } from '../src/render/fx/effects.js';
 import { loadPartImages } from '../src/render/pixel/partImages.js';
 import { SCALE } from '../src/render/pixel/palette.js';
+import { UNIT } from '../src/data/kits.js';
+import { bladeOf, spanOf } from '../src/sim/melee.js';
 import { spawnElite } from '../src/sim/elites.js';
 import { spawnFodder } from '../src/sim/enemies.js';
 import { DT, breakSlot, check, count, run, sandbox } from './helpers.mjs';
@@ -92,4 +94,13 @@ for (const id of FIGHTERS) {
 {
   const s = ready('duelist'); s.input.fireLPressed = true; run(s, 14); const x = s.mech.x; s.input.dashPressed = true; s.input.right = true; run(s, 12);
   check('a dash cuts a blow short', s.mech.x - x > 100 && !s.mech.swing.live);
+}
+for (const id of FIGHTERS) { // what you see is what cuts: no blow lands before the picture of the weapon is there
+  const s = ready(id), fx = createEffects(s, () => 2), play = () => updateEffects(fx, s, run(s, 1), DT), far = [0, 1, 2].map(() => [0, 0]); play(); s.input.fireL = true;
+  for (let i = 0; i < 100; i++) {
+    play(); const w = s.mech.swing, c = fx.cuts.at(-1); if (!w?.live || c?.swing !== w || c.t > 0) continue;
+    far[w.n][0] = Math.max(far[w.n][0], bladeOf(s, s.mech, spanOf(w)).x1 - s.mech.x); far[w.n][1] = Math.max(far[w.n][1], (c.x + Math.cos(c.a) * c.far) * UNIT - s.mech.x);
+  }
+  if (process.env.SHOW) console.log(id, far.map(q => q.map(Math.round).join('/')).join(' '));
+  check(`${id}: the weapon reaches as far as its blows`, far.every(([hits, seen]) => hits > 0 && seen > hits - 14));
 }

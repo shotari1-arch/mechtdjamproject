@@ -28,6 +28,8 @@ export function startSwing(state, mech, weapon) {
   return true;
 }
 
+export const spanOf = ({ weapon, blow }) => weapon.reach * (blow.span || 1);
+
 // The blade in street pixels: from the hand to its point. turn: [rad] off where the arm is now.
 export function bladeOf(state, mech, reach, turn = 0) {
   const hand = mech.body.pose.hand0, { dx, dy } = muzzle(mech.body), x = toStreetX(hand.x), y = toStreetY(state, hand.y), a = turn * mech.facing, c = Math.cos(a), s = Math.sin(a), ex = dx * c - dy * s, ey = dx * s + dy * c;
@@ -57,7 +59,7 @@ function land(state, mech, s, e, x, y, b) {
 }
 
 function cut(state, mech, s, turn) {
-  const { weapon, blow } = s, b = bladeOf(state, mech, weapon.reach, turn), n = Math.ceil(weapon.reach / 6), { grid } = state;
+  const { weapon, blow } = s, reach = spanOf(s), b = bladeOf(state, mech, reach, turn), n = Math.ceil(reach / 6), { grid } = state;
   for (let i = 0; i <= n; i++) {
     const x = b.x0 + (b.x1 - b.x0) * i / n, y = b.y0 + (b.y1 - b.y0) * i / n;
     for (const e of state.enemies) {
@@ -90,5 +92,5 @@ export function updateSwing(state, mech, dt) {
   if (!strikes) return;
   const turn = d.swing.angle - from, n = Math.max(1, Math.ceil(Math.abs(turn) / fine));
   for (let i = 1; i <= n; i++) cut(state, mech, s, turn * i / n);
-  if (p > blow.to && blow.quake) { const b = bladeOf(state, mech, s.weapon.reach); state.events.push({ type: 'QUAKE', x: b.x1, y: Math.min(mech.y, b.y1) }); }
+  if (p > blow.to && blow.quake) { const b = bladeOf(state, mech, spanOf(s)); state.events.push({ type: 'QUAKE', x: b.x1, y: Math.min(mech.y, b.y1) }); }
 }
