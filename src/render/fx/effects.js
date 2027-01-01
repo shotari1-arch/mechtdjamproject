@@ -49,9 +49,10 @@ function tearApart(fx, e, by, part) {
 // A shield that took a blow; a broken one goes out with a bang.
 function shieldLight(fx, at, broken) {
   if (!at) return;
-  spark(fx, ...at, 0, -1, broken ? 16 : 5, broken ? 520 : 340, 6, true);
+  spark(fx, ...at, 0, -1, broken ? 24 : 12, broken ? 620 : 440, 6, true);
+  if (!broken) { flash(fx, ...at, 62, ICE); fx.particles.add({ kind: 'ring', x: at[0], y: at[1], r: 10, grow: 260, life: 0.2, cold: true }); }
   if (!broken) return;
-  flash(fx, ...at, 70, ICE); fx.shake.add(0.2);
+  flash(fx, ...at, 110, ICE); fx.shake.add(0.26);
   fx.particles.add({ kind: 'ring', x: at[0], y: at[1], r: 14, grow: 380, life: 0.24, cold: true });
 }
 
@@ -122,6 +123,7 @@ const HANDLERS = {
   SHIELD_BROKEN(fx, e, x, y, state) {
     if (e.enemy) { lightEnemy(fx, e, x, y, 0); shieldLight(fx, [x, y], true); } else shieldLight(fx, hitSlot(fx, e, state), true);
   },
+  SHIELD_UP(fx, e, x, y) { fx.particles.add({ kind: 'ring', x, y, r: 60, grow: -150, life: 0.34, cold: true }); flash(fx, x, y, 46, ICE); },
   PART_LOST(fx, e, x, y) {
     spark(fx, x, y, 0, -1, 14, 520, 3, isCold(e.by));
     if (e.enemy.kind === 'fodder') breakFodder(fx, e); else tearApart(fx, e, 'crush', e.part);

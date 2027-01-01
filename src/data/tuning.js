@@ -13,6 +13,9 @@ export const CLASH = {
 
 export const BLAST = { delay: 0.08, cellDamage: 90, enemyDamage: 45, radius: 56 };
 
+// The shields of the mech come back once a part has been left alone: a weakened one after `delay`, a broken one after `reboot` [s].
+export const RECHARGE = { delay: 5, reboot: 14, rate: 0.35 }; // rate: share of a full shield per second
+
 export const WRECKS = { limit: 24 }; // on the field at once, both sides together; each one is a picture to draw
 
 export const DIRECTOR = {

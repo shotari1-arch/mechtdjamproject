@@ -10,7 +10,7 @@
 const ELITE = {
   jumpVel: 760, meleeRange: 118, standoff: 70, meleeHeight: 110, meleeMomentum: 12000, telegraphHeight: 100, telegraphTime: 0.45,
   melee: [], ramDamage: 14, chestBlows: 0.2,
-  attackTime: 0.24, attackLunge: 540, recoverTime: 0.45, cooldownTime: 0.55,
+  attackTime: 0.24, attackLunge: 540, recoverTime: 0.3, cooldownTime: 0.3,
   clashPartDamage: 40, launchedImpactDamage: 50,
   skillShare: 0.35, // what the skills of its Core (data/cores.js) do to the mech, as a share of what they do to enemies
 };
@@ -52,7 +52,7 @@ export const ENEMIES = {
     ...ELITE, id: 'gunner', name: 'Gunner', core: 'gunslinger', speed: 92, w: 50, h: 84,
     skillRange: [0, 430], firstSkill: 5,
     telegraphTime: 0.8, lockTime: 0.3, // [s] it takes aim; for the last lockTime the aim no longer follows the mech
-    attackTime: 0.3, recoverTime: 0.5, cooldownTime: 1.1,
+    attackTime: 0.3, recoverTime: 0.4, cooldownTime: 0.7,
     hold: 300, range: 430,             // it backs off when closer than most of hold, comes closer beyond range
     patience: 2,                       // [s] without a clear line before it shoots at whatever is in the way
     // Used in turn. pivot: of the gun, from the feet, facing right; length: from there to the muzzle.

@@ -97,8 +97,10 @@ export function handleAudioEvent(ev) {
     case 'MECH_HIT': // the shield rings, lower as it weakens
       tone(520 + 420 * ev.left, 300 + 240 * ev.left, 0.16, 'triangle', 0.1); noise(0.07, 'highpass', 3000, 0, 0.05);
       break;
+    case 'SHIELD_BROKEN': if (!ev.enemy) { tone(1700, 210, 0.34, 'triangle', 0.16); noise(0.3, 'highpass', 4600, 1500, 0.12); } break;
+    case 'SHIELD_UP': tone(240, 880, 0.32, 'sine', 0.1); tone(480, 1320, 0.28, 'triangle', 0.05); break;
     case 'AMMO': tone(ev.round === 'plasma' ? 420 : 300, ev.round === 'plasma' ? 760 : 180, 0.1, 'square', 0.05); break;
-    case 'PART_BROKEN': tone(1500, 160, 0.3, 'triangle', 0.14); noise(0.25, 'highpass', 4200, 1400, 0.1); // the shield shatters
+    case 'PART_BROKEN': tone(1500, 160, 0.3, 'triangle', 0.14); noise(0.25, 'highpass', 4200, 1400, 0.1);
     // falls through
     case 'PART_LOST':
       tone(300, 75, 0.25, 'square', 0.13);

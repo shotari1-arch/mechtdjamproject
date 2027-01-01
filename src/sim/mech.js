@@ -12,6 +12,7 @@ import { applyKit, createBody, stepBody } from './body/body.js';
 import { dash, setHover } from './body/flight.js';
 import { armReady, fireCannon, fireRockets } from './body/weapons.js';
 import { launchClash } from './clash.js';
+import { rechargeShields } from './mechHurt.js';
 import { createGear } from './cores.js';
 import { releaseDrone } from './drones.js';
 import { startSwing, updateSwing } from './melee.js';
@@ -21,7 +22,7 @@ import { rocketTarget, spawnProjectile } from './projectiles.js';
 const TRIGGERS = [['leftArm', 'fireL'], ['rightArm', 'fireR']]; // slot, input
 const FRAMED = [['leftArm', 'arms', 'arms'], ['rightArm', 'arms', 'arms'], ['leftLeg', 'legs', 'legs'], ['rightLeg', 'legs', 'legs'], ['head', 'head', 'torso'], ['chest', 'chest', 'torso']]; // slot, slot of its part, set of the frame
 
-const makeSlot = part => ({ part, shield: part.shield, maxShield: part.shield, hp: part.hp, maxHp: part.hp, broken: false, weapon: null, buffer: 0 });
+const makeSlot = part => ({ part, shield: part.shield, maxShield: part.shield, hp: part.hp, maxHp: part.hp, broken: false, calm: 0, weapon: null, buffer: 0 });
 
 // What the left arm holds. round: what the gun is loaded with, left: shots before it reloads, reload: [s] until it is full.
 export function mountWeapon(mech, id) {
@@ -146,6 +147,7 @@ export function updateMech(state, dt) {
   if (input.frame) { changeFrame(state, input.frame); input.frame = null; }
   if (!state.defeat) giveOrders(state, mech, input, dt);
   updateSwing(state, mech, dt);
+  rechargeShields(state, dt);
   stepBody(body, dt);
   const edge = WALLS.worldEdge, width = toBodyX(state.grid.worldWidth);
   body.x = Math.max(edge, Math.min(width - edge, body.x));

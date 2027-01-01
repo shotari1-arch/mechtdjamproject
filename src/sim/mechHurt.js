@@ -4,6 +4,7 @@ import { applyHit, freeze, hitTest, knockDown } from './body/hits.js';
 import { airborne } from './body/status.js';
 import { syncMech, toBodyX, toBodyY, toStreetX, toStreetY } from './mechWorld.js';
 import { ENEMIES } from '../data/enemies.js';
+import { RECHARGE } from '../data/tuning.js';
 import { wear } from './parts.js';
 
 export const SLOT_KEYS = ['leftArm', 'rightArm', 'head', 'chest', 'leftLeg', 'rightLeg'];
@@ -52,6 +53,7 @@ export function damageMechSlot(state, slotKey, dmg, impulse = null, wound = { by
   const mech = state.mech;
   if (!mech || state.defeat) return;
   const key = reachedSlot(mech, slotKey), slot = mech.slots[key], body = mech.body, met = wear(slot, dmg);
+  slot.calm = 0;
   const J = impulse && { x: impulse.x / mech.mass, y: impulse.y / mech.mass }, event = { x: mech.x, y: mech.y - mech.h / 2, slot: key, ...wound };
   const shielded = met === 'shield' || met === 'breach';
   state.events.push({ type: 'MECH_HIT', ...event, amount: dmg, heavy: !!J, layer: shielded ? 'shield' : 'armor', left: shielded ? slot.shield / slot.maxShield : slot.hp / slot.maxHp });
@@ -66,6 +68,19 @@ export function damageMechSlot(state, slotKey, dmg, impulse = null, wound = { by
   applyHit(body, J);
   if (airborne(body)) body.vy -= J.y * 0.5;
   freeze(body, 0.045);
+}
+
+// calm: seconds since the last hit on the part.
+export function rechargeShields(state, dt) {
+  const { slots } = state.mech;
+  if (state.defeat) return;
+  for (const key of SLOT_KEYS) {
+    const slot = slots[key], down = slot.shield <= 0;
+    slot.calm += dt;
+    if (slot.broken || slot.shield >= slot.maxShield || slot.calm < (down ? RECHARGE.reboot : RECHARGE.delay)) continue;
+    slot.shield = Math.min(slot.maxShield, slot.shield + slot.maxShield * RECHARGE.rate * dt);
+    if (down) state.events.push({ type: 'SHIELD_UP', ...placeOf(state, key), slot: key });
+  }
 }
 
 // A shot on its way from a to b, in street pixels. Returns whether it hit the mech.

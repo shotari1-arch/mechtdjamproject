@@ -6,7 +6,7 @@ import { airborne } from '../../sim/body/status.js';
 import { groupRamps } from './materials.js';
 import { RAMPS, SCALE, clamp } from './palette.js';
 import { pointOf, poseRig } from './rigPose.js';
-import { drawShield } from './shields.js';
+import { drawField, drawShield } from './shields.js';
 
 export const FIGURE_SIZE = [440, 300]; // of a buffer that holds every machine with its longest weapon
 const LIMB = /^(arm|leg)[01]$/;
@@ -55,7 +55,7 @@ function glowPower(q, body, drive) {
 
 // Draws the mech into the buffer and places the buffer around it.
 // o: { paints: { part: paint, see PAINTED in data/paints.js }, list, motion: see rigPose.js, wear: { group: 0..1 }, missing: Set of part keys,
-//   lights, damage: PartDamage, shields: { slot: see drawShield, with the `groups` it covers }, veil: the buffer for the shields, if not this one }
+//   lights, damage: PartDamage, shields: { slot: see drawShield, with the `groups` it covers }, field: [{ groups, left, rise }], see drawField, veil: the buffer for the shields, if not this one }
 export function drawMechFigure(buffer, V, body, o) {
   const side = body.facing >= 0 ? 1 : -1, drive = body.base === 'wreck' ? null : body.drive, t = body.time; // a wreck has no thrust
   const { paints, motion, damage, veil = buffer } = o, missing = (damage ? damage.missing : o.missing) || new Set(), lights = [...o.lights], ramps = groupRamps(paints), { parts } = body.kit;
@@ -72,14 +72,16 @@ export function drawMechFigure(buffer, V, body, o) {
     const shin = at[`leg${i}:shin`], limb = fit.legs[i].shin, p = pointOf(shin, [limb[0] * 0.7 - 9, limb[1] * 0.7], side);
     if (!missing.has(`leg${i}:shin`)) buffer.flame(p.x, p.y, drive.plumeX * 0.7, 0.6 + drive.plumeY, 22 * drive.power, 3.2, calves, t + i);
   }
-  const drawn = {}, shields = Object.values(o.shields || {});
+  const drawn = {}, shields = Object.values(o.shields || {}), { field = [] } = o;
   for (const p of placed) {
     const { q } = p, gone = missing.has(q.key);
     if (hidden(q, body)) continue;
-    if (shields.length) (drawn[q.group] || (drawn[q.group] = [])).push(buffer.locate(q.id, p.x, p.y, p.angle, { side })); // a shield keeps its shape while the part falls
+    if (shields.length || field.length) (drawn[q.group] || (drawn[q.group] = [])).push(buffer.locate(q.id, p.x, p.y, p.angle, { side })); // a shield keeps its shape while the part falls
     if (!gone) buffer.part(q.id, p.x, p.y, p.angle, { ramps: ramps[q.group], side, crisp: true, wear: o.wear ? o.wear[q.group] : 0, flash: o.flash, power: glowPower(q, body, drive), damage: damage && damage.maps.get(q.key), now: damage && damage.now }, lights);
   }
-  for (const s of shields) drawShield(veil, s.groups.flatMap(k => drawn[k] || []).map(c => ({ ...c, X: c.X + buffer.ox - veil.ox, Y: c.Y + buffer.oy - veil.oy })), s);
+  const cellsOf = groups => groups.flatMap(k => drawn[k] || []).map(c => ({ ...c, X: c.X + buffer.ox - veil.ox, Y: c.Y + buffer.oy - veil.oy }));
+  if (field.length) drawField(veil, field.map(f => ({ ...f, cells: f.left > 0 ? cellsOf(f.groups) : [] })), t);
+  for (const s of shields) drawShield(veil, cellsOf(s.groups), s);
   if (!drive) return;
   if (o.leftArm === 'flamer' && !missing.has('arm0:forearm')) buffer.flame(motion.tip.x, motion.tip.y, side * Math.cos(motion.aim), -Math.sin(motion.aim), 9 + motion.muzzle * 12, 2.6, RAMPS.ember, t); // the pilot flame
   if (o.leftArm === 'jet-gauntlets' && drive.swing.reach > 0.02 && !missing.has('arm0:forearm')) { const e = at['arm0:forearm']; buffer.flame(e.x, e.y, -side * Math.cos(motion.aim), Math.sin(motion.aim), 34, 4.4, colors, t); } // the punch has a jet of its own

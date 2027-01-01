@@ -69,7 +69,7 @@ export function createRenderer(canvas) {
       drawShadow(g, a.x * SCALE, ground * SCALE, 24 * clamp(1 - (ground - a.y) / 130, 0, 1) * body.kit.parts.legs.bulk ** 0.5);
     }
     const f = fx.figure;
-    drawMechFigure(figure, V, body, { paints: look.paints, list: f.list, motion: f.motion, leftArm: f.leftArm, damage: f.damage, shields: f.shields, veil, flash: f.flash > 0, wear, lights });
+    drawMechFigure(figure, V, body, { paints: look.paints, list: f.list, motion: f.motion, leftArm: f.leftArm, damage: f.damage, shields: f.shields, field: state.defeat ? [] : Object.keys(SLOTS).map(k => ({ ...f.field[k], groups: SLOTS[k].groups })), veil, flash: f.flash > 0, wear, lights });
     const image = figure.commit();
     if (body.drive.dash && frames % 4 === 0) {
       const k = makeCanvas(figure.w, figure.h), q = k.getContext('2d');
@@ -128,8 +128,7 @@ export function createRenderer(canvas) {
     drawClouds(g, fx.clouds, x0, x1, 0);
     for (const d of fx.ghosts) g.drawImage(d.image, d.x, d.y);
     for (const bodies of fx.wreckPieces.values()) drawGibs(g, glow, bodies, x0, x1);
-    const shielded = Object.keys(fx.figure.shields).length > 0 || state.enemies.some(e => Object.keys(fx.enemyShields.get(e) || {}).length > 0);
-    if (shielded || !veil) veil = overPicture(veil);
+    veil = overPicture(veil);
     for (const e of state.enemies) {
       const o = { flash: (fx.enemyFlash.get(e) || 0) > 0, lights: lightsNear(L, pxX(e.x), pxY(e.y - e.h / 2), ENEMY_LIGHTS) };
       if (e.kind === 'fodder') drawFodder(g, glow, e, fx.time, { ...o, damage: (fx.fodder.get(e) || {}).damage }, x0, x1);
@@ -139,10 +138,10 @@ export function createRenderer(canvas) {
     drawMech(state, L, glow, alpha); drawDrones(state, L, glow); drawCuts(g, fx.cuts, WEAPON_FIGURES.trail);
     drawFires(g, fx.fires, fx.time, x0, x1, false); drawShards(g, fx.rubble, x0, x1); drawProjectiles(g, state.projectiles, false);
     drawClouds(g, fx.clouds, x0, x1, 1); drawClouds(g, fx.clouds, x0, x1, 2); drawParticles(g, fx.particles.list, false); drawFlashes(g, fx.flashes);
-    if (shielded) g.drawImage(veil.commit(), kx, ky); // over the explosion that hit it, or nobody sees the shield
+    g.drawImage(veil.commit(), kx, ky); // over the explosion that hit it, or nobody sees the shield
     toScreen(g); drawWet(g, w, h, kx, floor); toWorld(g);
     for (const e of state.enemies) drawEnemyMarks(g, glow, e, fx.time, x0, x1);
-    drawFires(glow, fx.fires, fx.time, x0, x1, true); drawCuts(glow, fx.cuts, WEAPON_FIGURES.trail); drawProjectiles(glow, state.projectiles, true); drawClouds(glow, fx.clouds, x0, x1, 2); drawParticles(glow, fx.particles.list, true); drawFlashes(glow, fx.flashes); if (shielded) glow.drawImage(veil.commitGlow(), kx, ky);
+    drawFires(glow, fx.fires, fx.time, x0, x1, true); drawCuts(glow, fx.cuts, WEAPON_FIGURES.trail); drawProjectiles(glow, state.projectiles, true); drawClouds(glow, fx.clouds, x0, x1, 2); drawParticles(glow, fx.particles.list, true); drawFlashes(glow, fx.flashes); glow.drawImage(veil.commitGlow(), kx, ky);
     toScreen(g); bloom(g, glow, w, h); drawFront(g, w, h, kx);
     if (look.skeleton) drawSkeleton(g, pose, kx, ky);
     drawArrow(g, cam, state); drawCrosshair(g, cam, state, fx.time);
