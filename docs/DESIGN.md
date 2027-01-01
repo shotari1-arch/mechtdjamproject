@@ -57,6 +57,24 @@ Parts: 15-16 total (data in `src/data/parts.js`). Arm weapons fit both arm slots
 Corruptions: deterministic modifiers attached to parts dropped by elites - a fixed bonus with a fixed
 price (e.g. +40% damage, the torso takes 4 damage per shot). Never random malfunctions.
 
+### Part damage (proposal, runs in the workshop only)
+
+Every weapon leaves its own mark, and a part breaks where its marks have separated it. Try it: C, then
+"Damage range". Values: `src/data/damage.js`.
+
+| Kind | Mark | Break |
+| --- | --- | --- |
+| Bullets | small black holes with a bright rim, scratches | after 9 hits a ragged tear across the part |
+| Shell | a wide crater with bent metal, soot and cracks | the second hit tears it into about three pieces |
+| Laser | a cut that glows white, yellow, orange, red and stays black | wherever the beam has passed through; it reaches every part in its line |
+| Blast | soot, embers and cracks, also on the neighbors | the second hit shatters the part; nothing stays on the joint |
+| Crush | a dent that bends the outline, folds, flaked paint | the second hit snaps it at the dent |
+
+- The damage of a part is a map in the part's own frame, so it turns with the limb and is lit like the rest.
+- A severed piece falls with everything it carries: a cut forearm takes the gun along. The stump stays and sparks.
+- Visual only. HP and loss of function stay in the simulation.
+- Needed before it enters the fight: damage events must carry the kind, the point and the direction of a hit.
+
 ## 6. Hangar defense - 3 fixed slots
 
 Defense is placed on 3 fixed pads on the hangar (no free placement): turret, gate, drone/mines.

@@ -9,6 +9,7 @@ import { partCell } from './pixel/partImages.js';
 import { SCALE, clamp, css, lerp } from './pixel/palette.js';
 import { layer } from './scene/layers.js';
 import { bloom } from './scene/lighting.js';
+import { createDamageRange } from './damageRange.js';
 
 const STEP = 1 / 60, R = Math.round, C = 66;
 const LABELS = { head: 'head', torso: 'torso', pack: 'thrusters', launcher: 'rockets', arm0: 'gun arm', arm1: 'off arm', leg0: 'near leg', leg1: 'far leg' };
@@ -18,11 +19,11 @@ const SKELETON = [['pelvis', 'mid'], ['mid', 'chest'], ['neck', 'head'], ['hand0
 const FLAT = { surface: () => 0, solid: () => null, hurt: () => false };
 
 export function createWorkshop(look) {
-  const w = { open: false, assembled: false, walking: false, wear: 0, mode: 0, mouse: null, draw, show };
+  const w = { open: false, assembled: false, walking: false, wear: 0, mode: 0, mouse: null, testing: false, range: createDamageRange(look), draw, show };
   const pose = {};
   let body = null, frame = null, list = [], t = 0, rest = 0, mix = 0, buffer = null;
 
-  function show(open) { w.open = open; if (open) { mix = 0; w.assembled = false; t = 0; } }
+  function show(open) { w.open = open; if (open) { mix = 0; w.assembled = false; w.testing = false; t = 0; } }
   function mount(next) {
     if (!body) body = createBody({ kit: next, world: FLAT });
     else applyKit(body, next);
@@ -58,6 +59,13 @@ export function createWorkshop(look) {
     const e = mix * mix * (3 - 2 * mix);
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = css('#111523'); g.fillRect(0, 0, bw, bh); g.fillStyle = css('#272b38');
     for (let y = my % 16; y < bh; y += 16) for (let x = mx % 16; x < bw; x += 16) g.fillRect(x, y, 1, 1);
+    if (w.testing) { // the damage range takes the place of the cells
+      const m = w.mouse, y = bh - Math.max(40, R(190 / cam.scale));
+      g.fillStyle = css('#2c5c6b'); g.fillRect(0, y, bw, 2); g.fillStyle = '#07080f'; g.fillRect(0, y + 2, bw, 3);
+      w.range.aim = m ? { x: m.x / cam.scale - mx, y: m.y / cam.scale - y } : null;
+      w.range.draw(g, cam, state, dt, mx, y);
+      return;
+    }
     const V = viewPose(body, rest / STEP, pose), ox = R(body.x * SCALE) - mx, oy = -my, m = w.mouse;
     const lx = m ? m.x / cam.scale : mx - 90 + Math.sin(t) * 60, ly = m ? m.y / cam.scale : my - 150, lamp = [{ x: lx, y: ly, z: 30, r: 190, power: 1.25, kind: 1 }];
     g.fillStyle = css('#2c5c6b'); g.fillRect(mx - 120, my, 240, 2); g.fillStyle = '#07080f'; g.fillRect(mx - 120, my + 2, 240, 3); g.fillStyle = css('#3f807a');

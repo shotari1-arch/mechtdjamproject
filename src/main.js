@@ -59,7 +59,8 @@ function frame(now) {
   last = now;
   if (state.input.restartPressed) { setup(); bench.refresh(); }
   if (renderer.workshop.open) {
-    renderer.workshop.mouse = pointer.mouse ? pointer : null;
+    renderer.workshop.mouse = pointer.mouse || pointer.down ? pointer : null;
+    renderer.workshop.range.fire = state.input.fireL;
     if (state.input.frame) { changeFrame(state, state.input.frame); state.input.frame = null; } // parts are swapped at once
   } else if (state.hitStop > 0) {
     state.hitStop -= dt; acc = 0;

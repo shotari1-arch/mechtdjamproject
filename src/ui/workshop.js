@@ -1,5 +1,6 @@
 // ui/workshop.js - controls of the parts workshop: pick legs, torso, arms, thrusters and paint.
 import { ARMS, CANNON, LAUNCHER, LEGS, PRESETS, THRUSTERS, TORSOS } from '../data/kits.js';
+import { DAMAGE } from '../data/damage.js';
 import { PAINTS } from '../data/paints.js';
 
 const GROUPS = [['legs', 'Legs', LEGS], ['torso', 'Torso and head', TORSOS], ['arms', 'Arms', ARMS], ['thrusters', 'Thrusters', THRUSTERS], ['paint', 'Paint', PAINTS]];
@@ -29,12 +30,19 @@ export function createWorkshopUi(renderer, getState) {
   const walk = button(actions, '', () => { view.walking = !view.walking; if (view.walking) view.assembled = true; });
   const wear = button(actions, '', () => { view.wear = WEAR[(WEAR.indexOf(view.wear) + 1) % WEAR.length]; });
   const mode = button(actions, '', () => { view.mode = (view.mode + 1) % MODES.length; });
+  const test = button(actions, '', () => { view.testing = !view.testing; });
   button(actions, 'Back to the street', toggle);
+  const weapons = document.createElement('div');
+  weapons.className = 'actions'; weapons.hidden = true; root.append(weapons);
+  for (const id in DAMAGE) buttons.push([button(weapons, DAMAGE[id].name, () => { view.range.weapon = id; }), () => view.range.weapon === id]);
+  button(weapons, 'Repair', view.range.reset);
 
   function refresh() {
     for (const [b, on] of buttons) b.setAttribute('aria-pressed', on());
     build.textContent = view.assembled ? 'Take apart' : 'Assemble'; walk.textContent = view.walking ? 'Stop' : 'Walk';
     wear.textContent = `Wear ${Math.round(view.wear * 100)}%`; mode.textContent = `View: ${MODES[view.mode]}`;
+    test.textContent = view.testing ? 'Leave the range' : 'Damage range'; weapons.hidden = !view.testing;
+    for (const b of [build, walk, wear, mode]) b.hidden = view.testing;
     const f = frame(), parts = [['legs', LEGS], ['torso', TORSOS], ['arms', ARMS], ['thrusters', THRUSTERS]], guns = CANNON.mass + LAUNCHER.mass;
     document.getElementById('build').textContent = `${parts.reduce((sum, [k, set]) => sum + set[f[k]].mass, guns)} t: ` +
       parts.map(([k, set]) => `${k} ${set[f[k]].name} ${set[f[k]].mass}`).join(', ') + `, weapons ${guns}`;
