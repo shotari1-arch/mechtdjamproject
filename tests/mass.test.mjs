@@ -1,5 +1,6 @@
 // tests/mass.test.mjs - the mass of the mounted parts steers speed, dash, recoil and armor.
-import { PRESETS, UNIT } from '../src/data/kits.js';
+import { UNIT } from '../src/data/kits.js';
+import { PRESETS } from './frames.mjs';
 import { PROJECTILES } from '../src/data/projectiles.js';
 import { changeFrame } from '../src/sim/mech.js';
 import { damageMechSlot } from '../src/sim/mechHurt.js';

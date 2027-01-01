@@ -1,4 +1,4 @@
-// render/pixel/palette.js - the 96-color palette, color matching, dithering and noise.
+// render/pixel/palette.js - the 96-color palette of the effects, color matching, dithering and noise.
 // 1 game pixel = 1.25 body units, so a 28 px street cell is a 32 px tile.
 export const SCALE = 0.8; // game pixels per body unit
 export const INK = 0xff0f0807, TAU = Math.PI * 2;
@@ -44,6 +44,7 @@ function nearest(r, g, b) {
 }
 export const rgb = hex => { const n = parseInt(hex.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
 export const abgr = (r, g, b) => ABGR[nearest(r, g, b)];
+export const raw = (r, g, b) => (0xff000000 | Math.round(clamp(b, 0, 255)) << 16 | Math.round(clamp(g, 0, 255)) << 8 | Math.round(clamp(r, 0, 255))) >>> 0; // the color itself
 export const color = hex => abgr(...rgb(hex)); // pixel value of the closest palette color
 const cssCache = {};
 export const css = hex => cssCache[hex] || (cssCache[hex] = '#' + PALETTE[nearest(...rgb(hex))].toString(16).padStart(6, '0'));

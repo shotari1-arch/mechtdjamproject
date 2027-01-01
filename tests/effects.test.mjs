@@ -10,12 +10,12 @@ import { Shake } from '../src/render/fx/shake.js';
 import { DT, block, breakSlot, check, run, sandbox } from './helpers.mjs';
 
 await loadPartImages();
-const setup = (layout = []) => { const s = sandbox(layout); return { s, fx: createEffects(s, () => 2) }; };
+const setup = (layout = []) => { const s = sandbox(layout, 'duelist'); return { s, fx: createEffects(s, () => 2) }; };
 const play = (s, fx, steps) => { for (let i = 0; i < steps; i++) { const ev = run(s, 1); updateEffects(fx, s, ev, DT); } };
 const livePuffs = fx => fx.clouds.t.reduce((n, t, i) => n + (t < fx.clouds.life[i] ? 1 : 0), 0);
 const liveShards = fx => fx.rubble.alive.reduce((a, b) => a + b, 0);
 {
-  const a = setup([block(18, 4, 6)]), b = sandbox([block(18, 4, 6)]);
+  const a = setup([block(18, 4, 6)]), b = sandbox([block(18, 4, 6)], 'duelist');
   for (const s of [a.s, b]) { s.input.right = true; s.input.fireL = s.input.fireR = true; }
   for (let i = 0; i < 200; i++) { updateEffects(a.fx, a.s, run(a.s, 1), DT); run(b, 1); }
   const key = s => JSON.stringify([s.mech.x, s.mech.y, s.mech.energy, [...s.grid.hp]]);
@@ -63,11 +63,11 @@ for (const by of ['shell', 'blast', 'plasma', 'crush', 'claw', 'laser', 'bullet'
   }
   breakSlot(s, 'chest', wound);
   updateEffects(fx, s, s.events.splice(0), DT);
-  check(`${by}: a broken chest costs the whole top`, gone('arm1') && gone('launcher') && !d.missing.has('torso:torso-assault'));
+  check(`${by}: a broken chest costs the whole top`, gone('arm1') && gone('launcher') && !d.missing.has('torso:torso'));
 }
 // --- Elites: every part has its own shield, which lights, bursts and is gone; then the part flies off ---
 for (const id of ['mauler', 'gunner']) {
-  const s = sandbox(); run(s, 30); spawnElite(s, s.mech.x + 300, undefined, id);
+  const s = sandbox([], 'duelist'); run(s, 30); spawnElite(s, s.mech.x + 300, undefined, id);
   const e = s.enemies[0], pictures = [], fx = createEffects(s, () => 2, (enemy, part) => { pictures.push(part); return null; }), shields = () => fx.enemyShields.get(e) || {};
   hurtEnemy(s, e, 5, { by: 'shell', dx: 1, part: e.parts[1] });
   updateEffects(fx, s, s.events.splice(0), DT);

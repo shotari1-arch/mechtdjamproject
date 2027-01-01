@@ -2,7 +2,7 @@
 // that finally separates the part. Coordinates and lengths in game pixels of the part's own frame.
 import { DAMAGE, HEAT } from '../../data/damage.js';
 import { TAU, clamp, noise, smoothNoise } from './palette.js';
-import { HALF, IMAGES } from './partImages.js';
+import { IMAGES } from './partImages.js';
 import { PUSH } from './damageMap.js';
 
 const BRIGHT = 1, INNER = 2, DEEP = 3; // stripped surfaces: bare metal, machinery, darkness
@@ -44,9 +44,10 @@ function tear(map, points, gap = 0.6) {
     else if (noise(k, 3) > 0.45 && !map.bare[k]) map.bare[k] = INNER;
   }));
 }
-const across = (map, u, v, angle, wild, rng) => tear(map, [...jagged(u, v, angle + Math.PI, 60, wild, rng).reverse(), ...jagged(u, v, angle, 60, wild, rng)]);
+const through = map => map.HALF * 1.9; // longer than any way through the part
+const across = (map, u, v, angle, wild, rng) => tear(map, [...jagged(u, v, angle + Math.PI, through(map), wild, rng).reverse(), ...jagged(u, v, angle, through(map), wild, rng)]);
 // The angle that crosses a part the short way.
-const shortWay = map => (/^(thigh|shin|torso|hips|head|thruster)/.test(map.id) ? 0 : Math.PI / 2);
+const shortWay = map => IMAGES[map.id].across ?? (/^(thigh|shin|torso|hips|head|thruster)/.test(map.id) ? 0 : Math.PI / 2);
 
 export const MARKS = {
   bullet(map, { u, v, rng }) {
@@ -148,15 +149,15 @@ export const MARKS = {
 // The last hit. A beam needs no break: it has already gone through.
 export const BREAKS = {
   bullet(map, { u, v, rng }) { across(map, u, v, shortWay(map) + (rng() - 0.5) * 0.5, 1.9, rng); },
-  shell(map, { u, v, rng }) { const a = rng() * TAU; for (let i = 0; i < 3; i++) tear(map, jagged(u, v, a + i / 3 * TAU + (rng() - 0.5) * 0.5, 60, 1.1, rng)); },
+  shell(map, { u, v, rng }) { const a = rng() * TAU; for (let i = 0; i < 3; i++) tear(map, jagged(u, v, a + i / 3 * TAU + (rng() - 0.5) * 0.5, through(map), 1.1, rng)); },
   crush(map, { u, v, x, y, rng }) { across(map, u + x * 2, v + y * 2, shortWay(map) + (rng() - 0.5) * 0.7, 1.3, rng); },
   laser(map, { u, v, rng, now }) {
-    const a = shortWay(map) + (rng() - 0.5) * 0.7, c = Math.cos(a) * 60, s = Math.sin(a) * 60;
+    const a = shortWay(map) + (rng() - 0.5) * 0.7, c = Math.cos(a) * through(map), s = Math.sin(a) * through(map);
     MARKS.laser(map, { u: u + c, v: v + s, from: [u - c, v - s], now });
   },
   plasma(map, { u, v, rng, now }) { // melts a band out of the part
     const a = shortWay(map) + (rng() - 0.5) * 0.4, c = Math.cos(a), s = Math.sin(a), seed = rng() * 99 | 0, span = HEAT.span * 1.5;
-    map.around(u, v, HALF * 1.45, (k, x, y) => {
+    map.around(u, v, map.HALF * 1.45, (k, x, y) => {
       const t = x * c + y * s, w = Math.abs(-x * s + y * c), r = DAMAGE.plasma.melt * 0.5 * (0.45 + 1.1 * smoothNoise(t / 3 + 50, 0, seed));
       if (w < r) map.remove(k);
       else if (w < r + 4) { map.soot[k] = 255; map.warm(k, now + span * (1.1 - (w - r) * 0.2), 1); }
@@ -170,7 +171,7 @@ export const BREAKS = {
       const a = (rng() - 0.5) * edge, b = (rng() - 0.5) * edge;
       if (map.has(a, b) && seeds.every(s => Math.hypot(s[0] - a, s[1] - b) > edge / 7)) seeds.push([a, b]);
     }
-    map.around(0, 0, HALF * 1.45, (k, x, y) => {
+    map.around(0, 0, map.HALF * 1.45, (k, x, y) => {
       let near = 1e9, next = 1e9;
       const wx = x + (smoothNoise(x / 3, y / 3, 7) - 0.5) * 4, wy = y + (smoothNoise(x / 3, y / 3, 8) - 0.5) * 4;
       for (const s of seeds) { const d = Math.hypot(wx - s[0], wy - s[1]); if (d < near) { next = near; near = d; } else if (d < next) next = d; }

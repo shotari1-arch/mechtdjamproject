@@ -3,6 +3,7 @@
 // last armor tears it off with all it carries.
 import { DAMAGE, SHIELD } from '../../data/damage.js';
 import { partList, placeParts } from '../pixel/mechFigure.js';
+import { createMotion, remountMotion, stepMotion } from '../pixel/rigPose.js';
 import { SCALE } from '../pixel/palette.js';
 import { DUST, SMOKE } from './clouds.js';
 import { PartDamage } from './partDamage.js';
@@ -17,7 +18,7 @@ export const SLOTS = {
   head: { groups: ['head'], mark: /^head/, lose: /^head/ },
   chest: { groups: ['torso', 'pack'], mark: /^torso:torso/, lose: /^(head|launcher|arm)/, whole: true },
 };
-const U = 1 / SCALE;
+const U = 1 / SCALE, NEAR = 460; // [px] an enemy this close raises the weapon
 
 // What a PartDamage throws around, from game pixels to the effects, which work in body units.
 export const hostOf = fx => ({
@@ -28,10 +29,13 @@ export const hostOf = fx => ({
 });
 
 export function createFigure(state, fx) {
-  return { frame: state.mech.frame, leftArm: state.mech.leftArm, list: partList(state.mech.frame, state.mech.leftArm), damage: new PartDamage(hostOf(fx)), shields: {}, broke: {}, flash: 0, hits: 0 };
+  return { frame: state.mech.frame, leftArm: state.mech.leftArm, list: partList(state.mech.frame, state.mech.leftArm), motion: createMotion(state.mech.frame, state.mech.leftArm), damage: new PartDamage(hostOf(fx)), shields: {}, broke: {}, flash: 0, hits: 0 };
 }
 
-const placedNow = (figure, body) => placeParts(figure.list, body.pose, body, body.facing >= 0 ? 1 : -1);
+// The end of the painted barrel in body units, unless the arm is still on its way up.
+export function muzzleOf({ motion }, x, y) { const { tip } = motion; return Math.hypot(tip.x * U - x, tip.y * U - y) < 110 ? [tip.x * U, tip.y * U] : [x, y]; }
+
+const placedNow = (figure, body) => placeParts(figure, body.pose, body, body.facing >= 0 ? 1 : -1);
 
 // The part of a slot that takes the blow, and where: { placed, part, x, y }.
 function spotOf(figure, body, slot, dx, dy) {
@@ -70,12 +74,14 @@ export function breakSlot(fx, e, state, quiet = false) {
 // After a swap of frame parts the new ones are clean; what was broken stays broken.
 export function remountFigure(fx, state) {
   const { figure } = fx, { mech } = state;
-  figure.frame = mech.frame; figure.leftArm = mech.leftArm; figure.list = partList(mech.frame, mech.leftArm); figure.damage.reset(); figure.shields = {};
+  figure.frame = mech.frame; figure.leftArm = mech.leftArm; figure.list = partList(mech.frame, mech.leftArm); remountMotion(figure.motion, mech.frame, mech.leftArm); figure.damage.reset(); figure.shields = {};
   for (const slot in SLOTS) if (mech.slots[slot].broken) breakSlot(fx, figure.broke[slot] || { slot, by: 'crush', dx: 1, dy: 0 }, state, true);
 }
 
 export function stepFigure(fx, state, h) {
-  const { figure } = fx, { mid } = state.mech.body.pose, { damage } = figure;
+  const { figure } = fx, { mech } = state, { mid } = mech.body.pose, { damage, motion } = figure;
+  motion.alert = mech.swing != null || state.enemies.some(e => Math.abs(e.x - mech.x) < NEAR); motion.reloading = mech.reload > 0;
+  stepMotion(motion, mech.body, h);
   figure.flash = Math.max(0, figure.flash - h);
   for (const k in figure.shields) {
     const s = figure.shields[k];

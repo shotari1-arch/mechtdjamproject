@@ -64,7 +64,7 @@ const B = (col, w, h, row = 0) => ({ col, row, w, h, hp: 60, explosiveCells: [] 
 {
   const s = createState();
   buildStreet(s);
-  spawnMech(s, undefined, { leftArm: 'arm-cannon' });
+  spawnMech(s, { leftArm: 'arm-cannon' });
   initProjectiles(s);
   spawnInitial(s);
   s.phase = PHASES.COMBAT;
@@ -92,7 +92,7 @@ const B = (col, w, h, row = 0) => ({ col, row, w, h, hp: 60, explosiveCells: [] 
 {
   const s = createState();
   buildStreet(s);
-  spawnMech(s, undefined, { leftArm: 'arm-cannon' });
+  spawnMech(s, { leftArm: 'arm-cannon' });
   initProjectiles(s);
   s.phase = PHASES.COMBAT;
   spawnElite(s, 900);

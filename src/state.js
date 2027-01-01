@@ -13,7 +13,7 @@ export function createInput() {
     left: false, right: false, up: false, down: false,
     dashPressed: false, hoverPressed: false, skillPressed: false, ammoPressed: false, restartPressed: false,
     fireL: false, fireR: false, fireLPressed: false, fireRPressed: false,
-    frame: null, // a new set of frame parts to mount, see PRESETS in data/kits.js
+    frame: null, // a new set of frame parts to mount, see FRAMES in data/kits.js
     mouseX: 0, mouseY: 0, mouseWorldX: 0, mouseWorldY: 0,
   };
 }

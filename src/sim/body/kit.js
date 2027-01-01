@@ -19,8 +19,9 @@ export function assembleKit(spec) {
       arms: { a: [.18, .10], b: [1.25, 1.30], swing: .10 },
       servo: { speed: 5.2 / Math.sqrt(m), accel: 42 / m, dead: .02, ring: .04 },
     },
-    stance: { spine1: .02, spine2: .08, spread: .10 + .02 * legs.bulk, knee: legs.flex },
-    gait: GAIT.map(g => ({ ...g, T: g.T * m ** .22 })),
+    stance: { spine1: .02, spine2: .08, spread: .10 + .02 * legs.bulk, knee: legs.flex, ...(torso.lean !== undefined && { spine1: torso.lean, spine2: torso.lean }), ...(legs.spread !== undefined && { spread: legs.spread }) },
+    gait: GAIT.map(g => ({ ...g, T: g.T * (legs.pace || 1) * m ** .22 })),
+    gun: { x: (torso.mount || [0, 0])[0], y: (torso.mount || [0, 0])[1] + (arms.drop || 0), barrel: arms.barrel ?? .27 }, // where the weapon arm hangs from the chest, and its length past the hand
     tuning: {
       ...BODY_TUNING, gravity: GRAVITY / BODY_HEIGHT,
       jumpCrouch: clamp(.17 * m ** .7, .11, .30), stepTime: .46 * m ** .25,

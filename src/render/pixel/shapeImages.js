@@ -18,5 +18,5 @@ export function shapeImage(shapes, seed) {
       data[o] = 128 + u / R * 120; data[o + 1] = 128 - v / R * 120; data[o + 2] = material + 1; data[o + 3] = d > R - RIM && R > 2 ? tone * 0.7 : tone;
     }
   }
-  return { axis: 'forward', edge, u: cx, v: -cy, data, seed }; // u, v: from the joint to the middle, v up
+  return { axis: 'forward', w: n, h: n, scale: n / edge, edge, area: edge * edge, size: Math.max(64, Math.ceil((Math.hypot(x1 - x0, y1 - y0) + 4) / 2) * 2), turns: 128, u: cx, v: -cy, data, seed }; // u, v: from the joint to the middle, v up
 }

@@ -4,7 +4,7 @@
 import { DAMAGE, PIECES } from '../../data/damage.js';
 import { DamageMap, anchorOf, hullOf, touches } from '../pixel/damageMap.js';
 import { BREAKS, MARKS } from '../pixel/damageMarks.js';
-import { CELL_SIZE, HALF, IMAGES, partCell } from '../pixel/partImages.js';
+import { IMAGES, partCell } from '../pixel/partImages.js';
 import { seededRandom } from '../pixel/palette.js';
 import { createBody, placeItem, stepPieces } from './pieces.js';
 
@@ -12,7 +12,7 @@ import { createBody, placeItem, stepPieces } from './pieces.js';
 const CARRIER = [
   [/^(arm[01]):hand/, '$1:forearm'], [/^arm0:barrel/, 'arm0:cannon'], [/^arm0:cannon/, 'arm0:forearm'], [/^(arm[01]):forearm/, '$1:shoulder'],
   [/^(leg[01]):foot/, '$1:shin'], [/^(leg[01]):shin/, '$1:thigh'], [/^leg[01]:thigh/, 'torso:hips'],
-  [/^(?:arm|leg)[01]:husk/, 'torso:torso'], [/^torso:torso/, 'torso:hips'], [/^(head|pack|launcher|arm[01]:shoulder)/, 'torso:torso'],
+  [/^(?:arm|leg)[01]:husk/, 'torso:torso'], [/^torso:pad/, 'torso:torso'], [/^torso:torso/, 'torso:hips'], [/^(head|pack|launcher|arm[01]:shoulder)/, 'torso:torso'],
 ];
 const carrierOf = key => { for (const [match, to] of CARRIER) if (match.test(key)) return key.replace(match, to).replace(/(:(?:forearm|cannon|shoulder|shin|thigh|hips|torso)).*/, '$1'); return null; };
 const spot = { x: 0, y: 0, angle: 0 }, intact = new Map(); // id -> the map of an undamaged part
@@ -34,8 +34,8 @@ export class PartDamage {
       const p = placed[i];
       if (this.missing.has(p.q.key)) continue;
       const m = this.maps.get(p.q.key), cell = m && (holes || m.broken) ? m.cellAt(p.angle, p.side, this.now) : partCell(p.q.id, p.angle, p.side);
-      const a = Math.round(x) - Math.round(p.x) - cell.dx + HALF, b = Math.round(y) - Math.round(p.y) - cell.dy + HALF;
-      if (a >= 0 && b >= 0 && a < CELL_SIZE && b < CELL_SIZE && cell.px[(b * CELL_SIZE + a) * 6 + 2]) out.push(p);
+      const N = cell.size, a = Math.round(x) - Math.round(p.x) - cell.dx + N / 2, b = Math.round(y) - Math.round(p.y) - cell.dy + N / 2;
+      if (a >= 0 && b >= 0 && a < N && b < N && cell.px[(b * N + a) * 6 + 2]) out.push(p);
     }
     return out;
   }
@@ -64,7 +64,7 @@ export class PartDamage {
     const at = this.facing(p, dx, dy, 0.5);
     this.hit(kind, placed, ...at, dx, dy, { part: p, whole: true });
     const load = placed.filter(c => c === p || (!this.missing.has(c.q.key) && this.carries(p.q.key, c.q.key)));
-    const [cx, cy] = balance(load.map(c => [...center(c), IMAGES[c.q.id].edge ** 2]));
+    const [cx, cy] = balance(load.map(c => [...center(c), IMAGES[c.q.id].area]));
     this.toss(kind, placed, load.map(c => [c, this.maps.get(c.q.key) || null]), [], cx, cy, ...at, dx, dy - 0.4);
   }
 
@@ -110,7 +110,7 @@ export class PartDamage {
     const stays = kind === 'blast' ? null : root; // a blast leaves nothing on the joint
     for (const piece of pieces) {
       if (piece === stays) continue;
-      const load = cargo.get(piece.id), [cx, cy] = balance([[...toWorld(p, piece.u, piece.v), piece.size / 4], ...load.map(c => [...center(c), IMAGES[c.q.id].edge ** 2 * 0.35])]);
+      const load = cargo.get(piece.id), [cx, cy] = balance([[...toWorld(p, piece.u, piece.v), piece.size / 4], ...load.map(c => [...center(c), IMAGES[c.q.id].area * 0.35])]);
       const hull = piece.hull.map(h => { const w = toWorld(p, ...h); return [w[0] - cx, w[1] - cy]; });
       this.toss(kind, placed, [[p, m.only(label, piece.id)], ...load.map(c => [c, this.maps.get(c.q.key) || null])], hull, cx, cy, x, y, dx, dy, p);
     }

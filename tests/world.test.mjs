@@ -2,7 +2,7 @@
 import { ENEMIES } from '../src/data/enemies.js';
 import { SANDBOX } from '../src/data/waves.js';
 import { createState } from '../src/state.js';
-import { PRESETS } from '../src/data/kits.js';
+import { PRESETS } from './frames.mjs';
 import { spawnMech } from '../src/sim/mech.js';
 import { initProjectiles } from '../src/sim/projectiles.js';
 import { CELL, MAT_EXPLOSIVE, buildStreet, damageCell, debrisDamage, isSolid } from '../src/sim/buildings.js';
@@ -97,7 +97,7 @@ const totalHp = s => Object.values(s.mech.slots).reduce((sum, slot) => sum + slo
 // --- The street as cover ---
 { // Nobody fights: fodder may open the first buildings, but the cover outlasts the first two minutes.
   const s = createState();
-  buildStreet(s); spawnMech(s, PRESETS.medium); initProjectiles(s); spawnInitial(s);
+  buildStreet(s); spawnMech(s); initProjectiles(s); spawnInitial(s);
   s.director.eliteTimer = 1e9;
   const before = solidCells(s);
   for (let i = 0; i < 120 * 60; i++) { step(s); for (const k in s.mech.slots) s.mech.slots[k].shield = 999; }

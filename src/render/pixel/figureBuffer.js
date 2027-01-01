@@ -1,8 +1,8 @@
 // render/pixel/figureBuffer.js - the pixel buffer of one figure. Parts and flames write straight into
 // pixels; a second image holds only the glowing ones and feeds the bloom.
 import { BAYER, INK, RAMPS, clamp, color, makeCanvas, noise, smoothNoise } from './palette.js';
-import { GLOW, JOINT, MATERIALS, METAL, STEPS } from './materials.js';
-import { CELL_SIZE, HALF, partCell } from './partImages.js';
+import { CRISP, GLOW, JOINT, MATERIALS, METAL, STEPS } from './materials.js';
+import { partCell } from './partImages.js';
 import { HEAT } from '../../data/damage.js';
 
 const FLASH = 0xffe0f6ff, BURN = [...HEAT.colors, ...HEAT.cold].map(color), HOT = HEAT.colors.length, GLOWING = 4; // from this step on a hot pixel feeds the bloom
@@ -22,21 +22,21 @@ export class FigureBuffer {
   commitGlow() { this.glowG.putImageData(this.glowImage, 0, 0); return this.glowCanvas; }
 
   // Draws a part with its joint at (x, y). o: { ramps, side, far: limb on the far side, wear: 0..1, flash, power: of its lights,
-  // damage: DamageMap, now: time for its hot edges }
+  // damage: DamageMap, now: time for its hot edges, crisp: five flat steps of light, for paints with ramps of their own }
   // lights: [{ x, y, z, r, power, kind: 1 fire | 2 thruster | 3 lamp | 4, 5 neon }]
   part(id, x, y, angle, o, lights) {
     const at = this.locate(id, x, y, angle, o);
-    this.shade(at.cell, CELL_SIZE, at.X, at.Y, o, lights.filter(l => Math.hypot(l.x - x, l.y - y) < l.r + 34));
+    this.shade(at.cell, at.size, at.X, at.Y, o, lights.filter(l => Math.hypot(l.x - x, l.y - y) < l.r + at.size * 0.55));
   }
   // Where part() draws: its cell and the buffer pixel of the cell's corner.
   locate(id, x, y, angle, { damage, side, now }) {
     const cell = damage ? damage.cellAt(angle, side, now) : partCell(id, angle, side);
-    return { cell, size: CELL_SIZE, X: Math.round(x) - this.ox + cell.dx - HALF, Y: Math.round(y) - this.oy + cell.dy - HALF };
+    return { cell, size: cell.size, X: Math.round(x) - this.ox + cell.dx - cell.size / 2, Y: Math.round(y) - this.oy + cell.dy - cell.size / 2 };
   }
 
   // Lights a cell of normals and materials with its corner at buffer pixel (X, Y).
   shade(cell, size, X, Y, o, lights) {
-    const { px: src, outline, burn } = cell, { w, h, px, glow } = this, R = o.ramps, dim = o.far ? 0.56 : 1, { wears } = o;
+    const { px: src, outline, burn } = cell, { w, h, px, glow } = this, R = o.ramps, dim = o.far ? 0.56 : 1, { wears, crisp } = o;
     for (let i = 0; i < outline.length; i += 2) {
       const a = X + outline[i], b = Y + outline[i + 1];
       if (a >= 0 && b >= 0 && a < w && b < h) { px[b * w + a] = INK; glow[b * w + a] = 0; }
@@ -55,7 +55,7 @@ export class FigureBuffer {
         if (scorch) { px[at] = BURN[scorch - 1]; if ((scorch - 1) % HOT + 1 >= GLOWING) glow[at] = px[at]; continue; }
         const threshold = BAYER[(j & 3) << 2 | i & 3];
         if (m === GLOW) {
-          const v = clamp((o.power ?? 1) * 6.4 * (o.far ? 0.7 : 1) + threshold, 0, 7) | 0;
+          const v = clamp((o.power ?? 1) * Math.min(1, src[e + 3] / 170) * 6.4 * (o.far ? 0.7 : 1) + threshold, 0, 7) | 0;
           px[at] = R[GLOW * STEPS + v];
           if (v > 3) glow[at] = R[GLOW * STEPS + 3];
           continue;
@@ -72,6 +72,7 @@ export class FigureBuffer {
         if (shine > 0.93) v += (m === METAL || m === JOINT ? 0.34 : 0.14) * (shine - 0.93) * 14 * dim;
         if (edge & 1) v += 0.17 * dim;
         if (edge & 2) v -= 0.09;
+        if (crisp) v = (0.2 + 0.08 * ny + 0.86 * (d > 0 ? d : 0)) * Math.min(1.36, tone) + (shine > 0.93 ? (m === METAL ? 1.6 : 0.5) * (shine - 0.93) * tone : 0) + (edge & 1 ? 0.24 : 0);
         let warm = 0, kind = 1;
         for (const l of lights) {
           const lx = l.x - (a + this.ox), ly = (b + this.oy) - l.y, dist = Math.sqrt(lx * lx + ly * ly + l.z * l.z), fade = 1 - dist / l.r;
@@ -82,7 +83,7 @@ export class FigureBuffer {
           v += s * (0.35 + 0.65 * tone);
           if (s > warm) { warm = s; kind = l.kind; }
         }
-        const step = v * 6.7 + threshold * 0.56 + 0.10, n = step < 0 ? 0 : step > 7 ? 7 : step | 0;
+        const step = crisp ? v * 4 + 0.5 + (threshold - 0.5) * 0.35 : v * 6.7 + threshold * 0.56 + 0.10, n = crisp ? CRISP[step < 0 ? 0 : step > 4 ? 4 : step | 0] : step < 0 ? 0 : step > 7 ? 7 : step | 0;
         px[at] = hot ? RAMPS.ember[2] : R[((warm > 0.13 + threshold * 0.16 ? kind : 0) * MATERIALS + m) * STEPS + n];
       }
     }

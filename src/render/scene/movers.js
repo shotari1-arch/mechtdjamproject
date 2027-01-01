@@ -6,6 +6,7 @@ import { FigureBuffer } from '../pixel/figureBuffer.js';
 import { cloudSprite, rubbleSprite } from '../pixel/sprites.js';
 import { pxX, pxY } from '../space.js';
 
+const IN_BARREL = 0.035; // [s] a shot of the mech is still inside the painted barrel
 const R = Math.round, center = (g, k, x, y) => g.drawImage(k, R(x - k.width / 2), R(y - k.height / 2));
 
 export function drawShards(g, o, x0, x1) {
@@ -29,7 +30,7 @@ export function drawClouds(g, o, x0, x1, layer) {
 
 export function drawProjectiles(g, projectiles, glow) {
   for (const p of projectiles) {
-    if (!p.active) continue;
+    if (!p.active || (!p.hostile && p.t < IN_BARREL)) continue;
     const n = Math.hypot(p.vx, p.vy) || 1, dx = p.vx / n, dy = p.vy / n, x = pxX(p.x), y = pxY(p.y), ray = (a, b, w, c) => line(g, x - dx * a, y - dy * a, x - dx * b, y - dy * b, w, css(c));
     const { rays } = PROJECTILES[p.kind].visual;
     if (rays) { for (const q of rays) ray(...q); continue; }

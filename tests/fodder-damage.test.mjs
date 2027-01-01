@@ -17,7 +17,7 @@ import { DT, block, check, placeMech, run, sandbox } from './helpers.mjs';
 await loadPartImages();
 let baked = 0;
 const bake = b => { baked++; return { pixels: new Uint32Array(4).fill(1), source: new Uint32Array(4).fill(1), glow: null, w: 2, h: 2, x: -1, y: -1, seed: 1, version: 0, from: b }; };
-const setup = (x = 1200, layout = []) => { const s = sandbox(layout); placeMech(s, 400); spawnFodder(s, x); return { s, e: s.enemies[0], fx: createEffects(s, () => 2, null, bake) }; };
+const setup = (x = 1200, layout = []) => { const s = sandbox(layout, 'duelist'); placeMech(s, 400); spawnFodder(s, x); return { s, e: s.enemies[0], fx: createEffects(s, () => 2, null, bake) }; };
 const play = (s, fx, steps) => { for (let i = 0; i < steps; i++) updateEffects(fx, s, run(s, 1), DT); };
 const flush = (s, fx) => updateEffects(fx, s, s.events.splice(0), DT);
 const part = (e, id) => e.parts.find(p => p.id === id);

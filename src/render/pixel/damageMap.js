@@ -3,13 +3,12 @@
 // dented or tilted. cellAt() applies that to the part's rotated image; the normal lighting does the rest.
 // Nothing here needs Canvas. Local coordinates: u along the image, v up, origin in the middle of the image.
 import { HEAT } from '../../data/damage.js';
-import { PART_SPRITES } from '../../data/partSprites.js';
 import { DARK, GLOW, JOINT, METAL } from './materials.js';
 import { TAU, clamp, dither } from './palette.js';
-import { CELL_SIZE, HALF, IMAGES, finishEdges, partCell } from './partImages.js';
+import { IMAGES, bucketOf, finishEdges, partCell } from './partImages.js';
 
-export const MAP = 128, PER_PIXEL = MAP / CELL_SIZE;
-const N = CELL_SIZE, COUNT = MAP * MAP, BUCKETS = 128, HEAT_RATE = 15; // hot parts are redrawn 15 times a second
+export const PER_PIXEL = 2;
+const HEAT_RATE = 15; // hot parts are redrawn 15 times a second
 const LAYERS = { gone: Uint8Array, soot: Uint8Array, bare: Uint8Array, heat: Float32Array, cold: Uint8Array, du: Int8Array, dv: Int8Array, tu: Int8Array, tv: Int8Array };
 export const PUSH = 8; // du, dv: displacement in 1/8 game pixel
 
@@ -18,13 +17,15 @@ const COS = Array.from({ length: 12 }, (_, q) => Math.cos(q / 12 * TAU)), SIN = 
 const nowhere = () => COS.map(() => [-1e9, 0, 0]);
 function stretch(far, u, v) { for (let q = 0; q < 12; q++) { const d = u * COS[q] + v * SIN[q]; if (d > far[q][0]) { far[q][0] = d; far[q][1] = u; far[q][2] = v; } } }
 
+// The square that holds a part: MAP map pixels wide, HALF game pixels from its middle to its edge.
+const fieldOf = id => { const HALF = IMAGES[id].size / 2; return { HALF, MAP: HALF * 2 * PER_PIXEL, COUNT: (HALF * 2 * PER_PIXEL) ** 2 }; };
 const masks = new Map();
 function solidMask(id) { // where the intact part has material
   if (masks.has(id)) return masks.get(id);
-  const { data, edge } = IMAGES[id], n = PART_SPRITES.size, scale = n / edge, out = new Uint8Array(COUNT);
+  const { data, w, h, scale } = IMAGES[id], { HALF, MAP, COUNT } = fieldOf(id), out = new Uint8Array(COUNT);
   for (let b = 0; b < MAP; b++) for (let a = 0; a < MAP; a++) {
-    const x = Math.floor(((a + 0.5) / PER_PIXEL - HALF) * scale + n / 2), y = Math.floor(((b + 0.5) / PER_PIXEL - HALF) * scale + n / 2);
-    if (x >= 0 && y >= 0 && x < n && y < n && data[(y * n + x) * 4 + 2]) out[b * MAP + a] = 1;
+    const x = Math.floor(((a + 0.5) / PER_PIXEL - HALF) * scale + w / 2), y = Math.floor(((b + 0.5) / PER_PIXEL - HALF) * scale + h / 2);
+    if (x >= 0 && y >= 0 && x < w && y < h && data[(y * w + x) * 4 + 2]) out[b * MAP + a] = 1;
   }
   masks.set(id, out);
   return out;
@@ -32,13 +33,13 @@ function solidMask(id) { // where the intact part has material
 
 // Does the intact part have material within r of (u, v)?
 export function touches(id, u, v, r) {
-  const solid = solidMask(id), R = Math.ceil(r * PER_PIXEL), a0 = Math.floor((u + HALF) * PER_PIXEL), b0 = Math.floor((HALF - v) * PER_PIXEL);
+  const solid = solidMask(id), { HALF, MAP } = fieldOf(id), R = Math.ceil(r * PER_PIXEL), a0 = Math.floor((u + HALF) * PER_PIXEL), b0 = Math.floor((HALF - v) * PER_PIXEL);
   for (let b = Math.max(0, b0 - R); b <= Math.min(MAP - 1, b0 + R); b++) for (let a = Math.max(0, a0 - R); a <= Math.min(MAP - 1, a0 + R); a++) if (solid[b * MAP + a]) return true;
   return false;
 }
 // The farthest material in 12 directions; map: its damage, if any.
 export function hullOf(id, map = null) {
-  const solid = solidMask(id), far = nowhere(), has = k => solid[k] && !(map && map.gone[k]);
+  const solid = solidMask(id), { HALF, MAP, COUNT } = fieldOf(id), far = nowhere(), has = k => solid[k] && !(map && map.gone[k]);
   for (let k = 0; k < COUNT; k++) {
     if (!has(k) || (has(k - 1) && has(k + 1) && has(k - MAP) && has(k + MAP))) continue; // only the rim reaches far
     const u = (k % MAP + 0.5) / PER_PIXEL - HALF, v = HALF - ((k / MAP | 0) + 0.5) / PER_PIXEL;
@@ -50,7 +51,7 @@ export function hullOf(id, map = null) {
 const anchors = new Map();
 export function anchorOf(id) {
   if (anchors.has(id)) return anchors.get(id);
-  const solid = solidMask(id), { u, v } = IMAGES[id];
+  const solid = solidMask(id), { u, v } = IMAGES[id], { HALF, MAP, COUNT } = fieldOf(id);
   let best = 1e9, at = [-u, -v];
   for (let k = 0; k < COUNT; k++) {
     if (!solid[k]) continue;
@@ -63,11 +64,12 @@ export function anchorOf(id) {
 
 export class DamageMap {
   constructor(id, from = null) {
-    this.id = id; this.solid = solidMask(id); this.version = this.removed = 0; this.coldAt = from ? from.coldAt : -1; this.hits = from ? { ...from.hits } : {};
-    for (const k in LAYERS) this[k] = from ? from[k].slice() : new LAYERS[k](COUNT);
+    this.id = id; this.solid = solidMask(id); Object.assign(this, fieldOf(id)); this.version = this.removed = 0; this.coldAt = from ? from.coldAt : -1; this.hits = from ? { ...from.hits } : {};
+    for (const k in LAYERS) this[k] = from ? from[k].slice() : new LAYERS[k](this.COUNT);
     this.key = ''; this.broken = false; // broken: a piece is already off
   }
   index(u, v) {
+    const { HALF, MAP } = this;
     const a = Math.floor((u + HALF) * PER_PIXEL), b = Math.floor((HALF - v) * PER_PIXEL);
     return a < 0 || b < 0 || a >= MAP || b >= MAP ? -1 : b * MAP + a;
   }
@@ -75,6 +77,7 @@ export class DamageMap {
 
   // Calls fn(k, x, y, d) for every map pixel within r of (u, v); x, y: offset in game pixels.
   around(u, v, r, fn) {
+    const { HALF, MAP } = this;
     const a0 = Math.max(0, Math.floor((u - r + HALF) * PER_PIXEL)), a1 = Math.min(MAP - 1, Math.ceil((u + r + HALF) * PER_PIXEL));
     const b0 = Math.max(0, Math.floor((HALF - v - r) * PER_PIXEL)), b1 = Math.min(MAP - 1, Math.ceil((HALF - v + r) * PER_PIXEL));
     for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) {
@@ -92,14 +95,14 @@ export class DamageMap {
   // step of every scorched or glowing pixel (0 = none, 1 = black ... HEAT.colors.length = white hot; then the same
   // steps of HEAT.cold).
   cellAt(angle, side, now) {
-    const bucket = ((Math.round(angle / TAU * BUCKETS) % BUCKETS) + BUCKETS) % BUCKETS, hot = now < this.coldAt;
+    const image = IMAGES[this.id], bucket = bucketOf(image, angle), hot = now < this.coldAt;
     const key = bucket + '|' + side + '|' + this.version + '|' + (hot ? now * HEAT_RATE | 0 : '');
-    if (key !== this.key) { this.key = key; this.cell = this.compose(partCell(this.id, angle, side), bucket / BUCKETS * TAU, side, hot ? now : 1e9); }
+    if (key !== this.key) { this.key = key; this.cell = this.compose(partCell(this.id, angle, side), bucket / image.turns * TAU, side, hot ? now : 1e9); }
     return this.cell;
   }
 
   compose(base, angle, side, now) {
-    const c = Math.cos(angle), z = Math.sin(angle), px = new Uint8Array(N * N * 6), burn = new Uint8Array(N * N), src = base.px;
+    const { HALF } = this, N = HALF * 2, c = Math.cos(angle), z = Math.sin(angle), px = new Uint8Array(N * N * 6), burn = new Uint8Array(N * N), src = base.px;
     const box = { x0: Math.max(0, base.x0 - 3), x1: Math.min(N - 1, base.x1 + 3), y0: Math.max(0, base.y0 - 3), y1: Math.min(N - 1, base.y1 + 3) };
     for (let j = box.y0; j <= box.y1; j++) for (let i = box.x0; i <= box.x1; i++) {
       const X = (i + 0.5 - HALF) * side, Y = HALF - j - 0.5, k = this.index(X * c + Y * z, -X * z + Y * c);
@@ -122,13 +125,13 @@ export class DamageMap {
       const h = (this.heat[k] - now) / HEAT.span;
       if (h > 0) burn[at] = (clamp(1 + h * HEAT.colors.length + (t - 0.5) * 0.9, 1, HEAT.colors.length) | 0) + (this.cold[k] ? HEAT.colors.length : 0);
     }
-    return { px, burn, outline: finishEdges(px, box), ...box, dx: base.dx, dy: base.dy };
+    return { px, burn, size: N, outline: finishEdges(px, box, N, N), ...box, dx: base.dx, dy: base.dy };
   }
 
   // Labels connected material. Bits smaller than `chip` map pixels are removed and returned as chips.
   // Returns { label, pieces: [{ id, size, u, v, hull: [[u, v]] }], chips: [{ u, v }] }.
   pieces(chip) {
-    const label = new Int16Array(COUNT), stack = new Int32Array(COUNT), pieces = [], chips = [];
+    const { HALF, MAP, COUNT } = this, label = new Int16Array(COUNT), stack = new Int32Array(COUNT), pieces = [], chips = [];
     let next = 0;
     for (let start = 0; start < COUNT; start++) {
       if (!this.solid[start] || this.gone[start] || label[start]) continue;
@@ -156,8 +159,8 @@ export class DamageMap {
   // A copy that holds only the piece with this label.
   only(label, id) {
     const out = new DamageMap(this.id, this);
-    for (let k = 0; k < COUNT; k++) if (label[k] !== id) out.gone[k] = 1;
+    for (let k = 0; k < this.COUNT; k++) if (label[k] !== id) out.gone[k] = 1;
     return out;
   }
-  keep(label, id) { for (let k = 0; k < COUNT; k++) if (label[k] !== id) this.gone[k] = 1; this.version++; }
+  keep(label, id) { for (let k = 0; k < this.COUNT; k++) if (label[k] !== id) this.gone[k] = 1; this.version++; }
 }

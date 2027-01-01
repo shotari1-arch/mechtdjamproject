@@ -112,9 +112,10 @@ export function solve(body, P, h) {
   for (const i of [0, 1]) solveLeg(body, i, hip(i));
   body.kneeSwap = false;
   trackFeet(body, h);
+  const { gun } = body.kit;
   for (const i of [0, 1]) {
     const so = VI['so' + i], ua = VI['ua' + i], fa = VI['fa' + i], S = J['shoulder' + i], E = J['elbow' + i];
-    put(S, J.chest.x + V[so] * H * t + (i ? -1 : 1) * depth * L.shoulderHalf, J.chest.y + V[so + 1] * H);
+    put(S, J.chest.x + V[so] * H * t + (i ? -1 : 1) * depth * L.shoulderHalf + (i ? 0 : gun.x * H * t), J.chest.y + V[so + 1] * H + (i ? 0 : gun.y * H));
     put(E, S.x + V[ua] * L.upperArm * t, S.y + V[ua + 1] * L.upperArm);
     put(J['hand' + i], E.x + V[fa] * L.foreArm * t, E.y + V[fa + 1] * L.foreArm);
   }
@@ -164,7 +165,7 @@ function aimCannon(body, h) {
   const hx = lerp(hand.x, r.end.x, w) - E.x, hy = lerp(hand.y, r.end.y, w) - E.y;
   const keep = Math.min(1, L.foreArm * Math.max(.2, Math.abs(t)) / (Math.hypot(hx, hy) || 1)); // the bone keeps its length while blending
   if (w > .98) put(hand, r.end.x, r.end.y); else put(hand, E.x + hx * keep, E.y + hy * keep);
-  const lx = lerp(hx, dx * 40, w), ly = lerp(hy, dy * 40, w), n = Math.hypot(lx, ly) || 1, barrel = .27 * H;
+  const lx = lerp(hx, dx * 40, w), ly = lerp(hy, dy * 40, w), n = Math.hypot(lx, ly) || 1, barrel = body.kit.gun.barrel * H;
   put(J.tip, hand.x + lx / n * barrel, hand.y + ly / n * barrel);
 }
 

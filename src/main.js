@@ -2,7 +2,6 @@
 // Contract: sim/ never touches DOM or Canvas; render/ and ui/ only read state and state.events.
 import { createState, PHASES } from './state.js';
 import { FIXED_DT, MAX_DT, advance } from './loop.js';
-import { PRESETS } from './data/kits.js';
 import { buildStreet } from './sim/buildings.js';
 import { FIRST_CORE } from './data/cores.js';
 import { changeFrame, mountWeapon, spawnMech } from './sim/mech.js';
@@ -24,12 +23,11 @@ await Promise.all([loadPartImages(), document.fonts.load(FONT).catch(() => {})])
 warmSprites(BLAST_POOLS);
 
 const renderer = createRenderer(canvas);
-let state = null, loadout = { core: FIRST_CORE };
+let state = null, loadout = { core: FIRST_CORE }; // frame: a build from the workshop in place of the machine of the Core
 function setup() {
-  const frame = state ? state.mech.frame : PRESETS.medium; // a restart keeps the build, the Core, held keys and the mouse
-  state = createState(state ? state.input : null);
+  state = createState(state ? state.input : null); // a restart keeps the build, the Core, held keys and the mouse
   buildStreet(state);
-  spawnMech(state, frame, loadout);
+  spawnMech(state, loadout);
   initProjectiles(state);
   spawnInitial(state);
   state.phase = PHASES.COMBAT;
@@ -48,9 +46,6 @@ const pointer = createInput(canvas, () => state, {
   KeyH: () => document.getElementById('help').classList.toggle('hidden'),
   KeyT: () => { pointer.autoAim = !pointer.autoAim; showToggles(); },
   KeyB: () => { renderer.look.skeleton = !renderer.look.skeleton; showToggles(); },
-  Digit1: () => bench.setFrame(PRESETS.light),
-  Digit2: () => bench.setFrame(PRESETS.medium),
-  Digit3: () => bench.setFrame(PRESETS.heavy),
 });
 function showToggles() {
   for (const [key, on] of [['KeyT', pointer.autoAim], ['KeyB', renderer.look.skeleton]]) document.querySelector(`[data-key="${key}"]`).setAttribute('aria-pressed', on);
@@ -69,7 +64,7 @@ function frame(now) {
   else if (renderer.workshop.open) {
     renderer.workshop.mouse = pointer.mouse || pointer.down ? pointer : null;
     renderer.workshop.range.fire = state.input.fireL;
-    if (state.input.frame) { changeFrame(state, state.input.frame); state.input.frame = null; } // parts are swapped at once
+    if (state.input.frame) { loadout = { ...loadout, frame: state.input.frame }; changeFrame(state, state.input.frame); state.input.frame = null; } // parts are swapped at once
   } else if (state.hitStop > 0) {
     state.hitStop -= dt; acc = 0;
   } else {

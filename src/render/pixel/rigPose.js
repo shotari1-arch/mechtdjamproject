@@ -1,0 +1,145 @@
+// render/pixel/rigPose.js - moves a painted machine with the skeleton of the mech body. Directions come from the
+// simulation, lengths and joints from the picture (data/rigs.js): what the skeleton does away from its resting pose is
+// added to the painted one, so every part keeps its proportions. Game pixels. Only reads the body; no Canvas.
+import { RIGS } from '../../data/rigs.js';
+import { REACH, figureOf } from '../../data/weaponFigures.js';
+import { createBody, viewPose } from '../../sim/body/body.js';
+import { solveTwoBone } from '../../sim/body/ik.js';
+import { SCALE, clamp, lerp } from './palette.js';
+
+const FLAT = { surface: () => 0, solid: () => null, hurt: () => false };
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), lift = a => wrap(a - 0.7) + 0.7 /* a hanging arm goes up the front */, dirOf = v => Math.atan2(-v[1], v[0]), sub = (a, b) => [a[0] - b[0], a[1] - b[1]], pt = v => ({ x: v[0], y: v[1] });
+// How much of the painted straddle a machine keeps while it walks; how far the arms follow the aim at rest and in a fight.
+const WALK = { gunslinger: 0.88, incendiary: 0.86, turbine: 0.86, grasshopper: 0.85 }, LIGHT_WALK = 0.58, FREE_ARM = 0.2, RELAXED = 0.22, LOW = 0.08;
+// Two guns: both point ahead, also at rest. [weight of the aim at rest and in a fight, of the lead arm; the same of the other]
+const GUNS = { gunslinger: [0.62, 1, 0.55, 0.9] };
+const HOLD = { gunslinger: 0.5, incendiary: 0.45 }; // where along a painted gun another weapon is held
+const OPEN = { incendiary: 0.42 }; // [rad] a shield arm is held away from the body
+const ALERT = 1.4, RELOAD_TILT = 0.55; // [s] the weapon stays up after a shot; [rad] it points up while it reloads
+
+// Where a point of a part lies after the part turned: at { x, y, a }, v in the painted pose.
+export const pointOf = (at, v, side) => { const c = Math.cos(at.a), s = Math.sin(at.a); return { x: at.x + side * (v[0] * c + v[1] * s), y: at.y - v[0] * s + v[1] * c }; };
+
+const fits = new Map();
+// The machine of a frame: limbs measured in the pictures of its legs, torso and arms, and its skeleton at rest.
+function fitOf(frame) {
+  const key = [frame.legs, frame.torso, frame.arms].join();
+  if (fits.has(key)) return fits.get(key);
+  const L = RIGS[frame.legs], T = RIGS[frame.torso], A = RIGS[frame.arms], J = T.joints;
+  const legs = [0, 1].map(i => {
+    const q = L.joints, hip = J['hip' + i], from = k => sub(q[k], q['hip' + i]), at = k => [hip[0] + from(k)[0], hip[1] + from(k)[1]];
+    const knee = at('k' + i), ankle = at('a' + i), hock = q['j' + i] ? at('j' + i) : null, end = hock || ankle, thigh = sub(knee, hip), shin = sub(end, knee), l1 = Math.hypot(...thigh), l2 = Math.hypot(...shin);
+    const miss = bend => { const m = solveTwoBone(pt(hip), pt(end), l1, l2, bend).mid; return Math.hypot(m.x - knee[0], m.y - knee[1]); };
+    return { hip, ankle, thigh, shin, l1, l2, last: hock && sub(ankle, hock), bend: miss(1) < miss(-1) ? 1 : -1, reach: hock ? 1e3 : l1 + l2 };
+  });
+  const arms = [0, 1].map(i => { const q = A.joints; return { shoulder: J['s' + i], upper: sub(q['e' + i], q['s' + i]), fore: sub(q['h' + i], q['e' + i]) }; });
+  const fit = { legs, arms, torso: T, chest: J.chest, neck: J.neck, floor: L.floor + (J.hip0[1] + J.hip1[1] - L.joints.hip0[1] - L.joints.hip1[1]) / 2, walk: WALK[frame.legs] || LIGHT_WALK, guns: GUNS[frame.arms] || [RELAXED, 1, LOW, FREE_ARM], twin: !!GUNS[frame.arms], open: OPEN[frame.arms] || 0, hold: HOLD[frame.arms] || 1 };
+  const body = createBody({ kit: frame, world: FLAT }), V = viewPose(body, 1, {}), a = (p, q) => Math.atan2(-(V[q].y - V[p].y), V[q].x - V[p].x);
+  fit.pike = A.joints.pt && { grip: sub(A.joints.g, A.joints.e0), shaft: sub(A.joints.pt, A.joints.g) };
+  fit.rest = { foot: [0, 1].map(i => (V['ankle' + i].x - body.x) * SCALE), ankle: V.ankle0.y * SCALE, pelvis: V.pelvis.y * SCALE, spine: a('pelvis', 'chest'), arm: a('shoulder1', 'elbow1') };
+  fits.set(key, fit);
+  return fit;
+}
+
+// held: the weapon is not part of the painted arm. reach: how far it goes past the hand.
+function grip(frame, leftArm) { const [behind, front] = figureOf(leftArm, frame.arms); return { held: front.length > 0, reach: Math.max(0, ...behind.map(id => REACH[id] || 0)) }; }
+
+// What a figure remembers from step to step. alert: an enemy is near, reloading: the weapon of the left arm is; both set from outside.
+export function createMotion(frame, leftArm) {
+  return { fit: fitOf(frame), pike: leftArm === 'pike', ...grip(frame, leftArm), t: 0, sway: 0, drop: 0, stance: [1, 1], ready: 0, shot: 9, muzzle: 0, reload: 0, lastCd: 0, lastV: 0, tails: [{ a: -0.2, v: 0 }, { a: -0.2, v: 0 }], alert: false, reloading: false, at: {}, feet: [pt([0, 0]), pt([0, 0])], tip: pt([0, 0]), aim: 0 };
+}
+export function remountMotion(motion, frame, leftArm) { motion.fit = fitOf(frame); motion.pike = leftArm === 'pike'; Object.assign(motion, grip(frame, leftArm)); motion.at = {}; }
+
+const walking = body => clamp(Math.abs(body.moveV) / (body.kit.walk * body.H), 0, 1);
+
+// One fixed step of everything that lags behind the skeleton: weight on the feet, readiness of the weapon, cloak and pods.
+export function stepMotion(m, body, h) {
+  const { fit } = m, { feet, drive: d } = body, side = body.facing >= 0 ? 1 : -1, ease = r => 1 - Math.exp(-r * h), air = body.phaseName === 'air', speed = walking(body);
+  const heavy = clamp(body.kit.massRatio - 0.75, 0, 0.7), loads = feet.map(f => (f.state === 'plant' ? f.load : 0)), sum = loads[0] + loads[1];
+  m.t += h;
+  const over = sum > 0.05 && !air ? (loads[0] * fit.legs[0].ankle[0] + loads[1] * fit.legs[1].ankle[0]) / sum : 0;
+  m.sway += (over * speed * (0.1 + 0.17 * heavy) - m.sway) * ease(9);
+  feet.forEach((f, i) => { if (air || f.state === 'swing' || speed < 0.05) m.stance[i] += (lerp(1, fit.walk, d.dash ? 1 : speed) - m.stance[i]) * ease(7); });
+  const { pelvis, ankles } = footing(m, body.pose, body, side);
+  let need = 0;
+  if (!air && body.base !== 'wreck') fit.legs.forEach((l, i) => { // the hips come down when a leg would not reach
+    if (!body.legs[i]) return;
+    const dx = ankles[i].x - pelvis.x - side * l.hip[0], r = l.reach * 0.995;
+    need = Math.max(need, (ankles[i].y - pelvis.y - l.hip[1] - Math.sqrt(Math.max(1, r * r - dx * dx))) * (feet[i].state === 'plant' ? 1 : 0.35));
+  });
+  m.drop += (clamp(need, 0, fit.floor * 0.2) - m.drop) * ease(need > m.drop ? 30 : 10);
+  const fired = d.cannonCd > m.lastCd + 1e-6;
+  m.lastCd = d.cannonCd; m.shot = fired ? 0 : m.shot + h; m.muzzle = fired ? 1 : Math.max(0, m.muzzle - h * 8);
+  m.ready += ((m.shot < ALERT || m.alert ? 1 : 0) - m.ready) * ease(m.shot < 0.1 ? 40 : 6);
+  m.reload += ((m.reloading ? 1 : 0) - m.reload) * ease(9);
+  const v = body.moveV * SCALE, acc = clamp((v - m.lastV) / h, -2000, 2000);
+  m.lastV = v;
+  m.tails.forEach((p, i) => { // cloth and thin plates trail behind
+    const pull = clamp(-v * side * 0.0026 - acc * side * 0.0002 - (d.dash ? 0.5 : 0), -0.9, 0.35) - 0.1 - i * 0.13 + 0.06 * Math.sin(m.t * 1.5 + i * 1.3);
+    p.v += ((pull - p.a) * (74 - i * 9) - p.v * 6.2) * h; p.a += p.v * h;
+  });
+}
+
+// The hips and the ankles of the figure, before the hips give way.
+function footing(m, V, body, side) {
+  const { fit } = m, { rest } = fit, wreck = body.base === 'wreck', seated = !body.legs[0] && !body.legs[1];
+  const pelvis = { x: V.pelvis.x * SCALE + side * m.sway, y: wreck ? V.pelvis.y * SCALE : V.pelvis.y * SCALE - rest.pelvis - fit.floor };
+  if (wreck || seated) pelvis.y = Math.min(pelvis.y, body.groundY * SCALE - 15); // the hips are thicker than the joint
+  const ankles = fit.legs.map((l, i) => ({ x: V['ankle' + i].x * SCALE + side * (lerp(l.hip[0], l.ankle[0], m.stance[i]) - rest.foot[i]), y: V['ankle' + i].y * SCALE - rest.ankle + l.ankle[1] - fit.floor }));
+  return { pelvis, ankles };
+}
+
+// Writes the joint and the turn { x, y, a } of every part into m.at, for pose V (body units).
+export function poseRig(m, V, body, side) {
+  const { fit, at } = m, { rest, torso } = fit, pike = m.pike && fit.pike, d = body.drive, wreck = body.base === 'wreck';
+  const ang = (p, q) => Math.atan2(-(V[q].y - V[p].y), side * (V[q].x - V[p].x)), set = (k, p, a) => { at[k] = { x: p.x, y: p.y, a }; }, hang = (k, a) => set(k, pointOf(trunk, torso.parts[k], side), a);
+  const { pelvis: P, ankles } = footing(m, V, body, side), spine = wrap(ang('pelvis', 'chest') - rest.spine);
+  if (!wreck) P.y += m.drop;
+  const trunk = { ...P, a: spine }, aim = -((d.aimAngle || 0) + d.swing.angle) + m.reload * RELOAD_TILT;
+  set('torso:torso', P, spine); set('torso:hips', P, spine * 0.4); set('pack:pack', P, spine + Math.sin(m.t * 2.1) * 0.006);
+  set('head:head', pointOf(trunk, fit.neck, side), wreck ? wrap(ang('neck', 'head') - Math.PI / 2) : spine * 0.5 + clamp(aim * 0.3, -0.22, 0.25));
+  const stroll = clamp(wrap(ang('shoulder1', 'elbow1') - rest.arm), -0.5, 0.5), kick = Math.max(0, d.kick) * 7;
+  fit.arms.forEach((arm, i) => { // relaxed as painted, raised while the machine fights
+    const S = pointOf(trunk, arm.shoulder, side), lead = i === 0, both = lead || fit.twin;
+    const [low, high] = fit.guns.slice(i * 2), w = pike ? 0 : lerp(low, high, m.ready), swing = stroll * (lead ? -1 : 1) * (1 - w * 0.8) * (pike ? 0.3 : 1);
+    let a = lift(aim - dirOf(arm.upper)) * 0.42 * w + swing + spine * 0.6, c = lift(aim - dirOf(arm.fore)) * w + swing * 1.2 + spine * 0.4 * (1 - w) + (pike && lead ? m.muzzle * 0.5 : 0);
+    if (!lead) { a -= fit.open; c -= fit.open; }
+    if (wreck) { a = wrap(ang('shoulder' + i, 'elbow' + i) - dirOf(arm.upper)); c = wrap(ang('elbow' + i, 'hand' + i) - dirOf(arm.fore)); }
+    const f = dirOf(arm.fore) + c, push = both ? kick - (lead ? d.swing.reach * Math.hypot(...arm.fore) * 1.6 : 0) : 0, ux = Math.cos(f) * push, uy = -Math.sin(f) * push;
+    const E = pointOf({ ...S, a }, arm.upper, side), hand = { x: E.x - side * ux, y: E.y - uy, a: c };
+    set(`arm${i}:shoulder`, { x: S.x - side * ux * 0.3, y: S.y - uy * 0.3 }, a); at[`arm${i}:forearm`] = hand;
+    if (torso.parts['torso:pad' + i]) set('torso:pad' + i, S, spine + a * 0.18);
+    set(`arm${i}:hand`, pointOf(hand, arm.fore.map(v => v * (lead && m.held ? fit.hold : 1)), side), f);
+    if (lead) { const { x, y } = at['arm0:hand']; m.tip = { x: x + side * Math.cos(f) * m.reach, y: y - Math.sin(f) * m.reach }; m.aim = f; }
+  });
+  if (pike) { // held across the body, leveled at the enemy
+    const { grip, shaft } = pike, hand = pointOf(at['arm0:forearm'], grip, side), r = dirOf(shaft), dir = wreck ? r + spine : r + (wrap(aim - r - Math.PI) + Math.PI) * m.ready, push = wreck ? 0 : d.swing.reach * 110 + 34 * m.ready;
+    set('arm0:hand-pike', { x: hand.x + side * Math.cos(dir) * push, y: hand.y - Math.sin(dir) * push }, dir - r);
+    m.tip = pointOf(at['arm0:hand-pike'], shaft, side); m.aim = dir; set('arm0:hand', at['arm0:hand-pike'], dir);
+  }
+  fit.legs.forEach((l, i) => legPose(m, V, body, side, i, l, pointOf({ ...P, a: spine * 0.4 }, l.hip, side), ankles[i], ang));
+  for (const i of [0, 1]) {
+    const wind = clamp(m.tails[i].a + 0.2, -0.42, 0.12), lag = m.tails[i].a + 0.2, pod = 'pack:pod' + i;
+    for (const [k, gain] of [['pack:cloak' + i, 0.55], ['pack:wing' + i, 0.3]]) if (torso.parts[k]) hang(k, spine + wind * gain + 0.12 * m.muzzle);
+    if (!torso.parts[pod]) continue;
+    if (torso.jets.length > 1) hang(pod, spine - clamp(d.plumeX * side * d.power, -1, 1) * 0.5 + Math.sin(m.t * 1.7 + i) * 0.02); // they steer the jets
+    else { const t = m.t * 2.2 + i * 2; hang(pod, Math.sin(t * 0.7) * 0.05 + lag * 0.2); if (!wreck) { at[pod].x += side * (clamp(lag * 16, -9, 5) + (i ? -9 : 9)); at[pod].y += Math.sin(t) * 3 - 9; } } // they hover
+  }
+  return at;
+}
+
+// The foot stands where the body put it, moved by the painted straddle; the knee bends the painted way.
+function legPose(m, V, body, side, i, l, hip, goal, ang) {
+  const { at } = m, set = (k, p, a) => { at[`leg${i}:${k}`] = { x: p.x, y: p.y, a }; }, turn = (p, q, v) => wrap(Math.atan2(-(q.y - p.y), side * (q.x - p.x)) - dirOf(v));
+  const footTurn = clamp(ang('heel' + i, 'toe' + i), -0.7, 0.7);
+  if (body.base === 'wreck') {
+    const a = wrap(ang('hip' + i, 'knee' + i) - dirOf(l.thigh)), c = wrap(ang('knee' + i, 'ankle' + i) - dirOf(l.shin)), knee = pointOf({ ...hip, a }, l.thigh, side), end = pointOf({ ...knee, a: c }, l.shin, side);
+    set('thigh', hip, a); set('shin', knee, c); set('foot', end, c); m.feet[i] = end;
+    return;
+  }
+  let lower = 0, target = goal;
+  if (l.last) { lower = clamp(side * (goal.x - hip.x - side * (l.ankle[0] - l.hip[0])) * 0.006, -0.45, 0.45); const k = pointOf({ x: 0, y: 0, a: lower }, l.last, side); target = { x: goal.x - k.x, y: goal.y - k.y }; }
+  const q = solveTwoBone(hip, target, l.l1, l.l2, l.bend * side);
+  set('thigh', hip, turn(hip, q.mid, l.thigh)); set('shin', q.mid, turn(q.mid, q.end, l.shin)); set('foot', q.end, l.last ? lower : footTurn);
+  m.feet[i] = l.last ? pointOf({ ...q.end, a: lower }, l.last, side) : q.end;
+}

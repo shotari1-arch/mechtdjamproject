@@ -1,5 +1,5 @@
 // ui/workshop.js - controls of the parts workshop: pick legs, torso, arms, thrusters and paint.
-import { ARMS, CANNON, LAUNCHER, LEGS, PRESETS, THRUSTERS, TORSOS } from '../data/kits.js';
+import { ARMS, CANNON, LAUNCHER, FRAMES, LEGS, THRUSTERS, TORSOS } from '../data/kits.js';
 import { CORES } from '../data/cores.js';
 import { partById } from '../data/parts.js';
 import { DAMAGE } from '../data/damage.js';
@@ -26,6 +26,9 @@ export function createWorkshopUi(renderer, getState, run) {
       buttons.push([button(box, options[id].name, () => setFrame({ ...frame(), [key]: id, name: 'Custom' })), () => frame()[key] === id]);
     }
   }
+  const whole = document.createElement('div'), wholeHead = document.createElement('span');
+  wholeHead.textContent = 'Whole machine'; whole.append(wholeHead); root.append(whole);
+  for (const id in FRAMES) buttons.push([button(whole, FRAMES[id].name, () => setFrame(FRAMES[id])), () => ['legs', 'torso', 'arms', 'thrusters'].every(k => frame()[k] === FRAMES[id][k])]);
   const arm = document.createElement('div'), label = document.createElement('span');
   label.textContent = 'Left arm'; arm.append(label); root.append(arm);
   const mech = () => getState().mech, own = () => CORES[mech().gear.core].weapon;
@@ -69,10 +72,8 @@ export function createWorkshopUi(renderer, getState, run) {
     const f = frame(), parts = [['legs', LEGS], ['torso', TORSOS], ['arms', ARMS], ['thrusters', THRUSTERS]], guns = CANNON.mass + LAUNCHER.mass;
     document.getElementById('build').textContent = `${parts.reduce((sum, [k, set]) => sum + set[f[k]].mass, guns)} t: ` +
       parts.map(([k, set]) => `${k} ${set[f[k]].name} ${set[f[k]].mass}`).join(', ') + `, weapons ${guns}`;
-    for (const id in PRESETS) document.querySelector(`[data-preset="${id}"]`).setAttribute('aria-pressed', f.name === PRESETS[id].name);
   }
   function toggle() { view.show(!view.open); document.body.classList.toggle('workshop', view.open); renderer.resize(); refresh(); }
-  for (const b of document.querySelectorAll('[data-preset]')) b.addEventListener('click', () => { setFrame(PRESETS[b.dataset.preset]); b.blur(); });
   refresh();
   return { toggle, setFrame, refresh };
 }

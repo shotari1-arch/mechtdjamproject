@@ -12,7 +12,7 @@ import { collectLights, lightsNear } from './lights.js';
 import { drawArrow, drawCrosshair } from './overlay.js';
 import { FigureBuffer } from './pixel/figureBuffer.js';
 import { groupRamps, paintRamps } from './pixel/materials.js';
-import { drawMechFigure } from './pixel/mechFigure.js';
+import { FIGURE_SIZE, drawMechFigure } from './pixel/mechFigure.js';
 import { RAMPS, SCALE, clamp, css, makeCanvas } from './pixel/palette.js';
 import { drawShadow } from './pixel/sprites.js';
 import { createCity, drawCity, drawFalling, inView, tileKind } from './scene/city.js';
@@ -31,7 +31,7 @@ const MECH_LIGHTS = 6, ENEMY_LIGHTS = 3, WORN = 0.4; // WORN: wear of what is le
 
 export function createRenderer(canvas) {
   const g = canvas.getContext('2d', { alpha: false }), look = { paints: { ...DEFAULT_PAINTS }, skeleton: false, zoom: defaultZoom(window.innerHeight) };
-  const figure = new FigureBuffer(272, 244), sieves = {}, pose = {}, workshop = createWorkshop(look), magnify = createMagnifier(canvas);
+  const figure = new FigureBuffer(...FIGURE_SIZE), sieves = {}, pose = {}, workshop = createWorkshop(look), magnify = createMagnifier(canvas);
   let cam = null, fx = null, city = null, lamps = null, stamps = null, frames = 0, pieces = null, veil = null;
 
   function resize() {
@@ -69,7 +69,7 @@ export function createRenderer(canvas) {
       drawShadow(g, a.x * SCALE, ground * SCALE, 24 * clamp(1 - (ground - a.y) / 130, 0, 1) * body.kit.parts.legs.bulk ** 0.5);
     }
     const f = fx.figure;
-    drawMechFigure(figure, V, body, { paints: look.paints, list: f.list, damage: f.damage, shields: f.shields, veil, flash: f.flash > 0, wear, lights });
+    drawMechFigure(figure, V, body, { paints: look.paints, list: f.list, motion: f.motion, leftArm: f.leftArm, damage: f.damage, shields: f.shields, veil, flash: f.flash > 0, wear, lights });
     const image = figure.commit();
     if (body.drive.dash && frames % 4 === 0) {
       const k = makeCanvas(figure.w, figure.h), q = k.getContext('2d');

@@ -7,7 +7,9 @@ import { SANDBOX } from '../src/data/waves.js';
 import { buildStreet, createGrid } from '../src/sim/buildings.js';
 import { spawnMech } from '../src/sim/mech.js';
 import { initProjectiles } from '../src/sim/projectiles.js';
-import { PRESETS, UNIT } from '../src/data/kits.js';
+import { UNIT } from '../src/data/kits.js';
+import { PRESETS } from './frames.mjs';
+import { FRAMES } from '../src/data/kits.js';
 import { teleport } from '../src/sim/body/body.js';
 import { stepOff } from '../src/sim/body/ground.js';
 
@@ -23,12 +25,13 @@ export const block = (col, w, h, row = 0, explosiveCells = []) => ({ col, row, w
 
 // A combat-ready state on a custom street. The director is silenced so that
 // only the enemies a test spawns are present; the mech aims level to the right.
+// preset: a build of frames.mjs, or one of the machines of the game (FRAMES) where the picture matters.
 // loadout: the arm cannon unless a test asks for a Core and the weapon it brings.
 export function sandbox(layout = [], preset = 'medium', loadout = { core: 'duelist', leftArm: 'arm-cannon' }) {
   const s = createState();
   buildStreet(s);
   s.grid = createGrid(SANDBOX.worldWidth, SANDBOX.groundY, layout);
-  spawnMech(s, PRESETS[preset], loadout);
+  spawnMech(s, { ...loadout, frame: PRESETS[preset] || FRAMES[preset] });
   initProjectiles(s);
   s.phase = PHASES.COMBAT;
   s.director.fodderTimer = s.director.eliteTimer = 1e9;

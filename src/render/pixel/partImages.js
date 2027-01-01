@@ -1,58 +1,85 @@
 // render/pixel/partImages.js - part images are buffers of normals and materials, not finished pictures:
 // a part is rotated once per angle bucket and shaded every frame, so lights hit it from the right side.
+import duelist from '../../data/figures/duelist.js';
+import gunslinger from '../../data/figures/gunslinger.js';
+import turbine from '../../data/figures/turbine.js';
+import incendiary from '../../data/figures/incendiary.js';
+import grasshopper from '../../data/figures/grasshopper.js';
+import carrier from '../../data/figures/carrier.js';
+import jump from '../../data/figures/jump.js';
 import { FODDER_FIGURE } from '../../data/fodderFigure.js';
 import { WEAPON_FIGURES } from '../../data/weaponFigures.js';
 import { PART_SPRITES } from '../../data/partSprites.js';
+import { RIGS, TEXELS } from '../../data/rigs.js';
 import { TAU, noise, smoothNoise } from './palette.js';
 import { shapeImage } from './shapeImages.js';
 
-export const CELL_SIZE = 64, HALF = CELL_SIZE / 2;
-const BUCKETS = 128, CACHE_LIMIT = 1600, N = CELL_SIZE;
-export const IMAGES = {}; // id -> { axis, edge, u, v, data, seed }
+const FIGURES = { duelist, gunslinger, turbine, incendiary, grasshopper, carrier, jump };
+export const CELL_SIZE = 64; // of the small parts; a large one brings its own
+const BUCKETS = 128, CACHE_BYTES = 9e7;
+// id -> { w, h: texels, scale: of them per game pixel, u, v: the middle from the joint, v up, data: 4 bytes per texel (normal x, y,
+//   material + 1, tone), seed, edge: the longer side, area, size: edge of its cell in game pixels, turns: angle buckets,
+//   axis: where it points, across?: angle of its short way }
+export const IMAGES = {};
+
+const inflate = async packed => new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(packed), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+// Four planes of differences from `at` on -> texels.
+function unpack(raw, at, w, h, rows) {
+  const data = new Uint8Array(w * h * 4);
+  for (let c = 0; c < 4; c++) for (let j = 0, k = at + c * w * h, p = 0; j < h; j++) {
+    if (rows) p = 0;
+    for (let i = 0; i < w; i++, k++) { p = c === 2 ? raw[k] : (p + raw[k]) & 255; data[(j * w + i) * 4 + c] = p; }
+  }
+  return data;
+}
 
 export async function loadPartImages() {
-  const { size, parts, packed } = PART_SPRITES, bytes = Uint8Array.from(atob(packed), c => c.charCodeAt(0));
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  const raw = new Uint8Array(await new Response(stream).arrayBuffer()), n = size * size;
+  const { size, parts, packed } = PART_SPRITES, raw = await inflate(packed), ids = Object.keys(FIGURES), figures = await Promise.all(ids.map(id => inflate(FIGURES[id])));
   Object.entries(parts).forEach(([id, [axis, edge, u, v]], k) => {
-    const data = new Uint8Array(n * 4);
-    for (let c = 0; c < 4; c++) {
-      let p = 0;
-      const z = (k * 4 + c) * n;
-      for (let i = 0; i < n; i++) { p = c === 2 ? raw[z + i] : (p + raw[z + i]) & 255; data[i * 4 + c] = p; }
-    }
-    IMAGES[id] = { axis, edge, u, v, data, seed: k };
+    IMAGES[id] = { axis, w: size, h: size, scale: size / edge, edge, area: edge * edge, size: CELL_SIZE, turns: BUCKETS, u, v, data: unpack(raw, k * 4 * size * size, size, size, false), seed: k };
   });
   Object.entries(FODDER_FIGURE.images).forEach(([id, shapes], k) => { IMAGES[id] = shapeImage(shapes, 50 + k); });
   Object.entries(WEAPON_FIGURES.images).forEach(([id, shapes], k) => { IMAGES[id] = shapeImage(shapes, 60 + k); });
+  ids.forEach((rig, r) => { // painted machines: turned away from the pose they were painted in
+    let at = 0;
+    Object.entries(RIGS[rig].parts).forEach(([key, [, , x, y, w, h, dx, dy]], k) => {
+      const W = w / TEXELS, H = h / TEXELS;
+      IMAGES[rig + '/' + key] = { axis: 'forward', w, h, scale: TEXELS, edge: Math.max(W, H), area: W * H * 0.6, size: Math.max(32, Math.ceil((Math.hypot(W, H) + 4) / 2) * 2), turns: 2 * BUCKETS, u: x + W / 2, v: -y - H / 2, data: unpack(figures[r], at, w, h, true), seed: 100 + r * 20 + k, across: dx === undefined ? 0 : Math.atan2(-dy, dx) + Math.PI / 2 };
+      at += w * h * 4;
+    });
+  });
 }
 
 // One part at one angle: per pixel the world normal (x, y), material + 1, tone, wear noise and edge flags,
 // plus the list of outline pixels and the offset from the joint. Least recently used entries are dropped.
 const cache = new Map();
+let held = 0;
+export const bucketOf = (image, angle) => ((Math.round(angle / TAU * image.turns) % image.turns) + image.turns) % image.turns;
 export function partCell(id, angle, side) {
-  const bucket = ((Math.round(angle / TAU * BUCKETS) % BUCKETS) + BUCKETS) % BUCKETS, key = id + bucket + (side < 0 ? '-' : '+');
+  const image = IMAGES[id], bucket = bucketOf(image, angle), key = id + bucket + (side < 0 ? '-' : '+');
   const hit = cache.get(key);
   if (hit) { cache.delete(key); cache.set(key, hit); return hit; }
-  const cell = rotate(IMAGES[id], bucket / BUCKETS * TAU, side);
-  cache.set(key, cell);
-  if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value);
+  const cell = rotate(image, bucket / image.turns * TAU, side);
+  cache.set(key, cell); held += cell.px.length;
+  while (held > CACHE_BYTES) { const [old, { px }] = cache.entries().next().value; held -= px.length; cache.delete(old); }
   return cell;
 }
 
 function rotate(image, angle, side) {
-  const n = PART_SPRITES.size, d = image.data, c = Math.cos(angle), z = Math.sin(angle), scale = n / image.edge;
+  const { w, h, scale, data: d, size: N } = image, HALF = N / 2, c = Math.cos(angle), z = Math.sin(angle), W = w / scale / 2 + 1, H = h / scale / 2 + 1;
   const px = new Uint8Array(N * N * 6), votes = new Uint8Array(12);
   let x0 = N, x1 = 0, y0 = N, y1 = 0;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const mx = (i + 0.5 - HALF) * side, my = HALF - j - 0.5;
+    if (Math.abs(mx * c + my * z) > W || Math.abs(my * c - mx * z) > H) continue;
     let covered = 0, nx = 0, ny = 0, tone = 0, cu = 0, cv = 0;
     votes.fill(0);
     for (let e = 0; e < 9; e++) { // 3 x 3 samples per pixel
       const X = (i + (e % 3 + 0.5) / 3 - HALF) * side, Y = HALF - (j + ((e / 3 | 0) + 0.5) / 3);
-      const u = X * c + Y * z, v = -X * z + Y * c, a = Math.floor(u * scale + n / 2), b = Math.floor(n / 2 - v * scale);
+      const u = X * c + Y * z, v = -X * z + Y * c, a = Math.floor(u * scale + w / 2), b = Math.floor(h / 2 - v * scale);
       if (e === 4) { cu = u; cv = v; }
-      if (a < 0 || b < 0 || a >= n || b >= n) continue;
-      const o = (b * n + a) * 4, m = d[o + 2];
+      if (a < 0 || b < 0 || a >= w || b >= h) continue;
+      const o = (b * w + a) * 4, m = d[o + 2];
       if (!m) continue;
       covered++; nx += d[o] - 128; ny += d[o + 1] - 128; tone += d[o + 3]; votes[m] += m === 6 ? 2 : 1;
     }
@@ -66,12 +93,12 @@ function rotate(image, angle, side) {
     if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j;
   }
   const box = { x0, x1, y0, y1 };
-  return { px, outline: finishEdges(px, box), ...box,
+  return { px, size: N, outline: finishEdges(px, box, N, N), ...box,
     dx: Math.round((image.u * c - image.v * z) * side), dy: -Math.round(image.u * z + image.v * c) };
 }
 
 // Marks lit (top, left) and shaded (bottom, right) edges; returns the transparent pixels that touch the part.
-export function finishEdges(px, { x0, x1, y0, y1 }, w = N, h = N) {
+export function finishEdges(px, { x0, x1, y0, y1 }, w = CELL_SIZE, h = CELL_SIZE) {
   const full = (i, j) => i >= 0 && j >= 0 && i < w && j < h && px[(j * w + i) * 6 + 2] > 0, outline = [];
   for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
     if (full(i, j)) px[(j * w + i) * 6 + 5] = (!full(i, j - 1) || !full(i - 1, j) ? 1 : 0) | (!full(i, j + 1) || !full(i + 1, j) ? 2 : 0);

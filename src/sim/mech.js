@@ -4,7 +4,7 @@
 // Each has a shield, hp (the armor) and broken. A lost arm takes its weapon along, a lost leg half of the speed and of the
 // energy pool, the head the active skill. Without its chest the mech collapses.
 // Pure logic: no Canvas, document or window. Imports only data/ and sim/.
-import { DASH_BUFFER, FIRE_BUFFER, LANDING, PRESETS, WALLS } from '../data/kits.js';
+import { DASH_BUFFER, FIRE_BUFFER, FRAMES, LANDING, WALLS } from '../data/kits.js';
 import { CORES, FIRST_CORE } from '../data/cores.js';
 import { partByFrame, partById } from '../data/parts.js';
 import { SANDBOX } from '../data/waves.js';
@@ -31,8 +31,8 @@ export function mountWeapon(mech, id) {
   Object.assign(mech.body.drive.swing, { angle: 0, reach: 0 });
 }
 
-// loadout: { core: key of CORES, leftArm?: id of a weapon instead of the one the Core brings }
-export function spawnMech(state, frame = PRESETS.medium, { core = FIRST_CORE, leftArm = CORES[core].weapon } = {}) {
+// loadout: { core: key of CORES, leftArm?: id of a weapon instead of the one the Core brings, frame?: instead of its machine }
+export function spawnMech(state, { core = FIRST_CORE, leftArm = CORES[core].weapon, frame = FRAMES[core] } = {}) {
   const body = createBody({ kit: frame, x: toBodyX(SANDBOX.mechStartX), world: createMechWorld(state) });
   const slots = Object.fromEntries(FRAMED.map(([key, slot, set]) => [key, makeSlot(partByFrame(slot, frame[set]))]));
   slots.rightArm.weapon = partById('shoulder-launcher').weapon;
@@ -114,7 +114,7 @@ function forwardEvents(state, mech) {
         const slot = e.weapon === 'cannon' ? mech.slots.leftArm : mech.slots.rightArm;
         const target = e.weapon === 'launcher' && body.drive.target ? rocketTarget(state, toStreetX(body.drive.target.x), toStreetY(state, body.drive.target.y)) : null;
         spawnProjectile(state, e.kind, x, y, e.angle, slot.weapon, { index: e.index, target, from: mech });
-        push({ type: 'SHOT', kind: e.kind, angle: e.angle });
+        push({ type: 'SHOT', kind: e.kind, angle: e.angle, arm: e.weapon === 'cannon' });
         break;
       }
       case 'land': landOn(state, body, e); push({ type: 'LAND', speed: e.speed, force: e.force }); break;

@@ -11,8 +11,9 @@ import { Shake } from './fx/shake.js';
 import { line, ring } from './pixel/draw.js';
 import { FigureBuffer } from './pixel/figureBuffer.js';
 import { groupRamps } from './pixel/materials.js';
-import { drawMechFigure, partList, placePart } from './pixel/mechFigure.js';
+import { FIGURE_SIZE, drawMechFigure, partList, placeParts } from './pixel/mechFigure.js';
 import { SCALE, TAU, css } from './pixel/palette.js';
+import { createMotion, stepMotion } from './pixel/rigPose.js';
 import { layer } from './scene/layers.js';
 import { bloom } from './scene/lighting.js';
 import { drawClouds, drawFlashes, drawParticles } from './scene/movers.js';
@@ -22,7 +23,7 @@ const SHELL_SPEED = 900, PAUSE = { bullet: DAMAGE.bullet.interval, shell: 0.5, l
 
 export function createDamageRange(look) {
   const range = { weapon: 'bullet', fire: false, aim: null, shielded: true, draw, reset, toggleShield() { range.shielded = !range.shielded; reset(); } }; // aim: game pixels, the stand at (0, 0)
-  const particles = new Particles(400), clouds = new Clouds(260), shake = new Shake(), figure = new FigureBuffer(272, 244), pose = {}, U = 1 / SCALE;
+  const particles = new Particles(400), clouds = new Clouds(260), shake = new Shake(), figure = new FigureBuffer(...FIGURE_SIZE), pose = {}, U = 1 / SCALE;
   const host = {
     spark: (x, y, dx, dy, n, speed) => particles.sparks(x * U, y * U, dx, dy, n, speed * U, dx || dy ? 1.5 : TAU),
     smoke: (x, y, n) => { for (let i = 0; i < n; i++) clouds.add(SMOKE, x * U, y * U, (Math.random() - 0.5) * 12, -22, 3, 9, 1.1, 0.35); },
@@ -31,18 +32,18 @@ export function createDamageRange(look) {
   };
   const damage = new PartDamage(host), tracers = [], shells = [], flashes = [];
   const slotOf = p => Object.keys(SLOTS).find(k => SLOTS[k].groups.includes(p.q.group)), shields = {}, strength = {};
-  let body = null, frame = null, held = null, list = [], placed = [], rest = 0, wait = 0, beam = null, pieces = null, heat = 0;
+  let body = null, frame = null, held = null, list = [], motion = null, placed = [], rest = 0, wait = 0, beam = null, pieces = null, heat = 0;
   range.damage = damage;
 
   function reset() { damage.reset(); for (const k in SLOTS) { strength[k] = range.shielded ? 1 : 0; delete shields[k]; } tracers.length = shells.length = flashes.length = 0; beam = null; }
   function mount(next, leftArm) {
     if (!body) body = createBody({ kit: next, world: FLAT }); else applyKit(body, next);
-    frame = next; held = leftArm; list = partList(next, leftArm); reset();
+    frame = next; held = leftArm; list = partList(next, leftArm); motion = createMotion(next, leftArm); reset();
     for (let i = 0; i < 90; i++) stepBody(body, STEP);
   }
   function place() {
     const V = viewPose(body, 1, pose), dx = body.x * SCALE;
-    placed = list.map(q => { const p = placePart(q, V, body, 1, {}); return { q, x: p.x - dx, y: p.y, angle: p.angle, side: 1 }; });
+    placed = placeParts({ list, motion }, V, body, 1).map(p => ({ ...p, x: p.x - dx }));
     return V;
   }
   const flash = (x, y, r, kind = 1) => flashes.push({ x: x * U, y: y * U, r, t: 0, kind });
@@ -100,7 +101,7 @@ export function createDamageRange(look) {
     }
   }
   function step(h) {
-    stepBody(body, h); body.events.length = 0; place();
+    stepBody(body, h); body.events.length = 0; stepMotion(motion, body, h); place();
     wait -= h; heat = Math.max(0, heat - h * 2);
     if (range.fire && range.aim) shoot(range.aim); else beam = null;
     for (const s of shells) {
@@ -139,12 +140,12 @@ export function createDamageRange(look) {
     const V = place(), dx = R(body.x * SCALE), jolt = shake.offset, sx = R(mx + jolt.x * SCALE), sy = R(my + jolt.y * SCALE);
     const lights = [{ x: -90, y: -170, z: 60, r: 260, power: 0.75, kind: 3 }];
     if (heat > 0 && range.aim) lights.push({ ...range.aim, z: 12, r: 46, power: heat * 0.9, kind: 1 });
-    const stand = placed.find(p => p.q.id.startsWith('hips'));
+    const stand = placed.find(p => p.q.key === 'torso:hips');
     g.setTransform(1, 0, 0, 1, sx, sy);
     g.fillStyle = css('#272b38'); g.fillRect(R(stand.x) - 4, R(stand.y) - 6, 8, -R(stand.y) + 6); g.fillRect(R(stand.x) - 26, -4, 52, 4);
     g.fillStyle = css('#37436c'); g.fillRect(R(stand.x) - 4, R(stand.y) - 6, 2, -R(stand.y) + 2); g.fillRect(R(stand.x) - 26, -4, 52, 1);
     drawClouds(g, clouds, -999, 999, 0);
-    drawMechFigure(figure, V, body, { paints: look.paints, list, damage, shields: shifted(shields, dx), lights: lights.map(l => ({ ...l, x: l.x + dx })) });
+    drawMechFigure(figure, V, body, { paints: look.paints, list, motion, leftArm: held, damage, shields: shifted(shields, dx), lights: lights.map(l => ({ ...l, x: l.x + dx })) });
     g.drawImage(figure.commit(), figure.ox - dx, figure.oy);
     if (!pieces || pieces.w !== bw || pieces.h !== bh) pieces = new FigureBuffer(bw, bh);
     pieces.clear(); pieces.ox = -mx; pieces.oy = -my; damage.draw(pieces, { groups: groupRamps(look.paints) }, lights);

@@ -2,7 +2,8 @@
 // rules its movement must obey whatever the build.
 import { energyMax, loseLeg } from '../src/sim/body/drive.js';
 import fs from 'node:fs';
-import { PRESETS, ENERGY } from '../src/data/kits.js';
+import { ENERGY } from '../src/data/kits.js';
+import { PRESETS } from './frames.mjs';
 import { BODY_STEP } from '../src/data/rig.js';
 import { applyKit, createBody, stepBody, viewPose } from '../src/sim/body/body.js';
 import { dash, setHover } from '../src/sim/body/flight.js';

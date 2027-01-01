@@ -12,7 +12,7 @@ import { Clouds, DUST, FIRE, PLASMA, SMOKE } from './clouds.js';
 import { breakFodder, crumble, hitFodder, killFodder, stepFodder } from './fodderDamage.js';
 import { ageGibs, shatter } from './gibs.js';
 import { ICE, IMPACTS, flash, spark } from './impacts.js';
-import { breakSlot, createFigure, hitSlot, remountFigure, stepFigure } from './mechDamage.js';
+import { breakSlot, createFigure, hitSlot, muzzleOf, remountFigure, stepFigure } from './mechDamage.js';
 import { Particles } from './particles.js';
 import { SKILL_EVENTS, stepSkills } from './skills.js';
 import { stepPieces } from './pieces.js';
@@ -72,6 +72,7 @@ function cellDust(fx, x, y, power) {
 const HANDLERS = {
   ...SKILL_EVENTS,
   SHOT(fx, e, x, y) {
+    if (e.arm) [x, y] = muzzleOf(fx.figure, x, y);
     const c = Math.cos(e.angle), s = Math.sin(e.angle), { by, guided, visual } = PROJECTILES[e.kind], cold = isCold(by);
     if (visual.flash) flash(fx, x, y, visual.flash, visual.light === ICE ? ICE : 1);
     if (guided || visual.burns) return;
