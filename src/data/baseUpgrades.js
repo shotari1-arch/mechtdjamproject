@@ -1,3 +1,3 @@
-// data/baseUpgrades.js - 3 stale sloty obrony hangaru (pady, nie wolne stawianie).
-// Typy: wiezyczka, brama, dron/miny. Wybor slotu i ulepszenia za zlom to decyzja gracza.
+// data/baseUpgrades.js - the hangar's 3 fixed defense slots (pads, no free placement).
+// Types: turret, gate, drone/mines. Choosing slots and upgrades with scrap is the player's decision.
 export const BASE_SLOTS = [];

@@ -1,3 +1,3 @@
-// render/vfx.js - pula czasteczek: iskry, dym, ogien, odlamki; blysk clashu.
-// Zasilane zdarzeniami ze state.events.
+// render/vfx.js - particle pool: sparks, smoke, fire, debris shards; the clash flash.
+// Driven by events from state.events.
 export {};

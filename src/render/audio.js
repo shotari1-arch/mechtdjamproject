@@ -1,3 +1,3 @@
-// render/audio.js - proceduralny Web Audio API: kroki, strzaly, clash, zawalenia.
-// Zasilany zdarzeniami ze state.events.
+// render/audio.js - procedural Web Audio API: footsteps, shots, clash, collapses.
+// Driven by events from state.events.
 export {};

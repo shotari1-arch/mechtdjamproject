@@ -1,2 +1,2 @@
-// sim/base.js - hangar: logika 3 slotow obrony, HP bazy, warunek porazki.
+// sim/base.js - the hangar: logic of the 3 defense slots, base HP, defeat condition.
 export {};

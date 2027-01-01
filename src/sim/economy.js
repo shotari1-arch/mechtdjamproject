@@ -1,4 +1,4 @@
-// sim/economy.js - zlom (jedna waluta: czesci mecha, ulepszenia bazy, naprawa HP hangaru),
-// losowanie 1 z 3 po fali, nakladanie skazen, reset miedzy falami.
-// Anty-death-spiral: po wygranej fali zniszczone czesci mecha naprawiaja sie w hangarze za darmo.
+// sim/economy.js - scrap (one currency: mech parts, base upgrades, hangar HP repairs),
+// the 1-of-3 pick after each wave, applying corruptions, inter-wave reset.
+// Anti-death-spiral: after a won wave, destroyed mech parts are repaired in the hangar for free.
 export {};

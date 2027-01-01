@@ -1,5 +1,5 @@
-// state.js - fabryka stanu gry i enum faz.
-// Cala logika sim/ operuje na tym obiekcie; render/ i ui/ go tylko odczytuja.
+// state.js - game state factory and phase enum.
+// All sim/ logic operates on this object; render/ and ui/ only read it.
 export const PHASES = Object.freeze({
   TITLE: 'TITLE',
   INTEL: 'INTEL',
@@ -11,7 +11,7 @@ export const PHASES = Object.freeze({
 export function createState() {
   return {
     phase: PHASES.TITLE,
-    events: [], // zdarzenia dla render/audio, np. { type: 'CLASH', x, y }, { type: 'COLLAPSE', cellsCount }
+    events: [], // events for render/audio, e.g. { type: 'CLASH', x, y }, { type: 'COLLAPSE', cellsCount }
     hitStop: 0,
     camera: { x: 0, y: 0, zoom: 1, zoomTarget: 1, shake: 0 },
   };

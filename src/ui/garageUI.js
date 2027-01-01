@@ -1,3 +1,3 @@
-// ui/garageUI.js - overlaye HTML: Intel fali, Garaz (wybor 1 z 3), ulepszenia hangaru, ekran koncowy.
-// Tylko czyta state; klikniecia w Garazu wywoluja konkretne funkcje z sim/economy.js.
+// ui/garageUI.js - HTML overlays: wave Intel, the Garage (1-of-3 pick), hangar upgrades, end screen.
+// Only reads state; Garage clicks call specific functions from sim/economy.js.
 export {};

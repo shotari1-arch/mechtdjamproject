@@ -1,3 +1,3 @@
-// data/waves.js - 12 fal w 3 aktach (palety kolorow, budzety wrogow, zrzuty pylonow cyberplagi w falach 5 i 9).
-// Docelowy czas pelnego przebiegu: 34-38 minut.
+// data/waves.js - 12 waves in 3 acts (color palettes, enemy budgets, cyber-plague pylon drops in waves 5 and 9).
+// Target full-run length: 34-38 minutes.
 export const WAVES = [];

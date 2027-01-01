@@ -1,6 +1,6 @@
-// sim/mech.js - ruch mecha, energia, boost/hover, odrzut, HP slotow i utrata funkcji.
-// 5 slotow: leftArm, rightArm, legs, torso, booster. Kazdy slot: hp i broken (hp === 0).
-// leftArm/rightArm broken -> bron z tego slotu nie strzela. legs broken -> predkosc 35%, brak skoku.
-// booster broken -> brak lotu/zawisu i dashu. torso broken -> porazka.
-// Czysta logika: bez Canvas, document i window. Importuje tylko data/ i sim/.
+// sim/mech.js - mech movement, energy, boost/hover, recoil, slot HP and loss of function.
+// 5 slots: leftArm, rightArm, legs, torso, booster. Each slot has hp and broken (hp === 0).
+// broken arm -> that slot's weapon cannot fire. broken legs -> 35% speed, no jump.
+// broken booster -> no flight/hover and no dash. broken torso -> defeat.
+// Pure logic: no Canvas, document or window. Imports only data/ and sim/.
 export {};

@@ -1,7 +1,7 @@
-// sim/buildings.js - wspolna siatka komorek 2D (CELL = 28 px, max 14 komorek wysokosci).
-// Materialy: 1 = FRAME (konstrukcja), 2 = EXPLOSIVE (wybucha z opoznieniem 0.08 s, reakcje lancuchowe).
-// recomputeSupport(): BFS z kosztem przewieszenia (cantilever) - w gore koszt 0, w bok +1, w dol tylko przy koszcie 0 (koszt 2),
-// CANTILEVER_LIMIT = 2. Komorki bez podpory spadaja jako FallingDebris (damage = 35 + height * 6),
-// po upadku tylko decal w groundDecals, zero kolizji z lezacym gruzem.
-// Uruchamiane tylko, gdy jakas komorka spadnie do 0 HP.
+// sim/buildings.js - one shared 2D cell grid (CELL = 28 px, max height 14 cells).
+// Materials: 1 = FRAME (structure), 2 = EXPLOSIVE (detonates after a 0.08 s delay, chain reactions).
+// recomputeSupport(): BFS with cantilever cost - up costs 0, sideways +1, down only from cost 0 (cost 2),
+// CANTILEVER_LIMIT = 2. Unsupported cells fall as FallingDebris (damage = 35 + height * 6),
+// then become ground decals only - no collision with settled debris.
+// Runs only when a cell drops to 0 HP.
 export {};

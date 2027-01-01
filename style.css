@@ -1,4 +1,4 @@
-/* style.css - minimalny, kontrastowy styl HUD i ekranow miedzy falami. */
+/* style.css - minimal, high-contrast styling for the HUD and inter-wave screens. */
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0b10; }
 #game { display: block; width: 100%; height: 100%; }

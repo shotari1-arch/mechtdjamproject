@@ -1,3 +1,3 @@
-// render/renderer.js - kamera (shake, zoom clashu), warstwy rysowania, 3 palety aktow, decale gruzu.
-// Tylko czyta state i oproznia state.events. Pole bitwy, efekty i paski HP nad obiektami rysuje Canvas.
+// render/renderer.js - camera (shake, clash zoom), draw layers, the 3 act palettes, debris decals.
+// Only reads state and drains state.events. Canvas draws the battlefield, effects and HP bars above objects.
 export {};

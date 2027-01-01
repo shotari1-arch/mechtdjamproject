@@ -1,9 +1,9 @@
 # mechtdjamproject
 
-Gra na Asmongold's AI Game Jam: mech survivor + obrona hangaru w czasie rzeczywistym. Mech z wymiennych części walczy z falami skażonych przez cyberplagę, a wspólny złom finansuje części mecha i obronę bazy.
+A game built for Asmongold's AI Game Jam: a mech survivor combined with real-time hangar defense. A mech built from swappable parts fights waves of cyber-plague corrupted, and a single scrap currency pays for both mech parts and base defense.
 
-- Start pracy: **2027-01-01** (repozytorium założone pierwszego dnia okna jamu; historia commitów dokumentuje przebieg prac)
-- Stack: natywne ES Modules bez build-stepu, Canvas + overlay HTML, symulacja w stałym kroku 1/60
-- Architektura: twardy rozdział `src/sim/` (czysta logika, bez DOM/Canvas) od `src/render/` i `src/ui/`; dane gry w `src/data/`
+- Work started: **2027-01-01** (repository created on the first day of the jam window; the commit history documents the progress)
+- Stack: native ES Modules with no build step, Canvas + HTML overlays, fixed-step simulation at 1/60
+- Architecture: hard split between `src/sim/` (pure logic, no DOM/Canvas) and `src/render/` + `src/ui/`; all game data lives in `src/data/`
 
-Struktura katalogów i kontrakty modułów: patrz nagłówki plików w `src/`.
+See the file headers in `src/` for the module contracts. All documentation in this repository is written in English (see `AGENTS.md`).
