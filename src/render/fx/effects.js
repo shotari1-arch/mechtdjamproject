@@ -12,7 +12,7 @@ import { Clouds, DUST, PLASMA, SMOKE } from './clouds.js';
 import { breakFodder, crumble, hitFodder, killFodder, stepFodder } from './fodderDamage.js';
 import { ageGibs, shatter } from './gibs.js';
 import { ICE, IMPACTS, flash, spark } from './impacts.js';
-import { breakSlot, createFigure, hitShield, remountFigure, stepFigure } from './mechDamage.js';
+import { breakSlot, createFigure, hitSlot, remountFigure, stepFigure } from './mechDamage.js';
 import { Particles } from './particles.js';
 import { stepPieces } from './pieces.js';
 import { Rubble } from './rubble.js';
@@ -27,7 +27,8 @@ export function createEffects(state, tileKind, picture = null, bake = null) {
   const world = createMechWorld(state), rubble = new Rubble(WORLD_UNITS, world.solid);
   const fx = {
     time: 0, rest: 0, world, rubble, tileKind, picture, bake, clouds: new Clouds(), particles: new Particles(), shake: new Shake(),
-    flashes: [], fires: [], burstLamps: [], ghosts: [], gibs: [], hp: new WeakMap(), enemyFlash: new WeakMap(), enemyShield: new WeakMap(),
+    flashes: [], fires: [], burstLamps: [], ghosts: [], gibs: [], enemyFlash: new WeakMap(),
+    enemyShields: new WeakMap(), // elite -> { part: see drawShield in pixel/shields.js }
     fodder: new Map(), wreckPieces: new Map(), // see fodderDamage.js
     groundAt: x => -rubble.heightAt(x),
     floorAt: (x, y) => Math.min(world.surface(x, y - 24), -rubble.heightAt(x)),
@@ -51,6 +52,13 @@ function shieldLight(fx, at, broken) {
   if (!broken) return;
   flash(fx, ...at, 70, ICE); fx.shake.add(0.2);
   fx.particles.add({ kind: 'ring', x: at[0], y: at[1], r: 14, grow: 380, life: 0.24, cold: true });
+}
+
+// The shield of one part of an elite lights up where it was hit; left: 0 = it bursts.
+function lightEnemy(fx, { enemy, part }, x, y, left) {
+  const all = fx.enemyShields.get(enemy) || {};
+  fx.enemyShields.set(enemy, all);
+  all[part] = { x: x * SCALE, y: y * SCALE, ox: x - unitX(enemy.x), oy: y - unitY(enemy.y), t: 0, left, seed: fx.time * 60 | 0 };
 }
 
 function cellDust(fx, x, y, power) {
@@ -93,7 +101,7 @@ const HANDLERS = {
   FOOTSTEP(fx, e) { fx.shake.add(0.018 * e.weight); },
   DUST(fx, e, x, y) { fx.particles.dust(x, y, e.power, e.dir, BODY_HEIGHT); },
   RAM(fx, e, x, y) { fx.shake.add(0.12); spark(fx, x, y, -e.dir, -0.4, 7, 380); },
-  HIT_ENEMY(fx, e, x, y) { if (e.kind === 'elite') fx.enemyShield.set(e.enemy, { x: x * SCALE, y: y * SCALE, ox: x - unitX(e.enemy.x), oy: y - unitY(e.enemy.y), t: 0, hit: true, seed: fx.time * 60 | 0 }); spark(fx, x, y, -e.dx, -e.dy - 0.6, 5, 380, 2, isCold(e.by)); },
+  HIT_ENEMY(fx, e, x, y) { spark(fx, x, y, -e.dx, -e.dy - 0.6, 5, 380, 2, isCold(e.by)); },
   DEBRIS_HIT(fx, e, x, y) { spark(fx, x, y, 0, -1, 5, 320); cellDust(fx, x, y, 0.5); },
   GNAW(fx, e, x, y) { spark(fx, x, y, 0, -1, 2, 260); cellDust(fx, x, y, 0.3); },
   IMPACT(fx, e, x, y) { fx.shake.add(0.3); cellDust(fx, x, y, 1); cellDust(fx, x, y, 1); fx.particles.add({ kind: 'ring', x, y, r: 20, grow: 300, life: 0.2 }); },
@@ -101,7 +109,15 @@ const HANDLERS = {
     fx.shake.add(0.45); flash(fx, x, y, 190); spark(fx, x, y, 0, -1, 26, 760, 6.28);
     fx.particles.add({ kind: 'ring', x, y, r: 26, grow: 420, life: 0.3 });
   },
-  PART_HIT(fx, e) { fx.enemyFlash.set(e.enemy, HIT_FLASH); hitFodder(fx, e); },
+  PART_HIT(fx, e, x, y) {
+    const fodder = e.enemy.kind === 'fodder';
+    if (e.layer === 'shield') { if (e.left > 0) { lightEnemy(fx, e, x, y, e.left); shieldLight(fx, [x, y], false); } return; }
+    fx.enemyFlash.set(e.enemy, HIT_FLASH);
+    if (fodder) hitFodder(fx, e); else if (e.left > 0) { spark(fx, x, y, -e.dx, -e.dy - 0.5, 8, 420, 2.4); fx.clouds.add(SMOKE, x, y, 0, -20, 5, 26, 0.5, 0.35); }
+  },
+  SHIELD_BROKEN(fx, e, x, y, state) {
+    if (e.enemy) { lightEnemy(fx, e, x, y, 0); shieldLight(fx, [x, y], true); } else shieldLight(fx, hitSlot(fx, e, state), true);
+  },
   PART_LOST(fx, e, x, y) {
     spark(fx, x, y, 0, -1, 14, 520, 3, isCold(e.by));
     if (e.enemy.kind === 'fodder') breakFodder(fx, e); else tearApart(fx, e, 'crush', e.part);
@@ -120,14 +136,14 @@ const HANDLERS = {
     for (let i = 0; i < 8; i++) fx.clouds.add(SMOKE, x + (r() - 0.5) * 30, y - 20, (r() - 0.5) * 120, -40 - r() * 60, 7, 40, 0.8, 0.4);
   },
   MECH_HIT(fx, e, x, y, state) {
-    const at = hitShield(fx, e, state);
+    const at = hitSlot(fx, e, state), bare = e.layer === 'armor';
     if (e.heavy) fx.shake.add(0.12);
-    if (e.left > 0) shieldLight(fx, at, false);
+    if (bare) { fx.figure.flash = HIT_FLASH; if (at) spark(fx, ...at, -e.dx, -0.5, 8, 420, 2.4); } else if (e.left > 0) shieldLight(fx, at, false);
   },
   PART_BROKEN(fx, e, x, y, state) {
     const at = breakSlot(fx, e, state);
-    fx.figure.flash = HIT_FLASH; shieldLight(fx, at, true);
-    if (at) { spark(fx, ...at, e.dx, e.dy - 0.5, 14, 480, 2.4, isCold(e.by)); fx.clouds.add(isCold(e.by) ? PLASMA : SMOKE, ...at, 0, -20, 8, 40, 0.6, 0.5); }
+    fx.figure.flash = HIT_FLASH; fx.shake.add(0.2);
+    if (at) { flash(fx, ...at, 70); spark(fx, ...at, e.dx, e.dy - 0.5, 14, 480, 2.4, isCold(e.by)); fx.clouds.add(isCold(e.by) ? PLASMA : SMOKE, ...at, 0, -20, 8, 40, 0.6, 0.5); }
   },
   MECH_DOWN(fx, e, x, y) { fx.shake.add(0.4); flash(fx, x, y, 150, isCold(e.by) ? ICE : 1); },
 };
@@ -178,8 +194,8 @@ function step(fx, state, h) {
   fx.gibs = ageGibs(fx.gibs, h);
   for (const e of state.enemies) {
     fx.enemyFlash.set(e, Math.max(0, (fx.enemyFlash.get(e) || 0) - h));
-    const s = fx.enemyShield.get(e), r = fx.clouds.rng;
-    if (s) { s.t += h; s.x = (unitX(e.x) + s.ox) * SCALE; s.y = (unitY(e.y) + s.oy) * SCALE; if (s.t > SHIELD.time) fx.enemyShield.delete(e); }
+    const shields = fx.enemyShields.get(e), r = fx.clouds.rng;
+    for (const k in shields) { const s = shields[k]; s.t += h; s.x = (unitX(e.x) + s.ox) * SCALE; s.y = (unitY(e.y) + s.oy) * SCALE; if (s.t > (s.left > 0 ? SHIELD.time : SHIELD.burst)) delete shields[k]; }
     if (e.burn && r() < 0.5) fx.clouds.add(PLASMA, unitX(e.x + (r() - 0.5) * e.w), unitY(e.y - r() * e.h), 0, -50 - r() * 50, 3 + r() * 3, -3, 0.35, 0.9);
   }
 }
@@ -187,14 +203,5 @@ function step(fx, state, h) {
 export function updateEffects(fx, state, events, dt) {
   if (fx.figure.frame !== state.mech.frame) remountFigure(fx, state);
   for (const e of events) effectEvent(fx, e, state);
-  for (const e of state.enemies) { // an elite that loses health lights its shield
-    if (e.kind !== 'elite') continue;
-    const lost = (fx.hp.get(e) ?? e.hp) - e.hp, s = fx.enemyShield.get(e);
-    if (lost > 1) { // burning alone does not count
-      if (!s || !s.hit) fx.enemyShield.set(e, { x: 0, y: 0, ox: 0, oy: -e.h / 2 / UNIT, t: 0, seed: fx.time * 60 | 0 });
-    }
-    if (s) s.hit = false;
-    fx.hp.set(e, e.hp);
-  }
   for (fx.rest += dt; fx.rest >= STEP - 1e-9; fx.rest -= STEP) step(fx, state, STEP);
 }

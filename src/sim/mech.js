@@ -1,8 +1,8 @@
-// sim/mech.js - the player's mech: parts in 5 slots, orders for the animated body (sim/body/) and weapons.
+// sim/mech.js - the player's mech: its parts, orders for the animated body (sim/body/) and weapons.
 // What hits do to it: sim/mechHurt.js.
-// Slots: leftArm, rightArm, legs, torso, booster. Each has hp and broken (hp === 0).
-// broken arm -> that slot's weapon cannot fire. broken legs -> 35% speed, no jump.
-// broken booster -> no flight/hover and no dash. broken torso -> defeat, the mech collapses.
+// Slots: leftArm (the near one, fires on the left button), rightArm (right button), leftLeg, rightLeg, head, chest.
+// Each has a shield, hp (the armor) and broken. A lost arm takes its weapon along, a lost leg half of the speed and of the
+// energy pool, the head the active skill. Without its chest the mech collapses.
 // Pure logic: no Canvas, document or window. Imports only data/ and sim/.
 import { DASH_BUFFER, FIRE_BUFFER, LANDING, PRESETS, WALLS } from '../data/kits.js';
 import { partByFrame, partById } from '../data/parts.js';
@@ -14,38 +14,28 @@ import { launchClash } from './clash.js';
 import { createMechWorld, syncMech, toBodyX, toBodyY, toStreetX, toStreetY } from './mechWorld.js';
 import { rocketTarget, spawnProjectile } from './projectiles.js';
 
-const TRIGGERS = [['rightArm', 'fireL'], ['leftArm', 'fireR']]; // slot, input
+const TRIGGERS = [['leftArm', 'fireL'], ['rightArm', 'fireR']]; // slot, input
+const FRAMED = [['leftArm', 'arms', 'arms'], ['rightArm', 'arms', 'arms'], ['leftLeg', 'legs', 'legs'], ['rightLeg', 'legs', 'legs'], ['head', 'head', 'torso'], ['chest', 'chest', 'torso']]; // slot, slot of its part, set of the frame
 
-function makeSlot(part) {
-  return { part, hp: part.maxHp, maxHp: part.maxHp, broken: false, buffer: 0 };
-}
+const makeSlot = part => ({ part, shield: part.shield, maxShield: part.shield, hp: part.hp, maxHp: part.hp, broken: false, weapon: null, buffer: 0 });
 
 export function spawnMech(state, frame = PRESETS.medium) {
   const body = createBody({ kit: frame, x: toBodyX(SANDBOX.mechStartX), world: createMechWorld(state) });
-  state.mech = {
-    body, frame, paint: 'bone', dashBuffer: 0, round: partById('arm-cannon').weapon.rounds[0], // round: what the gun is loaded with
-    slots: {
-      leftArm: makeSlot(partById('shoulder-launcher')),
-      rightArm: makeSlot(partById('arm-cannon')),
-      legs: makeSlot(partByFrame('legs', frame.legs)),
-      torso: makeSlot(partByFrame('torso', frame.torso)),
-      booster: makeSlot(partByFrame('booster', frame.thrusters)),
-    },
-  };
+  const slots = Object.fromEntries(FRAMED.map(([key, slot, set]) => [key, makeSlot(partByFrame(slot, frame[set]))]));
+  slots.leftArm.weapon = partById('arm-cannon').weapon; slots.rightArm.weapon = partById('shoulder-launcher').weapon;
+  state.mech = { body, frame, slots, dashBuffer: 0, round: slots.leftArm.weapon.rounds[0] }; // round: what the gun is loaded with
   state.defeat = false;
   syncMech(state);
 }
 
-// Swaps frame parts in the field: the armor left cannot exceed what the new part holds.
+// Swaps frame parts in the field: what is left of a shield and of armor cannot exceed what the new part holds.
 export function changeFrame(state, frame) {
   const mech = state.mech;
   if (state.defeat) return;
   mech.frame = frame;
-  for (const [key, slot, id] of [['legs', 'legs', frame.legs], ['torso', 'torso', frame.torso], ['booster', 'booster', frame.thrusters]]) {
-    const s = mech.slots[key];
-    s.part = partByFrame(slot, id);
-    s.maxHp = s.part.maxHp;
-    s.hp = Math.min(s.hp, s.maxHp);
+  for (const [key, slot, set] of FRAMED) {
+    const s = mech.slots[key], part = s.part = partByFrame(slot, frame[set]);
+    Object.assign(s, { maxShield: part.shield, maxHp: part.hp, shield: Math.min(s.shield, part.shield), hp: Math.min(s.hp, part.hp) });
   }
   applyKit(mech.body, frame);
   syncMech(state);
@@ -56,7 +46,7 @@ function triggerWeapons(state, mech, input, dt) {
     const slot = mech.slots[key];
     slot.buffer = input[trigger + 'Pressed'] ? FIRE_BUFFER : slot.buffer - dt; // a short click is not lost
     if (slot.broken || !(input[trigger] || slot.buffer > 0)) continue;
-    const weapon = slot.part.weapon;
+    const { weapon } = slot;
     if (!(weapon.archetype === 'cannon' ? fireCannon(mech.body, mech.round) : fireRockets(mech.body))) continue;
     if (slot.buffer > 0) launchClash(state, weapon); // a fresh press: holding the trigger is no answer
     slot.buffer = 0;
@@ -73,7 +63,7 @@ function giveOrders(state, mech, input, dt) {
     if (dash(body, dir || body.facing)) mech.dashBuffer = 0;
   }
   if (input.hoverPressed) setHover(body, !drive.hover);
-  if (input.ammoPressed) { const { rounds } = mech.slots.rightArm.part.weapon; mech.round = rounds[(rounds.indexOf(mech.round) + 1) % rounds.length]; state.events.push({ type: 'AMMO', x: mech.x, y: mech.y, round: mech.round }); }
+  if (input.ammoPressed) { const { rounds } = mech.slots.leftArm.weapon; mech.round = rounds[(rounds.indexOf(mech.round) + 1) % rounds.length]; state.events.push({ type: 'AMMO', x: mech.x, y: mech.y, round: mech.round }); }
   triggerWeapons(state, mech, input, dt);
 }
 
@@ -84,9 +74,9 @@ function forwardEvents(state, mech) {
     const x = toStreetX(e.x ?? body.x), y = toStreetY(state, e.y ?? body.drive.feetY), push = more => state.events.push({ x, y, ...more });
     switch (e.type) {
       case 'shot': {
-        const slot = e.weapon === 'cannon' ? mech.slots.rightArm : mech.slots.leftArm;
+        const slot = e.weapon === 'cannon' ? mech.slots.leftArm : mech.slots.rightArm;
         const target = e.weapon === 'launcher' && body.drive.target ? rocketTarget(state, toStreetX(body.drive.target.x), toStreetY(state, body.drive.target.y)) : null;
-        spawnProjectile(state, e.kind, x, y, e.angle, slot.part.weapon, { index: e.index, target });
+        spawnProjectile(state, e.kind, x, y, e.angle, slot.weapon, { index: e.index, target });
         push({ type: 'SHOT', kind: e.kind, angle: e.angle });
         break;
       }

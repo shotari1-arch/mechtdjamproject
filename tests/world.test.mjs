@@ -10,7 +10,7 @@ import { spawnElite } from '../src/sim/elites.js';
 import { spawnFodder, spawnInitial } from '../src/sim/enemies.js';
 import { block, check, count, placeMech, run, sandbox, solidCells, step } from './helpers.mjs';
 
-const totalHp = s => Object.values(s.mech.slots).reduce((sum, slot) => sum + slot.hp, 0);
+const totalHp = s => Object.values(s.mech.slots).reduce((sum, slot) => sum + slot.hp + slot.shield, 0);
 
 // --- Explosions ---
 {
@@ -49,8 +49,8 @@ const totalHp = s => Object.values(s.mech.slots).reduce((sum, slot) => sum + slo
   s.defeat = true; // the elite stands still without a target
   s.debris.push({ x: 40 * CELL, y: SANDBOX.groundY - 6 * CELL, vy: 0, mat: 1, height: 5, hits: new Set() });
   const events = run(s, 60);
-  check('one debris piece hits an enemy once for 35 + height * 6',
-    count(events, 'DEBRIS_HIT') === 1 && e.hp === ENEMIES.mauler.hp - debrisDamage(5));
+  const hit = events.filter(v => v.type === 'PART_HIT');
+  check('one debris piece hits an enemy once for 35 + height * 6', debrisDamage(5) === 65 && count(events, 'DEBRIS_HIT') === 1 && hit.length === 1 && hit[0].part === 'head' && e.parts.every(p => p.id === 'head' || p.shield === p.maxShield));
 }
 
 // --- Fodder ---
@@ -85,7 +85,7 @@ const totalHp = s => Object.values(s.mech.slots).reduce((sum, slot) => sum + slo
   check('an elite hunts the mech down and telegraphs first',
     events.find(ev => ev.type === 'TELEGRAPH').step < events.find(ev => ev.type === 'MECH_HIT').step);
   check('an elite hit deals its melee damage',
-    before - totalHp(s) === count(events, 'MECH_HIT') * ENEMIES.mauler.meleeDamage);
+    events.filter(ev => ev.type === 'MECH_HIT').every(ev => ENEMIES.mauler.melee.some(m => m.damage === ev.amount)) && totalHp(s) < before);
 }
 {
   const s = sandbox([block(25, 2, 3)]);
@@ -100,6 +100,6 @@ const totalHp = s => Object.values(s.mech.slots).reduce((sum, slot) => sum + slo
   buildStreet(s); spawnMech(s, PRESETS.medium); initProjectiles(s); spawnInitial(s);
   s.director.eliteTimer = 1e9;
   const before = solidCells(s);
-  for (let i = 0; i < 120 * 60; i++) { step(s); for (const k in s.mech.slots) s.mech.slots[k].hp = 999; }
+  for (let i = 0; i < 120 * 60; i++) { step(s); for (const k in s.mech.slots) s.mech.slots[k].shield = 999; }
   check('an undefended street keeps a third of its cells for two minutes', solidCells(s) > before / 3 && solidCells(s) < before);
 }

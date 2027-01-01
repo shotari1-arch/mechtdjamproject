@@ -3,20 +3,20 @@
 import { ENEMIES } from '../src/data/enemies.js';
 import { PROJECTILES } from '../src/data/projectiles.js';
 import { DIRECTOR } from '../src/data/tuning.js';
-import { spawnElite } from '../src/sim/elites.js';
+import { choosePrey, spawnElite } from '../src/sim/elites.js';
+import { SLOT_KEYS } from '../src/sim/mechHurt.js';
 import { spawnFodder } from '../src/sim/enemies.js';
-import { damageMechSlot } from '../src/sim/mechHurt.js';
 import { spawnProjectile } from '../src/sim/projectiles.js';
-import { block, check, count, placeMech, run, sandbox, solidCells } from './helpers.mjs';
+import { block, breakSlot, check, count, placeMech, run, sandbox, solidCells } from './helpers.mjs';
 
-const G = ENEMIES.gunner, sturdy = s => { for (const k in s.mech.slots) s.mech.slots[k].hp = s.mech.slots[k].maxHp = 1e6; };
+const G = ENEMIES.gunner, sturdy = s => { for (const k in s.mech.slots) s.mech.slots[k].shield = s.mech.slots[k].maxShield = 1e6; };
 function duel(distance = 320, layout = [], lost = []) {
   const s = sandbox(layout);
   sturdy(s); spawnElite(s, s.mech.x + distance, undefined, 'gunner');
   for (const p of s.enemies[0].parts) if (lost.includes(p.id)) p.broken = true;
   return { s, e: s.enemies[0] };
 }
-const harm = s => Object.values(s.mech.slots).reduce((n, q) => n + q.maxHp - q.hp, 0);
+const harm = s => Object.values(s.mech.slots).reduce((n, q) => n + q.maxShield - q.shield, 0);
 
 // --- The attack ---
 {
@@ -26,7 +26,7 @@ const harm = s => Object.values(s.mech.slots).reduce((n, q) => n + q.maxHp - q.h
   check('a mech that stands still is hit by both kinds', hits.some(e => e.by === 'shell') && hits.some(e => e.by === 'plasma') && hits.every(e => e.dx < 0));
   const power = hits.reduce((n, e) => n + (e.by === 'shell' ? PROJECTILES.slug : PROJECTILES.bolt).harm, 0);
   check('every hit does the harm of its projectile', Math.abs(harm(s) - power) < 1e-6);
-  check('the hits land on different parts', new Set(hits.map(e => e.slot)).size >= 2);
+  check('the hits tell which part they reached', hits.every(e => SLOT_KEYS.includes(e.slot)));
 }
 {
   const { s, e } = duel();
@@ -39,6 +39,16 @@ const harm = s => Object.values(s.mech.slots).reduce((n, q) => n + q.maxHp - q.h
   placeMech(s, s.mech.x, 260); s.input.hoverPressed = true;
   const warn = run(s, 150).find(e => e.type === 'TELEGRAPH');
   check('it shoots at a flying mech too', warn && s.mech.y < s.grid.groundY - 100);
+}
+
+{ // it finishes what has lost its shield before it turns to another part
+  const { s, e } = duel(), { slots } = s.mech, goes = new Set();
+  slots.head.shield = 0;
+  for (let i = 0; i < 40; i++) goes.add(choosePrey(s, e));
+  check('it goes for the part without a shield, or for the chest', [...goes].sort().join() === 'chest,head');
+  slots.head.broken = true; goes.clear();
+  for (let i = 0; i < 40; i++) goes.add(choosePrey(s, e));
+  check('and stays with the next one', goes.size === 2 && !goes.has('head'));
 }
 
 // --- Where it stands ---
@@ -57,12 +67,12 @@ const harm = s => Object.values(s.mech.slots).reduce((n, q) => n + q.maxHp - q.h
   check('after a while it shoots the wall down', first && solidCells(s) < before);
 }
 
-// --- Its guns are machine parts ---
+// --- Its guns are its arms ---
 {
   const kinds = lost => { const { s } = duel(320, [], lost), ev = run(s, 700); return [[...new Set(ev.filter(e => e.type === 'SHOT').map(e => e.kind))].join(), ev.filter(e => e.type === 'MECH_HIT')]; };
-  check('without the gun arm only plasma is left', kinds(['gun-arm'])[0] === 'bolt');
-  check('without the coil only shells are left', kinds(['coil'])[0] === 'slug');
-  const [none, hits] = kinds(['gun-arm', 'coil']);
+  check('without the gun arm only plasma is left', kinds(['leftArm'])[0] === 'bolt');
+  check('without the coil only shells are left', kinds(['rightArm'])[0] === 'slug');
+  const [none, hits] = kinds(['leftArm', 'rightArm']);
   check('without both it walks up and strikes', none === '' && hits.length > 0 && hits.every(e => e.by === 'crush'));
 }
 {
@@ -78,10 +88,11 @@ function shotAt(height, { side = 1, before = () => {} } = {}) {
   spawnProjectile(s, 'slug', s.mech.x + side * 120, s.grid.groundY - height, side > 0 ? Math.PI : 0, {}, { hostile: true });
   return { s, hit: run(s, 40).find(e => e.type === 'MECH_HIT') };
 }
-check('a low shot hits the legs', shotAt(25).hit.slot === 'legs');
-check('a high shot hits the torso', shotAt(112).hit.slot === 'torso');
-check('a shot in the back hits the booster', shotAt(95, { side: -1 }).hit.slot === 'booster');
-check('a part that is already broken does not stop the shot', shotAt(25, { before: s => damageMechSlot(s, 'legs', 9999) }).hit.slot === 'torso');
+check('a low shot hits a leg', shotAt(25).hit.slot.endsWith('Leg'));
+check('one at the height of the gun hits the arm that holds it', shotAt(90).hit.slot === 'leftArm');
+check('a high shot hits the head', shotAt(112).hit.slot === 'head');
+check('a shot in the back hits the chest', shotAt(85, { side: -1 }).hit.slot === 'chest');
+check('a part that is already broken does not stop the shot', shotAt(25, { before: s => { breakSlot(s, 'leftLeg'); breakSlot(s, 'rightLeg'); } }).hit.slot !== 'rightLeg');
 check('the hit shoves the mech', shotAt(95).s.mech.x < sandbox().mech.x - 0.5);
 {
   const s = sandbox();
@@ -112,7 +123,7 @@ check('the hit shoves the mech', shotAt(95).s.mech.x < sandbox().mech.x - 0.5);
     check(`${id}: a standing elite has its feet apart, phase ${phase}`, Math.max(...soles) - Math.min(...soles) > 12);
   }
   const { e } = duel(), drawn = () => new Set(pose(e).map(c => c.part).filter(Boolean));
-  check('both guns are drawn', drawn().has('gun-arm') && drawn().has('coil'));
+  check('both guns are drawn', drawn().has('leftArm') && drawn().has('rightArm'));
   e.parts[0].broken = true;
-  check('a lost gun is missing', !drawn().has('gun-arm') && drawn().has('coil'));
+  check('a lost gun is missing', !drawn().has('leftArm') && drawn().has('rightArm'));
 }

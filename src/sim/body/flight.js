@@ -1,6 +1,6 @@
 // sim/body/flight.js - leaving the ground, thrust against gravity, hover, dash and touch-down.
 import { ENERGY, GRAVITY, HANDLING, LANDING } from '../../data/kits.js';
-import { spend } from './drive.js';
+import { legShare, spend } from './drive.js';
 import { dust, emit } from './events.js';
 import { plant } from './foot.js';
 import { groundAt } from './ground.js';
@@ -10,7 +10,7 @@ import { airborne, operational } from './status.js';
 // Hover is a height controller with limited thrust; it exists only in the air.
 export function setHover(body, on) {
   const d = body.drive;
-  if (on && (!airborne(body) || body.disabled.thrusters)) return false;
+  if (on && (!airborne(body) || !legShare(body))) return false;
   if (on && !d.hover) d.hoverY = null;
   return (d.hover = !!on);
 }
@@ -19,7 +19,7 @@ export function setHover(body, on) {
 export function dash(body, dir) {
   const d = body.drive, kit = body.kit;
   const ready = operational(body) && body.phaseName !== 'crouch' && d.dashCd <= 0 && d.overheat <= 0 && d.energy >= ENERGY.dashMin;
-  if (!dir || !ready || body.disabled.thrusters) return false;
+  if (!dir || !ready || !legShare(body)) return false;
   if (d.landing && d.landing.t < d.landing.dur * LANDING.dashAfter) return false; // the legs take the landing first
   dir = Math.sign(dir);
   d.landing = null;
@@ -51,7 +51,7 @@ export function stepJump(body, h) {
 
 // Thrust ordered this step, in units/s^2.
 function thrust(body) {
-  const d = body.drive, { orders } = body, limit = body.kit.thrust, able = d.overheat <= 0 && !body.disabled.thrusters;
+  const d = body.drive, { orders } = body, limit = body.kit.thrust, able = d.overheat <= 0 && legShare(body) > 0;
   if (orders.up && able) return clamp((body.kit.climb - body.vy) * 7 + GRAVITY, 0, limit);
   if (d.hover && able) {
     if (d.hoverY === null && Math.abs(body.vy) < 30) d.hoverY = d.feetY; // first sheds speed, then anchors

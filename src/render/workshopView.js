@@ -12,7 +12,7 @@ import { bloom } from './scene/lighting.js';
 import { createDamageRange } from './damageRange.js';
 
 const STEP = 1 / 60, R = Math.round, C = 66;
-const LABELS = { head: 'head', torso: 'torso', pack: 'thrusters', launcher: 'rockets', arm0: 'gun arm', arm1: 'off arm', leg0: 'near leg', leg1: 'far leg' };
+const LABELS = { head: 'head', torso: 'chest', pack: 'thrusters', launcher: 'rockets', arm0: 'left arm', arm1: 'right arm', leg0: 'left leg', leg1: 'right leg' };
 const ROWS = [[['head', 'launcher', 'pack'], ['torso'], ['arm1']], [['arm0'], ['leg0'], ['leg1']]]; // left side, right side
 const SKELETON = [['pelvis', 'mid'], ['mid', 'chest'], ['neck', 'head'], ['hand0', 'tip'],
   ...[0, 1].flatMap(i => [['shoulder' + i, 'elbow' + i], ['elbow' + i, 'hand' + i], ['hip' + i, 'knee' + i], ['knee' + i, 'ankle' + i], ['heel' + i, 'toe' + i]])];

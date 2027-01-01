@@ -1,6 +1,5 @@
 // tests/flight.test.mjs - jump, ascent, hover and momentum in the air, through the game's input.
-import { damageMechSlot } from '../src/sim/mechHurt.js';
-import { check, count, placeMech, run, sandbox } from './helpers.mjs';
+import { breakSlot, check, count, placeMech, run, sandbox } from './helpers.mjs';
 
 function airborne(height = 400, press = {}, preset = 'medium') {
   const s = sandbox([], preset);
@@ -42,9 +41,9 @@ for (const [name, press] of [['a second press', { hoverPressed: true }], ['W', {
 {
   const s = airborne(300, { hoverPressed: true });
   run(s, 30);
-  damageMechSlot(s, 'booster', 9999);
+  breakSlot(s, 'leftLeg'); breakSlot(s, 'rightLeg');
   run(s, 90);
-  check('a broken booster ends the flight', s.mech.grounded);
+  check('without legs the flight ends', s.mech.grounded);
 }
 {
   const s = sandbox();

@@ -1,19 +1,21 @@
-// sim/elites.js - elites hunt the mech, climb and jump, announce every attack and can be clashed while they do.
+// sim/elites.js - elites hunt the mech, climb and jump, announce every attack and can be clashed while they do. They have the
+// parts of the mech and lose the same with them: an arm its weapon, a leg half of the speed.
 import { ENEMIES } from '../data/enemies.js';
 import { SANDBOX } from '../data/waves.js';
 import { CLASH, DIRECTOR } from '../data/tuning.js';
 import { applyGravity, moveAndCollide, destroyArea2x2, isSolid, colAtX, rowAtY } from './buildings.js';
-import { hurtEnemy } from './hurt.js';
+import { finish, hurtEnemy } from './hurt.js';
 import { canShoot, updateGunner } from './gunner.js';
-import { damageMechSlot } from './mechHurt.js';
+import { SLOT_KEYS, damageMechSlot } from './mechHurt.js';
+import { createParts, intact, vitalOf } from './parts.js';
 
 export function spawnElite(state, x, y = SANDBOX.groundY, id = 'mauler') {
-  const d = ENEMIES[id];
+  const d = ENEMIES[id], parts = createParts(d.parts), { hp } = vitalOf({ parts });
   state.enemies.push({
     kind: 'elite', id, x, y, vx: 0, vy: 0, w: d.w, h: d.h,
-    hp: d.hp, maxHp: d.hp, facing: -1,
+    hp, maxHp: hp, facing: -1, parts, sunk: 0, arm: null, prey: null,
     state: 'hunt', stateT: 0, cooldown: 1.2, hitDone: false,
-    launchedTimer: 0, parts: d.parts.map(p => ({ id: p.id, name: p.name, broken: false })),
+    launchedTimer: 0,
     seed: Math.random() * 10,
   });
 }
@@ -45,6 +47,21 @@ export function eliteDropX(state) {
   return fallback;
 }
 
+export const legsOf = e => (intact(e, 'leftLeg') + intact(e, 'rightLeg')) / 2; // share of its speed
+
+// The part of the mech it goes for: the same one until that is off, and first one that has already lost its shield.
+export function choosePrey(state, e) {
+  const { slots } = state.mech, left = SLOT_KEYS.filter(k => k !== 'chest' && !slots[k].broken), bare = left.filter(k => slots[k].shield <= 0), from = bare.length ? bare : left;
+  if (!from.includes(e.prey)) e.prey = from[(Math.random() * from.length) | 0] || 'chest';
+  return Math.random() < ENEMIES[e.id].chestBlows ? 'chest' : e.prey;
+}
+
+// The arm it strikes with next, or none: then it rams.
+function nextArm(e) {
+  const arms = ENEMIES[e.id].melee.filter(m => intact(e, m.part));
+  return arms[(arms.findIndex(m => m.part === e.arm) + 1) % arms.length]?.part || null;
+}
+
 function eliteMeleeHit(state, e) {
   const mech = state.mech;
   const d = ENEMIES[e.id];
@@ -53,8 +70,8 @@ function eliteMeleeHit(state, e) {
   if (Math.sign(dx) === e.facing && Math.abs(dx) < d.meleeRange + mech.w / 2 &&
       Math.abs(mech.y - e.y) < d.meleeHeight) {
     e.hitDone = true;
-    const slots = ['torso', 'leftArm', 'rightArm', 'legs'];
-    damageMechSlot(state, slots[(Math.random() * slots.length) | 0], d.meleeDamage, { x: e.facing * d.meleeMomentum, y: 0 }, { by: 'crush', dx: e.facing, dy: 0 });
+    const weapon = d.melee.find(m => m.part === e.arm);
+    damageMechSlot(state, choosePrey(state, e), weapon ? weapon.damage : d.ramDamage, { x: e.facing * d.meleeMomentum, y: 0 }, { by: 'crush', dx: e.facing, dy: 0 });
   }
 }
 
@@ -97,12 +114,13 @@ export function updateElite(state, e, dt) {
       const { col, row } = impactArea(state.grid, e, res);
       state.events.push({ type: 'IMPACT', x: e.x, y: e.y - e.h / 2 });
       destroyArea2x2(state, col, row);
-      hurtEnemy(state, e, e.doomed ? e.hp : d.launchedImpactDamage, { by: 'crush', dx: Math.sign(e.vx || res.wallDir) });
+      const blow = { by: 'crush', dx: Math.sign(e.vx || res.wallDir) };
+      if (e.doomed) finish(state, e, blow); else hurtEnemy(state, e, d.launchedImpactDamage, { ...blow, part: vitalOf(e) });
       e.launchedTimer = 0;
       e.state = 'recover'; e.stateT = 0;
       e.vx = 0;
     } else if (e.launchedTimer <= 0 && res.grounded) {
-      if (e.doomed) e.hp = 0;
+      if (e.doomed) finish(state, e, { by: 'crush' });
       e.state = 'hunt'; e.stateT = 0; e.cooldown = d.cooldownTime;
     }
     return;
@@ -111,19 +129,19 @@ export function updateElite(state, e, dt) {
   if (!mech || state.defeat) { e.vx = 0; moveAndCollide(state, e, dt); return; }
   const dx = mech.x - e.x;
   e.facing = dx >= 0 ? 1 : -1;
-  if (canShoot(e)) { updateGunner(state, e, dt); return; }
+  if (canShoot(e)) { updateGunner(state, e, legsOf(e), dt); return; }
 
   switch (e.state) {
     case 'hunt': {
       // Within reach it holds its ground, and backs off when a lunge ended inside the mech.
       const inReach = Math.abs(mech.y - e.y) < d.telegraphHeight;
-      const gap = inReach ? Math.abs(dx) : Infinity;
-      e.vx = gap > d.standoff ? e.facing * d.speed : gap < d.standoff * 0.8 ? -e.facing * d.speed : 0;
+      const gap = inReach ? Math.abs(dx) : Infinity, legs = legsOf(e), speed = e.facing * d.speed * legs;
+      e.vx = gap > d.standoff ? speed : gap < d.standoff * 0.8 ? -speed : 0;
       if (e.cooldown > 0) e.cooldown -= dt;
       const res = moveAndCollide(state, e, dt);
-      if (res.hitWall && res.grounded && gap > d.standoff) e.vy = -d.jumpVel; // climb/jump over obstacles
+      if (legs && res.hitWall && res.grounded && gap > d.standoff) e.vy = -d.jumpVel; // climb/jump over obstacles
       if (Math.abs(dx) < d.meleeRange && inReach && e.cooldown <= 0) {
-        e.state = 'telegraph'; e.stateT = 0; e.vx = 0;
+        e.state = 'telegraph'; e.stateT = 0; e.vx = 0; e.arm = nextArm(e);
         state.events.push({ type: 'TELEGRAPH', x: e.x, y: e.y - e.h, dur: d.telegraphTime });
       }
       break;
@@ -131,9 +149,10 @@ export function updateElite(state, e, dt) {
     case 'telegraph': {
       e.vx = 0;
       moveAndCollide(state, e, dt);
+      if (e.arm && !intact(e, e.arm)) { e.state = 'recover'; e.stateT = 0; break; } // it lost the arm it had raised
       if (e.stateT >= d.telegraphTime) {
         e.state = 'attack'; e.stateT = 0; e.hitDone = false;
-        e.vx = e.facing * d.attackLunge;
+        e.vx = legsOf(e) ? e.facing * d.attackLunge : 0;
         state.events.push({ type: 'ELITE_ATTACK', x: e.x, y: e.y - e.h / 2 });
       }
       break;

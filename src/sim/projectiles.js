@@ -1,13 +1,12 @@
 // sim/projectiles.js - the projectile pool: flight, guidance and impacts. What a projectile does is data
 // (data/projectiles.js): flight and impact only read its entry. A hostile one flies at the mech and through the horde.
-import { ENEMIES } from '../data/enemies.js';
 import { LAUNCHER, UNIT, WEAPON_EFFECT } from '../data/kits.js';
 import { PROJECTILES } from '../data/projectiles.js';
 import { damageCell, isSolid, colAtX, rowAtY, CELL, cellLeftX, cellTopY } from './buildings.js';
 import { eliteInClashWindow, triggerClash } from './clash.js';
 import { hurtEnemy, ignite } from './hurt.js';
 import { shootMech } from './mechHurt.js';
-import { hasParts, partAt, targetsOf } from './parts.js';
+import { partAt, targetsOf, vitalOf } from './parts.js';
 
 const POOL_SIZE = 160;
 
@@ -67,19 +66,14 @@ function enemyAt(state, x, y, r) {
   return null;
 }
 
-// Machine parts shield an elite: the share of weapon damage that gets through.
-const armorOf = (e, pierce) => {
-  const a = e.kind === 'elite' ? ENEMIES[e.id].armor[e.parts.filter(p => !p.broken).length] : 1;
-  return a + (1 - a) * pierce;
-};
-
 // A hit on an enemy, on the part it meets. Inside the clash window a canClash weapon launches it.
 function strike(state, p, e, type, damage) {
   const n = Math.hypot(p.vx, p.vy) || 1, dx = p.vx / n, dy = p.vy / n;
   if (p.canClash && eliteInClashWindow(e)) triggerClash(state, e, Math.sign(p.vx) || 1, p.clashBonusKnockback);
   else state.events.push({ type: 'HIT_ENEMY', x: p.x, y: p.y, kind: e.kind, enemy: e, by: type.by, dx, dy });
-  const part = hasParts(e) ? partAt(e, p.x, p.y) : null;
-  hurtEnemy(state, e, damage * armorOf(e, type.pierce), { by: type.by, dx, dy, x: p.x, y: p.y, part });
+  const part = partAt(e, p.x, p.y), wound = { by: type.by, dx, dy, x: p.x, y: p.y };
+  hurtEnemy(state, e, damage, { ...wound, part });
+  if (type.pierce && e.kind === 'elite' && !part.vital) hurtEnemy(state, e, damage * type.pierce, { ...wound, part: vitalOf(e) });
   if (type.burn) ignite(e, type.burn, type.by, part);
 }
 
@@ -107,7 +101,7 @@ function explode(state, p, victim) {
     if (e === victim || e.hp <= 0) continue;
     for (const t of targetsOf(e)) {
       const dx = t.x - x, dy = t.y - y, d = Math.hypot(dx, dy), reach = R * E.splashRadius;
-      if (d < reach) hurtEnemy(state, e, type.power * E.splash * E.enemies * (1 - d / reach) * armorOf(e, type.pierce), { by: type.by, dx, dy, ...t });
+      if (d < reach) hurtEnemy(state, e, type.power * E.splash * E.enemies * (1 - d / reach), { by: type.by, dx, dy, ...t });
     }
   }
 }

@@ -9,7 +9,7 @@ export class ShapeCell {
   begin() { this.px.fill(0); this.own.fill(0); this.tag = 0; this.x0 = this.y0 = this.size; this.x1 = this.y1 = 0; this.outline = []; }
   // A capsule from a (radius ra) to b (radius rb); (0, 0) is the middle of the cell. tone: 0..255, 170 is neutral.
   capsule(a, b, ra, rb, material, tone = 170) {
-    const { size: n, half, px } = this, ax = a.x + half, ay = a.y + half, dx = b.x - a.x, dy = b.y - a.y, len2 = dx * dx + dy * dy || 1e-6, r = Math.max(ra, rb);
+    const { size: n, half, px } = this, ax = a.x + half, ay = a.y + half, dx = b.x - a.x, dy = b.y - a.y, len2 = dx * dx + dy * dy || 1e-6, len = Math.sqrt(len2), r = Math.max(ra, rb);
     const x0 = clamp(Math.floor(Math.min(ax, ax + dx) - r), 1, n - 2), x1 = clamp(Math.ceil(Math.max(ax, ax + dx) + r), 1, n - 2);
     const y0 = clamp(Math.floor(Math.min(ay, ay + dy) - r), 1, n - 2), y1 = clamp(Math.ceil(Math.max(ay, ay + dy) + r), 1, n - 2);
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
@@ -18,9 +18,15 @@ export class ShapeCell {
       const o = (y * n + x) * 6;
       this.own[y * n + x] = this.tag;
       px[o] = 128 + ox / R * 120; px[o + 1] = 128 - oy / R * 120; px[o + 2] = material + 1;
-      px[o + 3] = d > R - 1.2 ? tone * 0.72 : tone; px[o + 4] = smoothNoise(x / 4, y / 4, 1) * 255; // the rim separates overlapping limbs
+      px[o + 3] = d > R - 1.2 ? tone * 0.72 : tone; px[o + 4] = smoothNoise(t * len / 4 + 40, (ox * dy - oy * dx) / len / 4 + 40, this.tag + 1) * 255; // the rim separates overlapping limbs; wear stays on the limb
     }
     this.x0 = Math.min(this.x0, x0); this.x1 = Math.max(this.x1, x1); this.y0 = Math.min(this.y0, y0); this.y1 = Math.max(this.y1, y1);
+  }
+  // Only the pixels of one tag, as a cell of its own.
+  only(tag) {
+    const { size: n, own } = this, px = new Uint8Array(n * n * 6);
+    for (let k = 0; k < own.length; k++) if (own[k] === tag && this.px[k * 6 + 2]) px[k * 6 + 2] = 1;
+    return { px, x0: this.x0, x1: this.x1, y0: this.y0, y1: this.y1 };
   }
   finish() { this.outline = finishEdges(this.px, this, this.size, this.size); return this; }
 }

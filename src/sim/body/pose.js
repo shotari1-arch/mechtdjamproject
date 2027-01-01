@@ -1,5 +1,6 @@
 // sim/body/pose.js - the pose the mech aims for this step: hips over the feet, lean into the
 // motion, idle sway, gait swing, and on top of it thrust, dash and landing.
+import { HANDLING } from '../../data/kits.js';
 import { CYCLE } from '../../data/rig.js';
 import { CH, CHANNELS } from './channels.js';
 import { jumpSpeed } from './flight.js';
@@ -106,6 +107,9 @@ export function targetPose(body, h) {
     const a = lerp(.10, -.42 - Math.abs(lean) * .5, out);
     P[CH.arm1] = lerp(P[CH.arm1], a, out); P[CH.fore1] = lerp(P[CH.fore1], a + 1.05, out);
   }
+  const [near, far] = body.legs;
+  if (!near && !far) { P[CH.hip] = HANDLING.legless * H; return P; } // it sits on the ground, or hangs in the air until it lands
+  if (!near || !far) P[CH.hip] -= HANDLING.limp * H * body.feet[near ? 1 : 0].load;
   if (body.base !== 'getup') P[CH.hip] = Math.max(P[CH.hip], .30 * H + body.comp * .5); // room for the shin and the foot
   return P;
 }

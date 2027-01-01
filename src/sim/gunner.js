@@ -2,12 +2,14 @@
 // Without its guns it fights like any other elite (sim/elites.js).
 import { ENEMIES } from '../data/enemies.js';
 import { colAtX, isSolid, moveAndCollide, rowAtY, CELL } from './buildings.js';
+import { choosePrey } from './elites.js';
+import { placeOf } from './mechHurt.js';
 import { spawnProjectile } from './projectiles.js';
 
 const gunsOf = e => (ENEMIES[e.id].shots || []).filter(q => e.parts.some(p => p.id === q.part && !p.broken));
 export const canShoot = e => gunsOf(e).length > 0;
 
-const pivotOf = (e, gun) => ({ x: e.x + gun.pivot[0] * e.facing, y: e.y + gun.pivot[1] });
+const pivotOf = (e, gun) => ({ x: e.x + gun.pivot[0] * e.facing, y: e.y + e.sunk + gun.pivot[1] });
 // The muzzle of the gun it aims with, in street pixels.
 export function muzzle(e) {
   const p = pivotOf(e, e.gun);
@@ -25,35 +27,37 @@ function clearLine(state, x, y, angle, far) {
 
 const change = (e, name) => { e.state = name; e.stateT = 0; };
 
-// Points the gun at the spot on the mech it has chosen. Returns the distance.
+// Points the gun at the part of the mech it has chosen. Returns the distance.
 function takeAim(state, e) {
-  const { mech } = state, p = pivotOf(e, e.gun), dx = mech.x - p.x, dy = mech.y - mech.h * e.aimAt - p.y;
+  const p = pivotOf(e, e.gun), goal = placeOf(state, e.aimAt), dx = goal.x - p.x, dy = goal.y - p.y;
   e.aim = Math.atan2(dy, dx);
   return Math.hypot(dx, dy);
 }
 
-function hunt(state, e, d, dt) {
+function hunt(state, e, d, legs, dt) {
   const guns = gunsOf(e), { mech } = state, gap = Math.abs(mech.x - e.x);
   if (!guns.includes(e.gun)) e.gun = guns[0];
-  e.aimAt ??= d.aim[1];
+  e.aimAt ??= 'chest';
   const distance = takeAim(state, e), from = pivotOf(e, e.gun), clear = clearLine(state, from.x, from.y, e.aim, distance) >= distance;
   e.blocked = clear ? 0 : (e.blocked || 0) + dt;
   const come = distance > d.range || !clear, back = !come && gap < d.hold * 0.8;
-  e.vx = come ? e.facing * d.speed : back ? -e.facing * d.speed : 0;
+  e.vx = (come ? e.facing : back ? -e.facing : 0) * d.speed * legs;
   if (e.cooldown > 0) e.cooldown -= dt;
   const res = moveAndCollide(state, e, dt);
-  if (come && res.hitWall && res.grounded) e.vy = -d.jumpVel;
+  if (legs && come && res.hitWall && res.grounded) e.vy = -d.jumpVel;
   if (!res.grounded || e.cooldown > 0 || distance > d.range || !(clear || e.blocked > d.patience)) return;
-  e.aimAt = d.aim[0] + Math.random() * (d.aim[1] - d.aim[0]);
+  e.aimAt = choosePrey(state, e);
   e.vx = 0; change(e, 'telegraph');
   state.events.push({ type: 'TELEGRAPH', x: e.x, y: e.y - e.h, dur: d.telegraphTime });
 }
 
-export function updateGunner(state, e, dt) {
+// legs: share of its speed that is left.
+export function updateGunner(state, e, legs, dt) {
   const d = ENEMIES[e.id];
-  if (e.state === 'hunt') { hunt(state, e, d, dt); return; }
+  if (e.state === 'hunt') { hunt(state, e, d, legs, dt); return; }
   e.vx = 0; moveAndCollide(state, e, dt);
-  if (e.state === 'telegraph') {
+  if (e.state === 'telegraph' && !gunsOf(e).includes(e.gun)) change(e, 'recover'); // it lost the gun it was aiming
+  else if (e.state === 'telegraph') {
     if (e.stateT < d.telegraphTime - d.lockTime) takeAim(state, e);
     else e.facing = Math.cos(e.aim) < 0 ? -1 : 1;
     const m = muzzle(e);

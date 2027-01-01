@@ -5,9 +5,8 @@ import { WEAPON_EFFECT } from '../src/data/kits.js';
 import { PROJECTILES } from '../src/data/projectiles.js';
 import { spawnElite } from '../src/sim/elites.js';
 import { spawnFodder } from '../src/sim/enemies.js';
-import { damageMechSlot } from '../src/sim/mechHurt.js';
 import { spawnProjectile } from '../src/sim/projectiles.js';
-import { block, check, count, run, sandbox, solidCells } from './helpers.mjs';
+import { block, breakSlot, check, count, partOf, run, sandbox, solidCells, total } from './helpers.mjs';
 
 check('every projectile names a known kind of damage', Object.values(PROJECTILES).every(p => DAMAGE[p.by]));
 check('shell, rocket and plasma do different damage', new Set(Object.values(PROJECTILES).map(p => p.by)).size === 3);
@@ -25,15 +24,15 @@ for (const kind in PROJECTILES) {
   check(`${kind}: the events carry its type, damage, direction and target`, hit.by === PROJECTILES[kind].by && hit.dx > 0.5 && hit.enemy === s.enemies[0] && blast.kind === kind);
 }
 {
-  const loss = kind => { const { s } = shoot(kind, elite, 14); return ENEMIES.mauler.hp - s.enemies[0].hp; }, direct = kind => PROJECTILES[kind].power * WEAPON_EFFECT.direct * WEAPON_EFFECT.enemies;
-  check('plasma goes through armor that stops a shell', loss('plasma') / direct('plasma') > 1.3 * loss('shell') / direct('shell'));
-  const { s } = shoot('plasma', elite, 25), e = s.enemies[0], before = e.hp;
+  const chest = e => { const p = partOf(e, 'chest'); return p.shield + p.hp; }, loss = kind => { const { s } = shoot(kind, elite, 14), d = ENEMIES.mauler.parts.find(p => p.vital); return d.shield + d.hp - chest(s.enemies[0]); }, direct = kind => PROJECTILES[kind].power * WEAPON_EFFECT.direct * WEAPON_EFFECT.enemies;
+  check('plasma reaches the chest through the part it hits', loss('plasma') / direct('plasma') > 1.3 * loss('shell') / direct('shell'));
+  const { s } = shoot('plasma', elite, 25), e = s.enemies[0], before = total(e);
   run(s, 30, () => { e.cooldown = 99; });
-  check('plasma keeps burning', e.hp < before - 2);
+  check('plasma keeps burning', total(e) < before - 2);
   run(s, 300, () => { e.cooldown = 99; });
-  const after = e.hp;
+  const after = total(e);
   run(s, 60, () => { e.cooldown = 99; });
-  check('but not forever', e.hp === after);
+  check('but not forever', total(e) === after);
 }
 {
   const hole = kind => { const all = [block(20, 5, 8)], a = sandbox(all), n = solidCells(a), { s } = shoot(kind, () => {}, 60, all); return n - solidCells(s); };
@@ -66,7 +65,7 @@ for (const kind in PROJECTILES) {
   s.enemies.length = 0; s.events.length = 0;
   spawnFodder(s, s.mech.x + 20);
   check('a husk claws', run(s, 60).find(e => e.type === 'MECH_HIT').by === 'claw');
-  damageMechSlot(s, 'rightArm', 999, null, { by: 'plasma', dx: 1, dy: 0 });
+  breakSlot(s, 'rightArm', { by: 'plasma', dx: 1, dy: 0 });
   check('a broken part tells what broke it', s.events.find(e => e.type === 'PART_BROKEN').by === 'plasma');
 }
 // --- How an enemy dies: its last picture comes apart ---

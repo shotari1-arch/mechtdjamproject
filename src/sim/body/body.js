@@ -25,7 +25,7 @@ const joints = () => Object.fromEntries(JOINTS.map(j => [j, pt()]));
 export function createBody({ kit, x = 0, facing = 1, world }) {
   const body = {
     H: BODY_HEIGHT, world, facing, events: [],
-    orders: { move: 0, up: false, down: false }, disabled: { legs: false, thrusters: false },
+    orders: { move: 0, up: false, down: false }, legs: [true, true], // which of them still carry it
     pose: joints(), prev: joints(),
   };
   setKit(body, kit);

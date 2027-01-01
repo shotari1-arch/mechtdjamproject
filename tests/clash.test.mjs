@@ -6,7 +6,7 @@ import { CELL, isSolid } from '../src/sim/buildings.js';
 import { triggerClash } from '../src/sim/clash.js';
 import { spawnElite } from '../src/sim/elites.js';
 import { spawnFodder } from '../src/sim/enemies.js';
-import { block, check, count, placeMech, run, sandbox, solidCells, step } from './helpers.mjs';
+import { breakPart, partOf, block, check, count, placeMech, run, sandbox, solidCells, step } from './helpers.mjs';
 
 // An elite next to the mech, forced into the given state.
 function duel(eliteState, stateT = 0) {
@@ -89,8 +89,8 @@ const ground = SANDBOX.groundY;
 for (const [side, col, dir] of [['right', 40, 1], ['left', 20, -1]]) {
   const r = launch([block(col, 6, 8)], 900, ground, dir);
   check(`a launch into a ${side} wall breaks a 2x2 area`, r.destroyed === 4);
-  check(`the ${side} wall impact hurts the elite`,
-    r.e.hp === ENEMIES.mauler.hp - ENEMIES.mauler.clashPartDamage - ENEMIES.mauler.launchedImpactDamage);
+  const chest = partOf(r.e, 'chest'), whole = ENEMIES.mauler.parts.find(p => p.vital);
+  check(`the ${side} wall impact hurts the elite`, chest.shield + chest.hp === whole.shield + whole.hp - ENEMIES.mauler.clashPartDamage - ENEMIES.mauler.launchedImpactDamage);
 }
 {
   const r = launch([block(37, 6, 1)], 960, ground, 1);
@@ -113,25 +113,26 @@ for (const [side, col, dir] of [['right', 40, 1], ['left', 20, -1]]) {
   check('no impact after the 0.6 s launch window', count(r.events, 'IMPACT') === 0 && r.destroyed === 0);
 }
 
-// --- Parts are armor, and the last clash finishes the elite ---
+// --- The last clash finishes the elite ---
 {
   const s = sandbox([block(40, 6, 8)]);
   placeMech(s, 64);
   spawnElite(s, 900);
   const e = s.enemies[0];
-  for (let i = 0; i < 3; i++) triggerClash(s, e, 1, 720);
-  check('three clashes strip every part and leave the elite alive', e.parts.every(p => p.broken) && e.hp > 0);
-  Object.assign(e, { x: 900, y: ground, hp: 999 });
+  for (let i = 0; i < 2; i++) triggerClash(s, e, 1, 720);
+  check('two clashes take two parts and leave the elite alive', e.parts.filter(p => p.broken).length === 2 && e.hp > 0);
+  for (const p of e.parts) if (!p.vital && !p.broken) breakPart(s, e, p.id);
+  Object.assign(e, { x: 900, y: ground }); partOf(e, 'chest').hp = 999; s.events.length = 0;
   triggerClash(s, e, 1, 720);
   const events = run(s, 60);
-  check('a clash without parts left finishes it on impact', count(events, 'IMPACT') === 1 && count(events, 'DEATH') === 1 && s.kills === 1);
+  check('a clash with nothing but a chest left finishes it on impact', count(events, 'IMPACT') === 1 && count(events, 'DEATH') === 1 && s.kills === 1);
 }
 {
   const s = sandbox();
   placeMech(s, 64);
   spawnElite(s, 900);
   const e = s.enemies[0];
-  e.parts.forEach(p => { p.broken = true; });
+  e.parts.forEach(p => { p.broken = !p.vital; });
   triggerClash(s, e, 1, 720);
   check('or when it comes down in the open', count(run(s, 90), 'DEATH') === 1);
 }

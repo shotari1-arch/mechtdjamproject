@@ -1,6 +1,7 @@
 // ui/hud.js - the panels around the picture. Reads state, touches the DOM only when a value changes.
 import { ENERGY } from '../data/kits.js';
 import { PROJECTILES } from '../data/projectiles.js';
+import { energyMax } from '../sim/body/drive.js';
 import { altitude } from '../sim/body/status.js';
 import { SLOT_KEYS } from '../sim/mechHurt.js';
 
@@ -27,9 +28,9 @@ export function createHud() {
   };
   return function update(state) {
     const mech = state.mech, d = mech.body.drive;
-    bar('energy', d.energy / ENERGY.max, d.overheat > 0 ? 'bad' : d.energy < 30 ? 'low' : '');
+    bar('energy', d.energy / ENERGY.max, d.overheat > 0 || !energyMax(mech.body) ? 'bad' : d.energy < 30 ? 'low' : '');
     bar('dash', Math.max(0, 1 - d.dashCd / mech.body.kit.dashCd));
-    for (const k of SLOT_KEYS) { const s = mech.slots[k], p = s.hp / s.maxHp; bar('slot-' + k, p, s.broken || p <= 0.25 ? 'bad' : p <= 0.5 ? 'low' : ''); }
+    for (const k of SLOT_KEYS) { const s = mech.slots[k]; bar('shield-' + k, s.shield / s.maxShield); bar('slot-' + k, s.hp / s.maxHp, s.broken ? 'bad' : s.shield <= 0 ? 'low' : ''); }
     set('status', status(mech, state.defeat), v => { $('status').textContent = v; });
     set('round', PROJECTILES[mech.round].name, v => { $('round').textContent = v; $('round').dataset.round = mech.round; });
     set('kills', state.kills, v => { $('kills').textContent = v; });

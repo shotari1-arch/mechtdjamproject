@@ -1,5 +1,7 @@
 // tests/helpers.mjs - shared assertions and headless sandbox setup for the smoke suites.
 import { createState, PHASES } from '../src/state.js';
+import { damageMechSlot } from '../src/sim/mechHurt.js';
+import { hurtEnemy } from '../src/sim/hurt.js';
 import { FIXED_DT, stepSim } from '../src/loop.js';
 import { SANDBOX } from '../src/data/waves.js';
 import { buildStreet, createGrid } from '../src/sim/buildings.js';
@@ -64,4 +66,36 @@ export function solidCells(s) {
   let n = 0;
   for (const m of s.grid.mat) if (m > 0) n++;
   return n;
+}
+
+const WOUND = { by: 'crush', dx: 1, dy: 0 };
+// A part falls to two hits at least: the one that breaks its shield stops there.
+export function breakSlot(s, slot, wound = WOUND) { damageMechSlot(s, slot, 9999, null, wound); damageMechSlot(s, slot, 9999, null, wound); }
+// Everything that is left of an enemy or of the mech: shields and armor.
+export const total = ({ parts, slots }) => (parts || Object.values(slots)).reduce((n, p) => n + p.shield + p.hp, 0);
+export const partOf = (e, id) => e.parts.find(p => p.id === id);
+export function breakPart(s, e, id, wound = WOUND) { for (let i = 0; i < 2 && !partOf(e, id).broken; i++) hurtEnemy(s, e, 9999, { ...wound, part: partOf(e, id) }); }
+
+// Seeds Math.random, so that a whole fight can be repeated. Returns the function that puts the real one back.
+export function seedRandom(seed) {
+  const real = Math.random; let a = seed * 7919 + 17;
+  Math.random = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  return () => { Math.random = real; };
+}
+
+// A player made of inputs alone: it walks, jumps and dashes about, aims at the nearest elite and holds the triggers.
+export function botPlayer() {
+  let turn = 0, dir = 1, t = 0;
+  return s => {
+    const { mech: m, input } = s, far = e => Math.abs(e.x - m.x) + (e.kind === 'elite' ? 0 : 1e5), e = s.enemies.reduce((a, b) => (!a || far(b) < far(a) ? b : a), null);
+    t++;
+    input.mouseWorldX = e ? e.x : m.x + 300; input.mouseWorldY = e ? e.y - e.h * (0.15 + 0.7 * Math.abs(Math.sin(t / 50))) : m.y - 60;
+    input.fireL = true; input.fireR = t % 300 < 30;
+    if (--turn < 0) {
+      turn = 40 + Math.random() * 90; dir = m.x < 600 ? 1 : m.x > 1700 ? -1 : Math.random() < 0.4 ? 0 : Math.random() < 0.5 ? 1 : -1;
+      if (Math.random() < 0.25) input.dashPressed = true;
+      if (Math.random() < 0.3) input.skillPressed = true;
+    }
+    input.right = dir > 0; input.left = dir < 0; input.up = Math.random() < 0.01;
+  };
 }

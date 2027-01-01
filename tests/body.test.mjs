@@ -1,5 +1,6 @@
 // tests/body.test.mjs - the mech body: stored motion of every preset over a fixed course, and the
 // rules its movement must obey whatever the build.
+import { energyMax, loseLeg } from '../src/sim/body/drive.js';
 import fs from 'node:fs';
 import { PRESETS, ENERGY } from '../src/data/kits.js';
 import { BODY_STEP } from '../src/data/rig.js';
@@ -73,8 +74,8 @@ const takeEvents = (b, type) => b.events.filter(e => e.type === type);
   setHover(b, true); steps(b, 60);
   const y = b.drive.feetY; steps(b, 60);
   check('hover holds its altitude', airborne(b) && Math.abs(b.drive.feetY - y) < 4);
-  b.disabled.thrusters = true; steps(b, 120);
-  check('without thrusters the mech comes down and cannot dash', !airborne(b) && !dash(b, 1) && !setHover(b, true));
+  loseLeg(b, 0); loseLeg(b, 1); steps(b, 120);
+  check('without legs the mech comes down and cannot dash', !airborne(b) && !dash(b, 1) && !setHover(b, true));
 }
 { // A hard landing stops the walk until the legs have absorbed it.
   const b = stand('heavy');
@@ -83,12 +84,19 @@ const takeEvents = (b, type) => b.events.filter(e => e.type === type);
   check('a fall from height lands hard', b.landed > 0.3 && takeEvents(b, 'land').length === 1);
   check('the mech walks on after the landing', b.moveV > 0);
 }
-{ // Broken legs: slow walk, no jump.
-  const b = stand(), ok = stand();
-  b.disabled.legs = true; b.orders.move = ok.orders.move = 1; steps(b, 150); steps(ok, 150);
-  check('broken legs slow the walk', b.moveV > 0 && b.moveV < ok.moveV * 0.4);
-  b.orders.up = true; steps(b, 30);
-  check('broken legs cannot jump', b.base === 'ground');
+{ // Each leg gives half of the speed and half of the pool.
+  const whole = stand(), one = stand(), none = stand();
+  loseLeg(one, 1); loseLeg(none, 0); loseLeg(none, 1);
+  check('a lost leg takes its half of the energy along', one.drive.energy === ENERGY.max / 2 && energyMax(one) === ENERGY.max / 2 && none.drive.energy === 0);
+  for (const b of [whole, one, none]) { b.orders.move = 1; steps(b, 200); }
+  check('on one leg it walks half as fast', Math.abs(one.moveV / whole.moveV - 0.5) < 0.02);
+  check('the pool does not fill beyond what the leg gives', one.drive.energy === ENERGY.max / 2);
+  check('without legs it does not move', Math.abs(none.moveV) < 1 && none.drive.energy === 0 && !dash(none, 1));
+  one.drive.energy = 10; loseLeg(one, 1);
+  check('less energy than that stays as it was', one.drive.energy === 10);
+  none.orders.up = true; steps(none, 30);
+  check('and it cannot jump', none.base === 'ground');
+  check('it sits on the ground', none.pose.pelvis.y > -0.25 * none.H);
 }
 { // Recoil is momentum / mass: the light build is thrown back more, and the barrel must be on target.
   const kicks = ['light', 'heavy'].map(p => {

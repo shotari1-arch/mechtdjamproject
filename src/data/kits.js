@@ -57,7 +57,8 @@ export const HANDLING = {
   turnDeadZone: 0.12,      // [H] the aim must cross the body by this much to turn it
   stepUp: 0.24, stepDown: 0.22, // [H] ledges the legs take without a jump
   hoverStiffness: 2.4, fastFall: 0.7, fallCap: 1150,
-  brokenLegs: 0.35,        // walk speed without working legs
+  legless: 0.13,           // [H] hips above the ground when both legs are gone
+  limp: 0.05,              // [H] how far the hips dip over a leg that is gone
   wreckFeet: 0.06,         // [H] a wreck counts as standing this far below its pelvis
 };
 export const LANDING = {

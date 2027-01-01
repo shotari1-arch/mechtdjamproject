@@ -2,7 +2,7 @@
 // by: the kind of damage it does, a key of DAMAGE in data/damage.js; it decides the marks it leaves, how a part
 // breaks and how an enemy dies. Speeds and lengths in body units (190 = the mech's height), times in seconds.
 // power: damage before the multipliers of WEAPON_EFFECT. blast: its radius. force: push on debris.
-// pierce: share of an elite's armor that it ignores. burn: damage over time on whoever it hits directly.
+// pierce: share of a hit on a part of an elite that reaches its chest as well. burn: damage over time on whoever it hits directly.
 // harm: what it takes from the shield of a mech part; only the shots of enemies have it.
 // visual: effect = the explosion in render/fx/impacts.js; light: 1 fire, 6 ice blue.
 export const PROJECTILES = {
@@ -29,12 +29,12 @@ export const PROJECTILES = {
   },
   // The shots of a gunner: slow enough to step out of their way.
   slug: {
-    name: 'Slug', by: 'shell', momentum: 5200, harm: 17, launchSpeed: 1050, drop: 0, life: 2,
+    name: 'Slug', by: 'shell', momentum: 5200, harm: 30, launchSpeed: 1050, drop: 0, life: 2,
     power: 90, blast: 48, force: 160, pierce: 0, burn: null,
     visual: { effect: 'blast', light: 1, glow: 84, pool: 54, flash: 80, rays: [[30, 12, 2, '#be2e1c'], [16, 0, 4, '#e93c25'], [8, 0, 2, '#f2be4c']] },
   },
   bolt: {
-    name: 'Bolt', by: 'plasma', momentum: 2600, harm: 14, launchSpeed: 820, drop: 0, life: 2.5,
+    name: 'Bolt', by: 'plasma', momentum: 2600, harm: 24, launchSpeed: 820, drop: 0, life: 2.5,
     power: 60, blast: 34, force: 40, pierce: 0, burn: null,
     visual: { effect: 'plasma', light: 6, glow: 110, pool: 76, flash: 80, rays: [[24, 8, 2, '#2f86c4'], [12, 0, 5, '#3fcbe4'], [5, 0, 3, '#ffffff']] },
   },

@@ -1,6 +1,6 @@
-// render/fx/mechDamage.js - the fight leaves its marks on the player's mech. Every slot has an energy shield (its HP):
-// while it holds, a hit only lights it up. The hit that breaks it is the first to reach the part and triggers the
-// effect of its kind of damage. Losing a slot costs what it carries: an arm its weapon, the torso the whole top.
+// render/fx/mechDamage.js - the fight leaves its marks on the player's mech. Every slot has an energy shield: while it
+// holds, a hit only lights it up, and the last one bursts it. Then every hit marks the part, and the one that takes the
+// last armor tears it off with all it carries.
 import { DAMAGE, SHIELD } from '../../data/damage.js';
 import { partList, placeParts } from '../pixel/mechFigure.js';
 import { SCALE } from '../pixel/palette.js';
@@ -8,13 +8,14 @@ import { DUST, SMOKE } from './clouds.js';
 import { PartDamage } from './partDamage.js';
 
 // groups: of the figure that the shield covers. mark: the part that takes the blow. lose: what comes off.
-// whole: the part is marked but holds - broken legs still carry the mech.
+// whole: the marked part stays on the figure. 0 is the near side, the left of the mech.
 export const SLOTS = {
-  rightArm: { groups: ['arm0'], mark: /^arm0:forearm/, lose: /^arm0:(cannon|barrel)/ },
-  leftArm: { groups: ['arm1', 'launcher'], mark: /^arm1:forearm/, lose: /^(launcher|arm1:hand)/ },
-  torso: { groups: ['torso', 'head'], mark: /^torso:torso/, lose: /^(head|launcher|arm1|arm0:(forearm|cannon|barrel))/, whole: true },
-  legs: { groups: ['leg0', 'leg1'], mark: /^leg0:(thigh|shin)|^leg1:shin/, whole: true },
-  booster: { groups: ['pack'], mark: /^pack/, whole: true },
+  leftArm: { groups: ['arm0'], mark: /^arm0:(shoulder|forearm)/, lose: /^arm0/ },
+  rightArm: { groups: ['arm1', 'launcher'], mark: /^arm1:(shoulder|forearm)/, lose: /^(launcher|arm1)/ },
+  leftLeg: { groups: ['leg0'], mark: /^leg0:(thigh|shin)/, lose: /^leg0/ },
+  rightLeg: { groups: ['leg1'], mark: /^leg1:(thigh|shin)/, lose: /^leg1/ },
+  head: { groups: ['head'], mark: /^head/, lose: /^head/ },
+  chest: { groups: ['torso', 'pack'], mark: /^torso:torso/, lose: /^(head|launcher|arm)/, whole: true },
 };
 const U = 1 / SCALE;
 
@@ -32,28 +33,39 @@ export function createFigure(state, fx) {
 
 const placedNow = (figure, body) => placeParts(figure.list, body.pose, body, body.facing >= 0 ? 1 : -1);
 
-// Lights the shield of the slot where the blow came from. left: 0 = it bursts.
-function light(figure, body, slot, left, dx, dy) {
-  const placed = placedNow(figure, body).filter(p => SLOTS[slot].mark.test(p.q.key)), p = placed[figure.hits % placed.length];
-  if (!p) return null;
-  const [x, y] = figure.damage.facing(p, dx, dy, 0.9), mid = body.pose.mid;
-  figure.shields[slot] = { x, y, ox: x - mid.x * SCALE, oy: y - mid.y * SCALE, t: 0, left, groups: SLOTS[slot].groups, seed: ++figure.hits };
-  return [x * U, y * U];
+// The part of a slot that takes the blow, and where: { placed, part, x, y }.
+function spotOf(figure, body, slot, dx, dy) {
+  const placed = placedNow(figure, body), all = placed.filter(p => SLOTS[slot].mark.test(p.q.key) && !figure.damage.missing.has(p.q.key)), part = all[figure.hits++ % all.length];
+  if (!part) return null;
+  const [x, y] = figure.damage.facing(part, dx, dy, 0.9);
+  return { placed, part, x, y };
 }
-// e: MECH_HIT. Returns where it landed, in body units.
-export function hitShield(fx, e, state) {
-  const { figure } = fx, body = state.mech.body;
-  return e.slot in SLOTS ? light(figure, body, e.slot, e.left, e.dx, e.dy) : null;
+// Lights the shield of the slot where the blow came from. left: 0 = it bursts. Returns the place in body units.
+function light(figure, body, slot, left, dx, dy) {
+  const at = spotOf(figure, body, slot, dx, dy), { mid } = body.pose;
+  if (!at) return null;
+  figure.shields[slot] = { x: at.x, y: at.y, ox: at.x - mid.x * SCALE, oy: at.y - mid.y * SCALE, t: 0, left, groups: SLOTS[slot].groups, seed: figure.hits };
+  return [at.x * U, at.y * U];
+}
+// e: MECH_HIT or SHIELD_BROKEN. A shield lights up, bare armor takes a mark. Returns where it landed, in body units.
+export function hitSlot(fx, e, state) {
+  const { figure } = fx, { body } = state.mech;
+  if (e.type === 'SHIELD_BROKEN') return light(figure, body, e.slot, 0, e.dx, e.dy);
+  if (e.layer === 'shield') return e.left > 0 ? light(figure, body, e.slot, e.left, e.dx, e.dy) : null;
+  const at = spotOf(figure, body, e.slot, e.dx, e.dy);
+  if (!at) return null;
+  figure.damage.hit(e.by, at.placed, at.x, at.y, e.dx, e.dy, { part: at.part, whole: true });
+  return [at.x * U, at.y * U];
 }
 // e: PART_BROKEN. quiet: the part was broken before (new frame parts were mounted).
 export function breakSlot(fx, e, state, quiet = false) {
   const { figure } = fx, body = state.mech.body, slot = SLOTS[e.slot];
   if (!slot) return null;
-  const at = light(figure, body, e.slot, 0, e.dx, e.dy);
+  const at = spotOf(figure, body, e.slot, e.dx, e.dy);
   figure.broke[e.slot] = { by: e.by, dx: e.dx, dy: e.dy, slot: e.slot };
-  figure.damage.breach(e.by, placedNow(figure, body), slot, e.dx, e.dy);
-  if (quiet) { figure.damage.bodies.length = 0; delete figure.shields[e.slot]; }
-  return at;
+  figure.damage.breach(e.by, placedNow(figure, body), { ...slot, whole: true }, e.dx, e.dy);
+  if (quiet) figure.damage.bodies.length = 0;
+  return at && [at.x * U, at.y * U];
 }
 // After a swap of frame parts the new ones are clean; what was broken stays broken.
 export function remountFigure(fx, state) {

@@ -9,7 +9,7 @@ import { hurtEnemy } from '../src/sim/hurt.js';
 import { createParts, partAt } from '../src/sim/parts.js';
 import { spawnProjectile } from '../src/sim/projectiles.js';
 import { addWreck, countWrecks } from '../src/sim/wrecks.js';
-import { block, check, count, placeMech, run, sandbox, solidCells } from './helpers.mjs';
+import { total, block, check, count, placeMech, run, sandbox, solidCells } from './helpers.mjs';
 
 const F = ENEMIES.fodder, GROUND = SANDBOX.groundY;
 const field = (x = 1200, layout = []) => { const s = sandbox(layout); placeMech(s, 400); spawnFodder(s, x); return { s, e: s.enemies[0] }; };
@@ -64,12 +64,6 @@ for (const [id, from, height] of [['legs', 'front', 7], ['arms', 'front', 22], [
   const taken = id => part(e, id).maxHp - part(e, id).hp;
   check('a blast on the ground costs the legs more than the torso', taken('legs') > taken('torso') && taken('torso') > 0);
 }
-{
-  const s = sandbox(); spawnElite(s, 900);
-  const e = s.enemies[0];
-  hurtEnemy(s, e, 50, { by: 'shell', dx: 1, dy: 0, x: e.x, y: e.y - 10 });
-  check('an elite still has one pool of health', e.hp === e.maxHp - 50 && e.parts.every(p => !p.broken) && count(s.events, 'PART_HIT') === 0);
-}
 
 // --- Loss of function ---
 {
@@ -83,9 +77,9 @@ for (const [id, from, height] of [['legs', 'front', 7], ['arms', 'front', 22], [
   check('and lies lower', e.h < h && e.y === GROUND);
   spawnProjectile(s, 'rocket', e.x - 60, GROUND - 38, 0);
   check('a shot at its old height flies over it', count(run(s, 8), 'PART_HIT') === 0);
-  const mech = Object.values(s.mech.slots), total = () => mech.reduce((n, q) => n + q.hp, 0), before = total();
+  const before = total(s.mech);
   placeMech(s, e.x - 20); run(s, 5);
-  check('its arms still strike whoever is close', total() === before - F.contactDamage);
+  check('its arms still strike whoever is close', total(s.mech) === before - F.contactDamage);
 }
 {
   const { s, e } = field(1000, [block(30, 2, 3)]), cells = solidCells(s), hp = () => [...s.grid.hp].reduce((a, b) => a + b, 0), before = hp();

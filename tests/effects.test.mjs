@@ -1,11 +1,13 @@
 // tests/effects.test.mjs - effects read the simulation and never change it; rubble and loose parts settle.
 import { CELL, damageCell } from '../src/sim/buildings.js';
+import { spawnElite } from '../src/sim/elites.js';
+import { hurtEnemy } from '../src/sim/hurt.js';
 import { damageMechSlot } from '../src/sim/mechHurt.js';
 import { createEffects, updateEffects } from '../src/render/fx/effects.js';
 import { loadPartImages } from '../src/render/pixel/partImages.js';
 import { Rubble } from '../src/render/fx/rubble.js';
 import { Shake } from '../src/render/fx/shake.js';
-import { DT, block, check, run, sandbox } from './helpers.mjs';
+import { DT, block, breakSlot, check, run, sandbox } from './helpers.mjs';
 
 await loadPartImages();
 const setup = (layout = []) => { const s = sandbox(layout); return { s, fx: createEffects(s, () => 2) }; };
@@ -40,21 +42,44 @@ const liveShards = fx => fx.rubble.alive.reduce((a, b) => a + b, 0);
 const partsOf = fx => fx.figure.damage.bodies.flatMap(b => b.items.map(i => i.q.key));
 for (const by of ['shell', 'blast', 'plasma', 'crush', 'claw', 'laser', 'bullet']) {
   const { s, fx } = setup(), d = fx.figure.damage, wound = { by, dx: -1, dy: 0 };
-  damageMechSlot(s, 'rightArm', 1, null, wound);
-  play(s, fx, 1);
-  updateEffects(fx, s, [{ type: 'MECH_HIT', slot: 'rightArm', left: 0.9, x: 0, y: 0, ...wound }], DT);
-  check(`${by}: a shield that holds takes the hit, the part stays clean`, d.maps.size === 0 && !!fx.figure.shields.rightArm);
-  damageMechSlot(s, 'rightArm', 999, null, wound);
+  const keysOf = group => fx.figure.list.filter(q => q.group === group).map(q => q.key), gone = group => keysOf(group).every(k => d.missing.has(k) && partsOf(fx).includes(k));
+  damageMechSlot(s, 'leftArm', 1, null, wound);
   updateEffects(fx, s, s.events.splice(0), DT);
-  check(`${by}: the hit that breaks it marks the arm and drops the gun`, d.maps.size >= 1 && ['arm0:barrel', 'arm0:cannon'].every(k => d.missing.has(k) && partsOf(fx).includes(k)));
-  play(s, fx, 300);
+  check(`${by}: a shield that holds takes the hit, the part stays clean`, d.maps.size === 0 && fx.figure.shields.leftArm.left > 0);
+  damageMechSlot(s, 'leftArm', 999, null, wound);
+  updateEffects(fx, s, s.events.splice(0), DT);
+  check(`${by}: the hit that breaks the shield bursts it, the part is still clean`, d.maps.size === 0 && fx.figure.shields.leftArm.left === 0);
+  damageMechSlot(s, 'leftArm', 1, null, wound);
+  updateEffects(fx, s, s.events.splice(0), DT);
+  check(`${by}: then a hit marks the armor`, [...d.maps.keys()].some(k => k.startsWith('arm0')) && d.missing.size === 0);
+  damageMechSlot(s, 'leftArm', 999, null, wound);
+  updateEffects(fx, s, s.events.splice(0), DT);
+  check(`${by}: the last one tears the arm off`, gone('arm0') && !gone('arm1'));
+  play(s, fx, 480);
   check(`${by}: the pieces come to rest on the street`, d.bodies.every(b => b.rest > 0.4 && b.y < 6 && b.y > -60));
-  damageMechSlot(s, 'legs', 999, null, wound);
-  play(s, fx, 1);
-  check(`${by}: broken legs are marked but carry the mech`, ![...d.missing].some(k => k.startsWith('leg')) && [...d.maps.keys()].some(k => k.startsWith('leg')));
-  damageMechSlot(s, 'torso', 999, null, wound);
+  for (const [slot, groups] of [['rightLeg', ['leg1']], ['head', ['head']], ['leftLeg', ['leg0']]]) {
+    breakSlot(s, slot, wound); play(s, fx, 1);
+    check(`${by}: a lost ${slot} falls off`, groups.every(gone));
+  }
+  breakSlot(s, 'chest', wound);
   updateEffects(fx, s, s.events.splice(0), DT);
-  check(`${by}: a broken torso costs the head`, d.missing.has('head:head-antenna') && partsOf(fx).includes('head:head-antenna'));
+  check(`${by}: a broken chest costs the whole top`, gone('arm1') && gone('launcher') && !d.missing.has('torso:torso-assault'));
+}
+// --- Elites: every part has its own shield, which lights, bursts and is gone; then the part flies off ---
+for (const id of ['mauler', 'gunner']) {
+  const s = sandbox(); run(s, 30); spawnElite(s, s.mech.x + 300, undefined, id);
+  const e = s.enemies[0], pictures = [], fx = createEffects(s, () => 2, (enemy, part) => { pictures.push(part); return null; }), shields = () => fx.enemyShields.get(e) || {};
+  hurtEnemy(s, e, 5, { by: 'shell', dx: 1, part: e.parts[1] });
+  updateEffects(fx, s, s.events.splice(0), DT);
+  check(`${id}: only the shield of the part that was hit lights up`, Object.keys(shields()).join() === e.parts[1].id && shields()[e.parts[1].id].left > 0.8);
+  hurtEnemy(s, e, 999, { by: 'shell', dx: 1, part: e.parts[1] });
+  updateEffects(fx, s, s.events.splice(0), DT);
+  check(`${id}: it bursts`, shields()[e.parts[1].id].left === 0);
+  hurtEnemy(s, e, 999, { by: 'shell', dx: 1, part: e.parts[1] });
+  updateEffects(fx, s, s.events.splice(0), DT);
+  check(`${id}: and the part comes off`, pictures.join() === e.parts[1].id);
+  play(s, fx, 40);
+  check(`${id}: a shield goes out`, Object.keys(shields()).length === 0);
 }
 {
   const shake = new Shake();

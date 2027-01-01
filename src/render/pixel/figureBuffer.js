@@ -36,7 +36,7 @@ export class FigureBuffer {
 
   // Lights a cell of normals and materials with its corner at buffer pixel (X, Y).
   shade(cell, size, X, Y, o, lights) {
-    const { px: src, outline, burn } = cell, { w, h, px, glow } = this, R = o.ramps, dim = o.far ? 0.56 : 1, wear = o.wear || 0;
+    const { px: src, outline, burn } = cell, { w, h, px, glow } = this, R = o.ramps, dim = o.far ? 0.56 : 1, { wears } = o;
     for (let i = 0; i < outline.length; i += 2) {
       const a = X + outline[i], b = Y + outline[i + 1];
       if (a >= 0 && b >= 0 && a < w && b < h) { px[b * w + a] = INK; glow[b * w + a] = 0; }
@@ -63,6 +63,7 @@ export class FigureBuffer {
         const nx = (src[e] - 128) / 127, ny = (src[e + 1] - 128) / 127, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)), edge = src[e + 5];
         const d = -0.46 * nx + 0.74 * ny + 0.49 * nz; // the moon, fixed in the world
         let tone = src[e + 3] / 170, v = 0.17 + 0.07 * ny + 0.80 * (d > 0 ? d : 0), shine = -0.27 * nx + 0.42 * ny + 0.86 * nz, hot = 0;
+        const wear = wears ? wears[cell.own[j * size + i]] : o.wear || 0; // wears: of each tag of a ShapeCell
         if (wear > 0) {
           const u = src[e + 4] / 255, worn = wear * 0.82;
           if (u < worn) { tone *= u < worn - 0.16 ? 0.40 : 0.62; shine = 0; if (wear > 0.6 && u > worn - 0.013) hot = 1; }

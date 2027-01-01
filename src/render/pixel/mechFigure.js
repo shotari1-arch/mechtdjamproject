@@ -55,10 +55,10 @@ function glowPower(q, body, drive) {
 
 // Draws the mech into the buffer and places the buffer around it.
 // o: { paint, list, wear: { group: 0..1 }, missing: Set of part keys, lights, damage: PartDamage,
-//   shields: { slot: see drawShield, with the `groups` it covers } }
+//   shields: { slot: see drawShield, with the `groups` it covers }, veil: the buffer for the shields, if not this one }
 export function drawMechFigure(buffer, V, body, o) {
   const side = body.facing >= 0 ? 1 : -1, drive = body.base === 'wreck' ? null : body.drive, t = body.time; // a wreck has no thrust
-  const { paint, list, damage } = o, missing = damage ? damage.missing : o.missing, lights = [...o.lights], flames = [], colors = RAMPS[PAINTS[paint].flame], parts = body.kit.parts, ramps = paintRamps(paint);
+  const { paint, list, damage, veil = buffer } = o, missing = damage ? damage.missing : o.missing, lights = [...o.lights], flames = [], colors = RAMPS[PAINTS[paint].flame], parts = body.kit.parts, ramps = paintRamps(paint);
   buffer.ox = Math.round(V.mid.x * SCALE) - (buffer.w >> 1); buffer.oy = Math.round(V.mid.y * SCALE) - (buffer.h >> 1); buffer.clear();
   const at = { x: 0, y: 0, angle: 0 };
   if (drive && drive.power > 0.05) { // the pack: flame along the thrust and its light on the back
@@ -70,7 +70,7 @@ export function drawMechFigure(buffer, V, body, o) {
   let packDrawn = false;
   for (const q of list) {
     if (q.group === 'pack' && !packDrawn) { packDrawn = true; for (const f of flames) buffer.flame(...f, colors, t); }
-    if (q.id.startsWith('shin') && drive && airborne(body) && drive.power > 0.1) { // calf jets
+    if (q.id.startsWith('shin') && !(missing && missing.has(q.key)) && drive && airborne(body) && drive.power > 0.1) { // calf jets
       const i = q.far ? 1 : 0, a = V['knee' + i], b = V['ankle' + i], n = Math.hypot(b.x - a.x, b.y - a.y) || 1, k = parts.legs.bulk;
       buffer.flame(lerp(a.x, b.x, 0.72) * SCALE - side * (b.y - a.y) / n * 9 * k, lerp(a.y, b.y, 0.72) * SCALE + side * (b.x - a.x) / n * 9 * k,
         drive.plumeX * 0.7, 0.6 + drive.plumeY, 22 * drive.power * k, 3 * k, colors, t + i);
@@ -80,8 +80,9 @@ export function drawMechFigure(buffer, V, body, o) {
     if (gone) continue;
     buffer.part(q.id, u.x, u.y, u.angle, { ramps, side, far: q.far, wear: o.wear ? o.wear[q.group] : 0, flash: o.flash, power: glowPower(q, body, drive), damage: damage && damage.maps.get(q.key), now: damage && damage.now }, lights);
   }
-  for (const s of shields) drawShield(buffer, s.groups.flatMap(k => drawn[k] || []), s);
+  for (const s of shields) drawShield(veil, s.groups.flatMap(k => drawn[k] || []).map(c => ({ ...c, X: c.X + buffer.ox - veil.ox, Y: c.Y + buffer.oy - veil.oy })), s);
   if (drive && drive.slide > 0.1) for (const i of [0, 1]) { // heel jets of a slide
+    if (!body.legs[i]) continue;
     buffer.flame(V['heel' + i].x * SCALE, V['heel' + i].y * SCALE - 3, -Math.sign(body.moveV || 1), 0.08, 30 * drive.slide * (drive.dash ? 1 : 0.35), 3 * parts.legs.bulk, colors, t + i);
   }
 }

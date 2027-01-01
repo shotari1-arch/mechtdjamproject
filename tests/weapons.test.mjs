@@ -5,7 +5,7 @@ import { ENEMIES } from '../src/data/enemies.js';
 import { damageMechSlot } from '../src/sim/mechHurt.js';
 import { spawnElite } from '../src/sim/elites.js';
 import { spawnFodder } from '../src/sim/enemies.js';
-import { block, check, count, run, sandbox, solidCells } from './helpers.mjs';
+import { block, check, count, run, sandbox, solidCells} from './helpers.mjs';
 
 // The arm needs a moment to come up; then one trigger press.
 function fire(trigger, layout = [], prepare = () => {}) {
@@ -38,18 +38,12 @@ function fire(trigger, layout = [], prepare = () => {}) {
   });
   const e = s.enemies[0];
   run(s, 25);
-  const full = PROJECTILES.shell.power * WEAPON_EFFECT.direct * WEAPON_EFFECT.enemies, { armor, hp, parts } = ENEMIES.mauler;
-  check('machine parts stop most of a shell', Math.abs(hp - e.hp - full * armor[parts.length]) < 1e-6);
-  check('armor falls with every lost part', armor.length === parts.length + 1 && armor[0] === 1 && armor.every((a, i) => !i || a < armor[i - 1]));
-  e.parts.forEach(p => { p.broken = true; });
-  const before = e.hp;
-  s.input.fireL = true;
-  run(s, 70, () => { e.cooldown = 99; s.input.mouseWorldX = e.x; s.input.mouseWorldY = e.y - 40; });
-  check('without parts it takes the full hit', before - e.hp > full * 0.99);
+  const hurt = e.parts.filter(p => p.shield < p.maxShield);
+  check('a shell breaks the shield of the part it hits and stops there', hurt.length === 1 && hurt[0].shield === 0 && hurt[0].hp === hurt[0].maxHp);
 }
 for (const d of [60, 120, 250]) {
   const s = fire('fireR', [], q => { spawnElite(q, q.mech.x + d); q.input.mouseWorldX = q.mech.x + d; q.input.mouseWorldY = q.mech.y - 42; });
-  const e = s.enemies[0], hits = run(s, 150, () => Object.assign(e, { x: s.mech.x + d, y: s.grid.groundY, state: 'recover', stateT: 0, hp: 999 })).filter(v => v.type === 'HIT_ENEMY');
+  const e = s.enemies[0], hits = run(s, 150, () => Object.assign(e, { x: s.mech.x + d, y: s.grid.groundY, state: 'recover', stateT: 0 }) && e.parts.forEach(p => { p.shield = 999; })).filter(v => v.type === 'HIT_ENEMY');
   check(`a salvo finds an elite ${d} px away`, hits.length >= 5);
 }
 {
@@ -63,7 +57,7 @@ for (const d of [60, 120, 250]) {
   const before = solidCells(s);
   const events = run(s, 30);
   check('a shell blows a hole in a wall', count(events, 'BLAST') === 1 && before - solidCells(s) >= 4);
-  check('blasts do not hurt their owner', Object.values(s.mech.slots).every(q => q.hp === q.maxHp));
+  check('blasts do not hurt their owner', Object.values(s.mech.slots).every(q => q.shield === q.maxShield));
 }
 {
   const s = sandbox(), x = s.mech.x;

@@ -33,12 +33,12 @@ for (const name of NAMES) { // in the air nothing but the recoil acts sideways
 }
 {
   const s = sandbox([], 'heavy');
-  check('heavy parts carry more armor', s.mech.slots.torso.maxHp > sandbox([], 'light').mech.slots.torso.maxHp);
+  check('heavy parts carry more armor', s.mech.slots.chest.maxHp > sandbox([], 'light').mech.slots.chest.maxHp);
   changeFrame(s, PRESETS.light);
-  check('a part swap changes the mass and caps the armor', s.mech.mass === 50 && s.mech.slots.torso.hp === s.mech.slots.torso.maxHp && s.mech.slots.torso.maxHp === 82);
-  damageMechSlot(s, 'torso', 30);
+  check('a part swap changes the mass and caps the armor', s.mech.mass === 50 && s.mech.slots.chest.hp === s.mech.slots.chest.maxHp && s.mech.slots.chest.maxHp === 70 && s.mech.slots.chest.shield === 60);
+  damageMechSlot(s, 'chest', 99); damageMechSlot(s, 'chest', 30);
   changeFrame(s, PRESETS.heavy);
-  check('a part swap does not repair', s.mech.slots.torso.hp === 52 && s.mech.slots.torso.maxHp === 205);
+  check('a part swap does not repair', s.mech.slots.chest.hp === 40 && s.mech.slots.chest.shield === 0 && s.mech.slots.chest.maxHp === 170);
 }
 {
   const s = sandbox();

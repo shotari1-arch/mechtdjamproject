@@ -4,7 +4,7 @@
 // x, y of hull points and items: offset from the center of mass at turn 0.
 import { PIECES } from '../../data/damage.js';
 
-const { gravity, bounce, friction } = PIECES, TIP = 34;
+const { gravity, bounce, friction } = PIECES, TIP = 34, TIRED = 1.5; // TIRED: [s] a bent piece may lie stable on its tall side, then it stays like that
 
 export function createBody(items, hull, x, y, motion) {
   const k2 = Math.max(12, hull.reduce((s, p) => s + p[0] * p[0] + p[1] * p[1], 0) / hull.length * 0.45);
@@ -40,9 +40,11 @@ export function stepPieces(bodies, h, floorAt, onLand) {
       b.vy -= down; b.vx -= side; b.spin += (-down * rx + side * ry) / b.k2;
     }
     if (deepest > 0) { b.y -= deepest; b.spin *= 0.93; }
-    const standing = deepest > 0 && tall(b.hull, c, s);
+    const standing = deepest > 0 && (b.stood || 0) < TIRED && tall(b.hull, c, s);
+    if (standing) b.stood = (b.stood || 0) + h;
     if (standing && Math.abs(b.spin) < 1.6) b.spin += (b.spin < 0 ? -1 : 1) * TIP * h; // a long piece never balances on its end
     b.air = deepest > 0 ? 0 : (b.air || 0) + h; // rocking from one end to the other counts as lying on the ground
-    b.rest = b.air < 0.1 && !standing && Math.hypot(b.vx, b.vy) < 26 && Math.abs(b.spin) < 2.5 ? b.rest + h : 0;
+    const calm = b.air < 0.1 && !standing && Math.hypot(b.vx, b.vy) < 26 && Math.abs(b.spin) < 2.5;
+    b.rest = calm ? b.rest + h : Math.max(0, b.rest - 2 * h); // one jolt while it trembles on its spot does not start it over
   }
 }

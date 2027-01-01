@@ -26,12 +26,12 @@ import { pxX, pxY } from './space.js';
 import { createMagnifier } from './magnifier.js';
 import { createWorkshop, drawSkeleton } from './workshopView.js';
 
-const MECH_LIGHTS = 6, ENEMY_LIGHTS = 3, WORN = 0.4; // WORN: wear of a part without its shield
+const MECH_LIGHTS = 6, ENEMY_LIGHTS = 3, WORN = 0.4; // WORN: wear of what is left of a broken part
 
 export function createRenderer(canvas) {
   const g = canvas.getContext('2d', { alpha: false }), look = { paint: 'bone', skeleton: false, zoom: defaultZoom(window.innerHeight) };
   const figure = new FigureBuffer(272, 244), sieves = {}, pose = {}, workshop = createWorkshop(look), magnify = createMagnifier(canvas);
-  let cam = null, fx = null, city = null, lamps = null, stamps = null, frames = 0, pieces = null;
+  let cam = null, fx = null, city = null, lamps = null, stamps = null, frames = 0, pieces = null, veil = null;
 
   function resize() {
     const w = window.innerWidth, h = window.innerHeight, scale = workshop.open ? Math.max(1, Math.floor(Math.min(w / 640, h / 360))) : look.zoom;
@@ -52,17 +52,23 @@ export function createRenderer(canvas) {
     return sieves[c];
   };
 
-  const enemyShield = e => { const s = fx.enemyShield.get(e); return s && { ...s, left: Math.max(0.01, e.hp / e.maxHp) }; };
+  // A buffer of the size of the picture, at its place in the world.
+  function overPicture(old) {
+    const b = old && old.w === cam.w && old.h === cam.h ? old : new FigureBuffer(cam.w, cam.h);
+    b.clear(); b.ox = cam.kx; b.oy = cam.ky;
+    return b;
+  }
 
   function drawMech(state, L, glow, alpha) {
     const { mech } = state, body = mech.body, V = viewPose(body, alpha, pose), x = body.pose.mid.x * SCALE, y = body.pose.mid.y * SCALE, lights = lightsNear(L, x, y, MECH_LIGHTS), wear = {};
     for (const k in SLOTS) for (const group of SLOTS[k].groups) wear[group] = mech.slots[k].broken ? WORN : 0;
     for (const i of [1, 0]) {
+      if (!body.legs[i]) continue;
       const a = V['ankle' + i], ground = groundAt(body, a.x);
       drawShadow(g, a.x * SCALE, ground * SCALE, 24 * clamp(1 - (ground - a.y) / 130, 0, 1) * body.kit.parts.legs.bulk ** 0.5);
     }
     const f = fx.figure;
-    drawMechFigure(figure, V, body, { paint: look.paint, list: f.list, damage: f.damage, shields: f.shields, flash: f.flash > 0, wear, lights });
+    drawMechFigure(figure, V, body, { paint: look.paint, list: f.list, damage: f.damage, shields: f.shields, veil, flash: f.flash > 0, wear, lights });
     const image = figure.commit();
     if (body.drive.dash && frames % 4 === 0) {
       const k = makeCanvas(figure.w, figure.h), q = k.getContext('2d');
@@ -79,8 +85,7 @@ export function createRenderer(canvas) {
   function drawPieces(damages, ramps, L, glow) {
     const seen = damages.filter(d => d.bodies.some(b => b.x > cam.kx - 60 && b.x < cam.kx + cam.w + 60));
     if (!seen.length) return;
-    if (!pieces || pieces.w !== cam.w || pieces.h !== cam.h) pieces = new FigureBuffer(cam.w, cam.h);
-    pieces.clear(); pieces.ox = cam.kx; pieces.oy = cam.ky;
+    pieces = overPicture(pieces);
     for (const d of seen) d.draw(pieces, { ramps, wear: WORN }, (x, y) => lightsNear(L, x, y, ENEMY_LIGHTS));
     g.drawImage(pieces.commit(), cam.kx, cam.ky); glow.drawImage(pieces.commitGlow(), cam.kx, cam.ky);
   }
@@ -110,17 +115,20 @@ export function createRenderer(canvas) {
     drawClouds(g, fx.clouds, x0, x1, 0);
     for (const d of fx.ghosts) g.drawImage(d.image, d.x, d.y);
     for (const bodies of fx.wreckPieces.values()) drawGibs(g, glow, bodies, x0, x1);
+    const shielded = Object.keys(fx.figure.shields).length > 0 || state.enemies.some(e => Object.keys(fx.enemyShields.get(e) || {}).length > 0);
+    if (shielded || !veil) veil = overPicture(veil);
     for (const e of state.enemies) {
       const o = { flash: (fx.enemyFlash.get(e) || 0) > 0, lights: lightsNear(L, pxX(e.x), pxY(e.y - e.h / 2), ENEMY_LIGHTS) };
       if (e.kind === 'fodder') drawFodder(g, glow, e, fx.time, { ...o, damage: (fx.fodder.get(e) || {}).damage }, x0, x1);
-      else drawEnemy(g, glow, e, fx.time, { ...o, shield: enemyShield(e) }, x0, x1);
+      else drawEnemy(g, glow, e, fx.time, { ...o, shields: fx.enemyShields.get(e), veil }, x0, x1);
     }
     drawPieces([...fx.fodder.values()].map(f => f.damage), rampsOf('fodder'), L, glow); drawGibs(g, glow, fx.gibs, x0, x1);
     drawMech(state, L, glow, alpha);
     drawFires(g, fx.fires, fx.time, x0, x1, false); drawShards(g, fx.rubble, x0, x1); drawProjectiles(g, state.projectiles, false);
     drawClouds(g, fx.clouds, x0, x1, 1); drawClouds(g, fx.clouds, x0, x1, 2); drawParticles(g, fx.particles.list, false); drawFlashes(g, fx.flashes);
+    if (shielded) g.drawImage(veil.commit(), kx, ky); // over the explosion that hit it, or nobody sees the shield
     for (const e of state.enemies) drawEnemyMarks(g, glow, e, fx.time, x0, x1);
-    drawFires(glow, fx.fires, fx.time, x0, x1, true); drawProjectiles(glow, state.projectiles, true); drawClouds(glow, fx.clouds, x0, x1, 2); drawParticles(glow, fx.particles.list, true); drawFlashes(glow, fx.flashes);
+    drawFires(glow, fx.fires, fx.time, x0, x1, true); drawProjectiles(glow, state.projectiles, true); drawClouds(glow, fx.clouds, x0, x1, 2); drawParticles(glow, fx.particles.list, true); drawFlashes(glow, fx.flashes); if (shielded) glow.drawImage(veil.commitGlow(), kx, ky);
     toScreen(g); bloom(g, glow, w, h);
     if (look.skeleton) drawSkeleton(g, pose, kx, ky);
     drawArrow(g, cam, state); drawCrosshair(g, cam, state, fx.time);

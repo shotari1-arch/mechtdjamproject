@@ -85,7 +85,7 @@ const B = (col, w, h, row = 0) => ({ col, row, w, h, hp: 60, explosiveCells: [] 
   }
   check('mech walked left toward the hangar', s.mech.x < startX - 60);
   check('the cannon fired during the run', shots >= 2);
-  check('mech still alive after 4 s of sandbox', !s.defeat && s.mech.slots.torso.hp > 0);
+  check('mech still alive after 4 s of sandbox', !s.defeat && s.mech.slots.chest.hp > 0);
 }
 
 // --- Clash chain: telegraph -> clash -> launch -> building impact destroys cells. ---
@@ -120,6 +120,7 @@ function countCells(s) {
 }
 
 await import('./buildings.test.mjs');
+await import('./parts.test.mjs');
 await import('./loss-of-function.test.mjs');
 await import('./clash.test.mjs');
 await import('./surface.test.mjs');

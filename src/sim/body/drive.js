@@ -1,10 +1,19 @@
 // sim/body/drive.js - energy, cooldowns and the movement orders.
-// orders: { move: -1..1, up, down }. disabled: { legs, thrusters } - set when those parts break.
+// orders: { move: -1..1, up, down }. Every leg gives half of the walking speed and half of the energy pool: on one leg the
+// mech is half as fast and dashes half as often, without legs it neither moves nor dashes nor flies.
 import { ENERGY, HANDLING } from '../../data/kits.js';
 import { emit } from './events.js';
 import { clamp } from './math.js';
 import { face } from './root.js';
 import { airborne, operational } from './status.js';
+
+export const legShare = body => (body.legs[0] + body.legs[1]) / 2;
+export const energyMax = body => ENERGY.max * legShare(body);
+// A lost leg takes its half of the pool along, and what was in it.
+export function loseLeg(body, i) {
+  body.legs[i] = false;
+  body.drive.energy = Math.min(body.drive.energy, energyMax(body));
+}
 
 // Draining the tank overheats the thrusters for a fixed time.
 export function spend(body, amount) {
@@ -18,16 +27,16 @@ export function spend(body, amount) {
 }
 
 function recharge(body, h) {
-  const d = body.drive;
+  const d = body.drive, max = energyMax(body);
   if (d.overheat > 0) {
     d.overheat -= h;
-    if (d.overheat <= 0) { d.overheat = 0; d.energy = Math.max(d.energy, ENERGY.restart); }
+    if (d.overheat <= 0) { d.overheat = 0; d.energy = Math.max(d.energy, Math.min(max, ENERGY.restart)); }
   } else if (d.regenDelay > 0) d.regenDelay -= h;
-  else d.energy = Math.min(ENERGY.max, d.energy + (airborne(body) ? ENERGY.regenAir : ENERGY.regenGround) * h);
+  else d.energy = Math.min(max, d.energy + (airborne(body) ? ENERGY.regenAir : ENERGY.regenGround) * h);
 }
 
 export function stepDrive(body, h) {
-  const d = body.drive, kit = body.kit, { orders, disabled } = body;
+  const d = body.drive, kit = body.kit, { orders } = body, legs = legShare(body);
   for (const cd of ['dashCd', 'cannonCd', 'rocketCd']) d[cd] = Math.max(0, d[cd] - h);
   recharge(body, h);
   if (!operational(body)) {
@@ -39,9 +48,9 @@ export function stepDrive(body, h) {
   if (d.landing && (d.landing.t += h) > d.landing.dur) d.landing = null;
   if (d.target) { if (Math.abs(d.target.x - body.x) > HANDLING.turnDeadZone * body.H) face(body, d.target.x - body.x); }
   else face(body, orders.move);
-  const speed = kit.walk * (disabled.legs ? HANDLING.brokenLegs : 1);
+  const speed = kit.walk * legs;
   body.moveTarget = clamp(orders.move, -1, 1) * (airborne(body) ? HANDLING.airSpeed : 1) * speed * body.H;
-  if (orders.up && body.base === 'ground' && !d.landing && d.overheat <= 0 && !disabled.legs) crouchForJump(body);
+  if (orders.up && body.base === 'ground' && !d.landing && d.overheat <= 0 && legs > 0) crouchForJump(body);
   if (orders.up || orders.down) d.hover = false;
 }
 
