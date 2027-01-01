@@ -4,7 +4,7 @@
 // One mass number from the parts steers the walk, the dash, recoil and landings.
 export const MASS = {
   lightBelow: 50, heavyAbove: 70,
-  gait: [[40, 1.05], [59, 0.86], [80, 0.60]],
+  walkFactor: [[40, 1.22], [59, 1], [80, 0.70]], // [mass, multiplier of the legs' walk speed]
   dashCooldown: { lightMass: 40, heavyMass: 80, light: 0.63, heavy: 0.88 }, // seconds
 };
 

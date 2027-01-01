@@ -2,14 +2,12 @@
 // Run: node tests/sim-smoke.mjs
 // Covers: state factory, the support grid (the heart of the collapse system), the debris
 // damage formula, a headless sandbox run, the clash -> launch -> building impact chain and
-// the mass model. The imported *.test.mjs suites cover one behavior area each.
+// the energy budget. The imported *.test.mjs suites cover one behavior area each.
 import { createState, PHASES } from '../src/state.js';
 import {
   createGrid, buildStreet, recomputeSupport, debrisDamage, isSolid, damageCell,
 } from '../src/sim/buildings.js';
-import {
-  spawnMech, updateMech, gaitHzForMass, massClassForMass, dashCooldownForMass,
-} from '../src/sim/mech.js';
+import { spawnMech, updateMech } from '../src/sim/mech.js';
 import { spawnInitial, spawnElite, updateEnemies } from '../src/sim/enemies.js';
 import { initProjectiles, updateCombat, triggerClash } from '../src/sim/combat.js';
 import { updateBuildings } from '../src/sim/buildings.js';
@@ -113,23 +111,13 @@ const B = (col, w, h, row = 0) => ({ col, row, w, h, hp: 60, explosiveCells: [] 
   check('building impact destroyed cells', countCells(s) < cellsBefore);
 }
 
-// --- Mass model anchors: one mass number steers gait/dash/recoil. ---
+// --- Energy: dash cost and overheat. ---
 {
-  check('gait anchors: light 1.05', Math.abs(gaitHzForMass(40) - 1.05) < 1e-9);
-  check('gait anchors: medium 0.86', Math.abs(gaitHzForMass(59) - 0.86) < 1e-9);
-  check('gait anchors: heavy 0.60', Math.abs(gaitHzForMass(80) - 0.60) < 1e-9);
-  check('mass classes split at 50 / 70',
-    massClassForMass(40) === 'light' && massClassForMass(59) === 'medium' && massClassForMass(80) === 'heavy');
-  check('dash cooldown grows with mass',
-    dashCooldownForMass(40) < dashCooldownForMass(59) && dashCooldownForMass(59) < dashCooldownForMass(80));
-
   const s = createState();
   buildStreet(s);
   spawnMech(s);
   initProjectiles(s);
   s.phase = PHASES.COMBAT;
-  check('default loadout mass is 59 (medium)', s.mech.mass === 59 && s.mech.massClass === 'medium');
-  check('default gait is the medium anchor', Math.abs(s.mech.gaitHz - 0.86) < 1e-9);
 
   // Dash: costs 24 energy, cooldown inside the 0.63-0.88 s band.
   s.input.mouseWorldX = s.mech.x + 300;
@@ -139,14 +127,6 @@ const B = (col, w, h, row = 0) => ({ col, row, w, h, hp: 60, explosiveCells: [] 
   s.input.dashPressed = false;
   check('dash costs 24 energy', s.mech.energy > 75.5 && s.mech.energy < 77.5); // + grounded regen in the same step
   check('dash cooldown in 0.63-0.88 s band', s.mech.dashCd >= 0.63 && s.mech.dashCd <= 0.88);
-
-  // Maul recoil: fixed momentum 11800 / mass 59 = 200 px/s against the aim.
-  s.mech.vx = 0; s.mech.vy = 0;
-  s.mech.slots.leftArm.cd = 0;
-  s.input.fireR = true;
-  updateCombat(s, DT);
-  s.input.fireR = false;
-  check('maul recoil is momentum / mass (~200 px/s)', s.mech.vx < -180 && s.mech.vx > -220);
 
   // Overheat: a dash that empties the tank locks the booster until 35 energy.
   const s2 = createState();
@@ -187,6 +167,7 @@ await import('./surface.test.mjs');
 await import('./landing.test.mjs');
 await import('./camera.test.mjs');
 await import('./loop.test.mjs');
+await import('./mass.test.mjs');
 await import('./world.test.mjs');
 await import('./data-contract.test.mjs');
 

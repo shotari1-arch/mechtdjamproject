@@ -78,10 +78,10 @@ function fireWeapons(state) {
     const my = (mech.y - 74) + Math.sin(mech.aim) * 26;
     spawnProjectile(state, mx, my, mech.aim, weapon);
     // Fixed recoil momentum: the velocity change depends on the mech's mass
-    // (a cannon-class weapon kicks light / medium / heavy builds at ~262 / 196 / 134 px/s).
+    // Standing, the legs take the vertical part.
     const dv = weapon.momentum / mech.mass;
     mech.vx -= Math.cos(mech.aim) * dv;
-    mech.vy -= Math.sin(mech.aim) * dv * 0.45;
+    if (!mech.grounded) mech.vy -= Math.sin(mech.aim) * dv * weapon.liftFactor;
     state.events.push({ type: 'SHOT', x: mx, y: my, angle: mech.aim, archetype: weapon.archetype });
   }
 }

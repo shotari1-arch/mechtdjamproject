@@ -10,8 +10,9 @@ import { moveAndCollide, damageCell, colAtX } from './buildings.js';
 
 export const SLOT_KEYS = ['leftArm', 'rightArm', 'legs', 'torso', 'booster'];
 
-export function gaitHzForMass(mass) {
-  const a = MASS.gait;
+// Walk speed multiplier on top of the legs' own speed.
+export function walkFactorForMass(mass) {
+  const a = MASS.walkFactor;
   if (mass <= a[0][0]) return a[0][1];
   for (let i = 1; i < a.length; i++) {
     if (mass <= a[i][0]) {
@@ -30,6 +31,15 @@ export function dashCooldownForMass(mass) {
   return c.light + t * (c.heavy - c.light);
 }
 
+// Everything the mass number decides. Called whenever the loadout changes.
+export function applyMass(mech, mass) {
+  const { legs, booster } = mech.slots;
+  mech.mass = mass;
+  mech.massClass = massClassForMass(mass);
+  mech.walkSpeed = legs.part.stats.speed * walkFactorForMass(mass);
+  mech.dashSpeed = booster.part.stats.dashImpulse / mass;
+}
+
 function makeSlot(partId) {
   const part = partById(partId);
   return { part, hp: part.maxHp, maxHp: part.maxHp, broken: false, cd: 0 };
@@ -45,7 +55,6 @@ export function spawnMech(state) {
   };
   let mass = 0;
   for (const k of SLOT_KEYS) mass += slots[k].part.mass;
-  const massClass = massClassForMass(mass);
   state.mech = {
     x: SANDBOX.mechStartX, y: SANDBOX.groundY, vx: 0, vy: 0, w: 40, h: 92,
     facing: 1, aim: 0, grounded: true, boosting: false,
@@ -53,9 +62,9 @@ export function spawnMech(state) {
     overheated: false, moveLock: 0,
     dashTimer: 0, dashCd: 0, dashBuffer: 0, dashDirX: 1, dashDirY: 0,
     landTimer: 0, gaitPhase: 0, skidding: false,
-    mass, massClass, gaitHz: gaitHzForMass(mass),
     slots,
   };
+  applyMass(state.mech, mass);
   state.defeat = false;
 }
 
@@ -141,15 +150,15 @@ export function updateMech(state, dt) {
 
   if (mech.dashBuffer > 0) mech.dashBuffer -= dt;
 
-  const speedMul = legs.broken ? MOVEMENT.brokenLegsSpeed : 1;
+  const walkSpeed = mech.walkSpeed * (legs.broken ? MOVEMENT.brokenLegsSpeed : 1);
   if (mech.dashTimer > 0) {
     mech.dashTimer -= dt;
-    mech.vx = mech.dashDirX * boostStats.dashSpeed;
-    mech.vy = mech.dashDirY * boostStats.dashSpeed;
+    mech.vx = mech.dashDirX * mech.dashSpeed;
+    mech.vy = mech.dashDirY * mech.dashSpeed;
   } else {
     const locked = mech.moveLock > 0; // heavy-landing recovery: no drive, no jump
     const dir = locked ? 0 : (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    mech.vx = approach(mech.vx, dir * legStats.speed * speedMul, legStats.accel * dt);
+    mech.vx = approach(mech.vx, dir * walkSpeed, legStats.accel * dt);
     // Jump (W edge). Broken legs: no jump.
     if (input.jumpPressed && mech.grounded && !legs.broken && !locked) {
       mech.vy = -legStats.jumpVel;
@@ -188,7 +197,6 @@ export function updateMech(state, dt) {
 
   // Walk cycle: the phase (0..1) advances with the distance covered, signed by
   // direction. The left foot lands at phase 0, the right foot at phase 0.5.
-  const walkSpeed = legStats.speed * speedMul;
   mech.skidding = mech.grounded && Math.abs(mech.vx) > walkSpeed * MOVEMENT.skidFactor;
   if (mech.grounded && !mech.skidding) {
     const before = Math.floor(mech.gaitPhase * 2);
