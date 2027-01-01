@@ -30,6 +30,7 @@ Target full-run length: 34-38 minutes (waves scale from ~1.5 min to ~4 min).
 
 - A / D: walk. W, arrow up or Space: jump, then climb on the thrusters while held. S: drop faster. Mouse: aim.
 - Left mouse (J): arm cannon. Right mouse (K): a salvo of guided rockets. A short press is buffered for 0.15 s.
+- X: loads the arm cannon with shells or plasma (see Projectiles in section 5).
 - Shift, F or a side mouse button: dash in the movement direction, or in the facing direction when no movement key is held (clash window tool, booster-dependent).
 - E or Q in the air: hover at the current altitude (W, S or E again ends it). Climbing, hovering and dashing
   share one energy bar; an empty bar overheats the thrusters.
@@ -39,9 +40,11 @@ Target full-run length: 34-38 minutes (waves scale from ~1.5 min to ~4 min).
 
 ## 5. The mech - 5 slots, loss of function
 
-Slots: leftArm, rightArm, legs, torso, booster. Every part has HP; a slot at 0 HP is broken:
+Slots: leftArm, rightArm, legs, torso, booster. Every slot has an energy shield: its HP. While the shield holds, hits
+only light it up and the part stays clean. The hit that breaks it is the first to reach the part: it triggers the
+effect of its kind of damage (table below) and the slot is broken:
 
-- broken arm: that weapon cannot fire (right arm: the gun and forearm drop off; left arm: the whole arm and the rocket pod)
+- broken arm: that weapon cannot fire (right arm: the gun drops off; left arm: the forearm and the rocket pod)
 - broken legs: 35% speed, no jump, the rig limps
 - broken booster: no flight/hover, no dash
 - broken torso: defeat, the mech goes down as a wreck
@@ -57,23 +60,39 @@ Parts: 15-16 total (data in `src/data/parts.js`). Arm weapons fit both arm slots
 Corruptions: deterministic modifiers attached to parts dropped by elites - a fixed bonus with a fixed
 price (e.g. +40% damage, the torso takes 4 damage per shot). Never random malfunctions.
 
-### Part damage (proposal, runs in the workshop only)
+### Projectiles
 
-Every weapon leaves its own mark, and a part breaks where its marks have separated it. Try it: C, then
-"Damage range". Values: `src/data/damage.js`.
+A projectile is data (`src/data/projectiles.js`): its flight, its blast, its look, and `by` - the kind of damage it does.
+Flight and impact only read this table; every hit event carries the kind, the direction and the target.
 
-| Kind | Mark | Break |
+| Projectile | Kind | In the fight |
 | --- | --- | --- |
-| Bullets | small black holes with a bright rim, scratches | after 9 hits a ragged tear across the part |
-| Shell | a wide crater with bent metal, soot and cracks | the second hit tears it into about three pieces |
-| Laser | a cut that glows white, yellow, orange, red and stays black | wherever the beam has passed through; it reaches every part in its line |
-| Blast | soot, embers and cracks, also on the neighbors | the second hit shatters the part; nothing stays on the joint |
-| Crush | a dent that bends the outline, folds, flaked paint | the second hit snaps it at the dent |
+| Shell (arm cannon) | shell | heavy and slow to reload, a wide blast: walls and crowds |
+| Rocket (launcher) | blast | a guided salvo of six, can clash |
+| Plasma (arm cannon) | plasma | ignores 40% of an elite's armor and burns for 2.5 s; hardly any blast |
+
+### Kinds of damage
+
+Values: `src/data/damage.js`. The mark and the break are what a part gets when its shield is gone; the last column is how
+an enemy dies. To try all of them: C, then "Damage range".
+
+| Kind | Source | Mark | Break | Enemy death |
+| --- | --- | --- | --- | --- |
+| Shell | cannon | a wide crater, bent metal, soot and cracks | torn into about three pieces | torn apart, thrown along the shot |
+| Blast | rockets, explosive cells | soot, embers and cracks, also on the neighbors | shattered, nothing stays on the joint | eight charred pieces in all directions |
+| Plasma | cannon | a molten hole with runs of metal, glows blue and cools to black | a band melts out of the part | dissolves from the top down |
+| Crush | mauls, rubble, flights into walls | a dent that bends the outline | snaps at the dent | three pieces |
+| Claws | husks | parallel gashes | a ragged tear | two pieces |
+| Laser | range only | a cut that glows from white to red and stays black | wherever the beam has passed | two halves |
+| Bullets | range only | small black holes with a bright rim | a ragged tear | two pieces |
 
 - The damage of a part is a map in the part's own frame, so it turns with the limb and is lit like the rest.
-- A severed piece falls with everything it carries: a cut forearm takes the gun along. The stump stays and sparks.
-- Visual only. HP and loss of function stay in the simulation.
-- Needed before it enters the fight: damage events must carry the kind, the point and the direction of a hit.
+- A severed piece falls with everything it carries. The stump stays and sparks. Broken legs, booster and torso are only
+  marked, they still carry the mech; a broken torso costs the head, the arms and the launcher.
+- An elite has one shield around its whole body: its HP. Husks have none.
+- The look of a shield is `SHIELD.style`: ripple, hex, arcs, dome or grid (`src/render/pixel/shields.js`). Blue while it
+  is strong, orange below 35%.
+- Marks, pieces and shields are visual only. HP and loss of function stay in the simulation.
 
 ## 6. Hangar defense - 3 fixed slots
 
