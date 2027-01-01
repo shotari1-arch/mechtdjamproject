@@ -15,7 +15,8 @@ const CARRIER = [
   [/^torso:torso/, 'torso:hips'], [/^(head|pack|launcher|arm[01]:shoulder)/, 'torso:torso'],
 ];
 const carrierOf = key => { for (const [match, to] of CARRIER) if (match.test(key)) return key.replace(match, to).replace(/(:(?:forearm|cannon|shoulder|shin|thigh|hips|torso)).*/, '$1'); return null; };
-const spot = { x: 0, y: 0, angle: 0 };
+const spot = { x: 0, y: 0, angle: 0 }, intact = new Map(); // id -> the map of an undamaged part
+const intactMap = id => { let m = intact.get(id); if (!m) intact.set(id, m = new DamageMap(id)); return m; };
 
 export class PartDamage {
   // host: { spark(x, y, dx, dy, n, speed), smoke(x, y, n), shard(x, y, dx, dy, r), dust(x, y) } in game pixels.
@@ -39,7 +40,36 @@ export class PartDamage {
     return out;
   }
 
-  // One hit at (x, y) flying along (dx, dy). o.from: where a beam was before. Returns the part it met.
+  // A point of part p on the side a blow along (dx, dy) comes from. depth: 0 = its middle, 1 = its outline.
+  facing(p, dx, dy, depth) {
+    const m = this.maps.get(p.q.key) || intactMap(p.q.id), n = Math.hypot(dx, dy), [a, b] = n ? turnLocal(p, -dx / n, -dy / n) : [0, 0], s = (this.rng() - 0.5) * 12, u = -b * s, v = a * s;
+    let r = 0;
+    while (n && r < 30 && m.has(u + a * (r + 1), v + b * (r + 1))) r++;
+    return toWorld(p, u + a * r * depth, v + b * r * depth);
+  }
+
+  // The shield is gone: the same hit marks the part, breaks it, and everything in `lose` comes off.
+  // spec: { mark, lose: matches part keys, whole: the marked part holds }
+  breach(kind, placed, { mark, lose, whole }, dx, dy) {
+    const D = DAMAGE[kind], parts = placed.filter(p => mark.test(p.q.key) && !this.missing.has(p.q.key));
+    for (const p of parts) for (let i = 1; i <= D.volley; i++) {
+      if (!this.missing.has(p.q.key)) this.hit(kind, placed, ...this.facing(p, dx, dy, 0.5), dx, dy, { part: p, whole, breaks: !whole && i === D.volley });
+    }
+    if (!lose) return;
+    const loose = placed.filter(p => lose.test(p.q.key) && !this.missing.has(p.q.key));
+    for (const p of loose.filter(p => !loose.some(c => c !== p && this.carries(c.q.key, p.q.key)))) this.drop(kind, placed, p, dx, dy);
+  }
+  // Part p comes off in one piece, with its mark and everything that hangs on it.
+  drop(kind, placed, p, dx, dy) {
+    const at = this.facing(p, dx, dy, 0.5);
+    this.hit(kind, placed, ...at, dx, dy, { part: p, whole: true });
+    const load = placed.filter(c => c === p || (!this.missing.has(c.q.key) && this.carries(p.q.key, c.q.key)));
+    const [cx, cy] = balance(load.map(c => [...center(c), IMAGES[c.q.id].edge ** 2]));
+    this.toss(kind, placed, load.map(c => [c, this.maps.get(c.q.key) || null]), [], cx, cy, ...at, dx, dy - 0.4);
+  }
+
+  // One hit at (x, y) flying along (dx, dy). Returns the part it met.
+  // o: { from: where a beam was before, part: aim at this one, whole: it only leaves its mark, breaks: it breaks the part }
   hit(kind, placed, x, y, dx, dy, o = {}) {
     const D = DAMAGE[kind];
     if (D.pierce && !o.part) { // a beam reaches every part in its line
@@ -50,17 +80,17 @@ export class PartDamage {
     const p = o.part || this.partAt(placed, x, y);
     if (!p || this.missing.has(p.q.key)) return null;
     const m = this.map(p.q), [u, v] = toLocal(p, x, y), dir = turnLocal(p, dx, dy);
-    const mark = { u, v, x: dir[0], y: dir[1], rng: this.rng, now: this.now, from: o.from && toLocal(p, ...o.from) };
+    const mark = { u, v, x: dir[0], y: dir[1], rng: this.rng, now: this.now, down: turnLocal(p, 0, 1), from: o.from ? toLocal(p, ...o.from) : [u - dir[0] * 9 - 2, v - dir[1] * 9 - 9] };
     const before = m.removed;
     MARKS[kind](m, mark);
     m.hits[kind] = (m.hits[kind] || 0) + 1;
-    if (D.hits && m.hits[kind] >= D.hits && BREAKS[kind]) { BREAKS[kind](m, mark); m.hits[kind] = 0; }
+    if (!o.whole && (o.breaks || (D.hits && m.hits[kind] >= D.hits)) && BREAKS[kind]) { BREAKS[kind](m, mark); m.hits[kind] = 0; }
     if (kind === 'blast') for (const near of placed) { // its neighbors are blackened
       if (near === p || this.missing.has(near.q.key)) continue;
       const [a, b] = toLocal(near, x, y);
       if (Math.hypot(a, b) < D.radius + IMAGES[near.q.id].edge / 2) MARKS.scorch(this.map(near.q), { u: a, v: b, rng: this.rng });
     }
-    if (m.removed > before) this.separate(kind, placed, p, x, y, dx, dy);
+    if (m.removed > before && !o.whole) this.separate(kind, placed, p, x, y, dx, dy);
     return p;
   }
 
@@ -80,16 +110,25 @@ export class PartDamage {
     const stays = kind === 'blast' ? null : root; // a blast leaves nothing on the joint
     for (const piece of pieces) {
       if (piece === stays) continue;
-      const load = cargo.get(piece.id), [cx, cy] = balance([[...toWorld(p, piece.u, piece.v), piece.size / 4], ...load.map(c => [...center(c), IMAGES[c.q.id].edge ** 2 * 0.35])]), D = DAMAGE[kind], rng = this.rng, away = kind === 'blast' ? Math.atan2(cy - y, cx - x) : Math.atan2(dy, dx) + (rng() - 0.5) * 0.9, v = D.push * (0.6 + rng() * 0.7);
-      const items = [[p, m.only(label, piece.id)], ...load.map(c => [c, this.maps.get(c.q.key) || null])]
-        .sort((a, b) => placed.indexOf(a[0]) - placed.indexOf(b[0])).map(([c, map]) => this.item(c, map, cx, cy));
+      const load = cargo.get(piece.id), [cx, cy] = balance([[...toWorld(p, piece.u, piece.v), piece.size / 4], ...load.map(c => [...center(c), IMAGES[c.q.id].edge ** 2 * 0.35])]);
       const hull = piece.hull.map(h => { const w = toWorld(p, ...h); return [w[0] - cx, w[1] - cy]; });
-      for (const c of load) { this.missing.add(c.q.key); hull.push(...hullOf(c.q.id, this.maps.get(c.q.key)).map(h => { const w = toWorld(c, ...h); return [w[0] - cx, w[1] - cy]; })); }
-      this.bodies.push(createBody(items, hull, cx, cy, { vx: Math.cos(away) * v, vy: Math.sin(away) * v - D.push * 0.35, spin: (rng() - 0.5) * 2 * D.spin }));
+      this.toss(kind, placed, [[p, m.only(label, piece.id)], ...load.map(c => [c, this.maps.get(c.q.key) || null])], hull, cx, cy, x, y, dx, dy, p);
     }
     if (!stays) { this.missing.add(p.q.key); return; }
     m.keep(label, root.id);
     this.stumps.push({ key: p.q.key, u: root.u, v: root.v, t: 0 });
+  }
+  // Throws parts ([part, its map]) as one body with its center of mass at (cx, cy). hull: the outline of `cut`, the
+  // part that was cut through and may stay behind; the others leave the figure.
+  toss(kind, placed, parts, hull, cx, cy, x, y, dx, dy, cut = null) {
+    const D = DAMAGE[kind], rng = this.rng, away = kind === 'blast' && (cx !== x || cy !== y) ? Math.atan2(cy - y, cx - x) : Math.atan2(dy, dx) + (rng() - 0.5) * 0.9, v = D.push * (0.6 + rng() * 0.7);
+    const items = [...parts].sort((a, b) => placed.indexOf(a[0]) - placed.indexOf(b[0])).map(([c, map]) => this.item(c, map, cx, cy));
+    for (const [c, map] of parts) {
+      if (c === cut) continue;
+      this.missing.add(c.q.key);
+      hull.push(...hullOf(c.q.id, map).map(h => { const w = toWorld(c, ...h); return [w[0] - cx, w[1] - cy]; }));
+    }
+    this.bodies.push(createBody(items, hull, cx, cy, { vx: Math.cos(away) * v, vy: Math.sin(away) * v - D.push * 0.35, spin: (rng() - 0.5) * 2 * D.spin }));
   }
   item(p, map, cx, cy) { const [x, y] = toWorld(p, 0, 0); return { q: p.q, map, x: x - cx, y: y - cy, angle: p.angle, side: p.side }; }
   hangsOn(key, carrier) { const c = carrierOf(key); return !!c && carrier.startsWith(c); }
@@ -106,12 +145,13 @@ export class PartDamage {
       this.host.spark(x, y, 0, -1, 4, 150); if (this.rng() < 0.4) this.host.smoke(x, y, 1);
     }
   }
-  // Draws the fallen pieces into a figure buffer.
+  // Draws the fallen pieces into a figure buffer. lights: a list, or (x, y) => the list for that place.
   draw(buffer, o, lights) {
     for (const b of this.bodies) for (const item of b.items) {
+      const near = typeof lights === 'function' ? lights(b.x, b.y) : lights;
       placeItem(b, item, spot);
       const im = IMAGES[item.q.id], c = Math.cos(spot.angle), z = Math.sin(spot.angle);
-      buffer.part(item.q.id, spot.x - (im.u * c - im.v * z) * item.side, spot.y + im.u * z + im.v * c, spot.angle, { ...o, side: item.side, far: false, power: 0.15, damage: item.map, now: this.now }, lights);
+      buffer.part(item.q.id, spot.x - (im.u * c - im.v * z) * item.side, spot.y + im.u * z + im.v * c, spot.angle, { ...o, side: item.side, far: false, power: 0.15, damage: item.map, now: this.now }, near);
     }
   }
 }

@@ -6,6 +6,7 @@
 // Runs only when a cell drops to 0 HP.
 import { SANDBOX, SANDBOX_LAYOUT } from '../data/waves.js';
 import { BLAST } from '../data/tuning.js';
+import { hurtEnemy } from './hurt.js';
 
 export const CELL = 28;
 export const MAT_FRAME = 1;
@@ -189,7 +190,7 @@ function detonate(state, col, row) {
   for (const e of state.enemies) {
     if (e.hp <= 0) continue;
     const dx = e.x - cx, dy = (e.y - e.h / 2) - cy;
-    if (dx * dx + dy * dy <= BLAST.radius * BLAST.radius) e.hp -= BLAST.enemyDamage;
+    if (dx * dx + dy * dy <= BLAST.radius * BLAST.radius) hurtEnemy(e, BLAST.enemyDamage, 'blast', dx, dy);
   }
 }
 
@@ -261,7 +262,7 @@ export function updateBuildings(state, dt) {
       if (e.hp <= 0 || d.hits.has(e)) continue;
       if (e.x + e.w / 2 > d.x && e.x - e.w / 2 < d.x + CELL &&
           e.y > d.y && e.y - e.h < d.y + CELL) {
-        e.hp -= debrisDamage(d.height);
+        hurtEnemy(e, debrisDamage(d.height), 'crush', 0, 1);
         d.hits.add(e);
         state.events.push({ type: 'DEBRIS_HIT', x: e.x, y: e.y - e.h / 2 });
       }

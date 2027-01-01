@@ -1,4 +1,4 @@
-// render/fx/particles.js - small short-lived shapes in body units: sparks (streaks), foot dust, rings and ground waves.
+// render/fx/particles.js - small short-lived shapes in body units: sparks (streaks), foot dust, rings and ground waves. cold: blue instead of fire.
 import { TAU } from '../pixel/palette.js';
 
 export class Particles {
@@ -19,11 +19,11 @@ export class Particles {
       });
     }
   }
-  sparks(x, y, dx, dy, n = 10, speed = 420, spread = 1.6) {
+  sparks(x, y, dx, dy, n = 10, speed = 420, spread = 1.6, cold = false) {
     const a0 = Math.atan2(dy, dx);
     for (let i = 0; i < n; i++) {
       const a = a0 + (Math.random() - 0.5) * Math.min(spread, TAU), s = speed * (0.35 + Math.random() * 0.65);
-      this.add({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 2.2, life: 0.14 + Math.random() * 0.18, gravity: 900, streak: true });
+      this.add({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 2.2, life: 0.14 + Math.random() * 0.18, gravity: 900, streak: true, cold });
     }
   }
   step(h) {

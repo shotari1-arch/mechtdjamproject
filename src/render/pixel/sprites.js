@@ -5,7 +5,7 @@ import { INK, RAMPS, TAU, bake, clamp, color, dither, noise, smoothNoise } from 
 const memo = (cache, key, make) => { let k = cache.get(key); if (!k) cache.set(key, k = make()); return k; };
 
 // A cloud: a noisy ball lit from the top left. Later phases tear holes instead of fading.
-const RADII = [3, 4, 6, 8, 11, 15, 20, 26, 34, 44], PHASES = 8, CLOUD_RAMPS = [RAMPS.dust, RAMPS.smoke, RAMPS.fire], clouds = new Map();
+const RADII = [3, 4, 6, 8, 11, 15, 20, 26, 34, 44], PHASES = 8, CLOUD_RAMPS = [RAMPS.dust, RAMPS.smoke, RAMPS.fire, RAMPS.ice], clouds = new Map();
 export function cloudSprite(kind, grain, radius, phase) {
   let r = RADII[0];
   for (const e of RADII) if (Math.abs(e - radius) < Math.abs(r - radius)) r = e;
@@ -14,7 +14,7 @@ export function cloudSprite(kind, grain, radius, phase) {
     const x = (a - r - 1) / r, y = (b - r - 1) / r, d = Math.hypot(x, y), s = 1.7 + r / 16, w = f / (PHASES - 1), p = dither(a, b);
     const u = smoothNoise(a / r * s + z * 9, b / r * s + 3, kind * 7 + z) * 0.74 + smoothNoise(a / r * s * 2.3, b / r * s * 2.3 + z * 5, 4) * 0.26, rim = 1 - d + (u - 0.5) * 0.62;
     if (rim < 0.06 || u < w * 0.86 - 0.12 + (p - 0.5) * 0.12 - (1 - d) * 0.10) return 0;
-    const v = kind === 2 ? 4.6 * (1 - w) * (0.45 + rim * 0.7) + u * 1.2 - w * 0.6 : 1.9 - (x * 0.55 + y * 0.85) * 1.5 + (u - 0.5) * 2.4 - w * 0.4;
+    const v = kind >= 2 ? 4.6 * (1 - w) * (0.45 + rim * 0.7) + u * 1.2 - w * 0.6 : 1.9 - (x * 0.55 + y * 0.85) * 1.5 + (u - 0.5) * 2.4 - w * 0.4;
     return CLOUD_RAMPS[kind][clamp(v + p - 0.5, 0, 4) | 0];
   }));
 }
@@ -31,10 +31,10 @@ export function lightPool(kind, radius) {
   }));
 }
 
-// blastPools: radii of the light that explosions throw.
+// blastPools: [light kind, radius] of what explosions throw.
 export function warmSprites(blastPools) {
-  for (const r of RADII) for (let i = 0; i < 6 * PHASES; i++) cloudSprite(i % 3, i / 3 & 1, r, (i / 6 | 0) / PHASES);
-  for (const r of blastPools) lightPool(1, r);
+  for (const r of RADII) for (let i = 0; i < 8 * PHASES; i++) cloudSprite(i & 3, i >> 2 & 1, r, (i >> 3) / PHASES);
+  for (const [kind, r] of blastPools) lightPool(kind, r);
 }
 
 // A piece of rubble: a polygon with a bright top edge and an outline. Kinds follow the tiles of a building.

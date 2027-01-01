@@ -1,5 +1,6 @@
 // tests/mass.test.mjs - the mass of the mounted parts steers speed, dash, recoil and armor.
-import { CANNON, PRESETS, UNIT } from '../src/data/kits.js';
+import { PRESETS, UNIT } from '../src/data/kits.js';
+import { PROJECTILES } from '../src/data/projectiles.js';
 import { changeFrame, damageMechSlot } from '../src/sim/mech.js';
 import { check, run, sandbox } from './helpers.mjs';
 
@@ -26,7 +27,7 @@ for (const name of NAMES) { // in the air nothing but the recoil acts sideways
   s.input.up = true; run(s, 70);
   const before = s.mech.body.moveV;
   s.input.fireL = true; run(s, 1);
-  const dv = CANNON.momentum / s.mech.mass;
+  const dv = PROJECTILES.shell.momentum / s.mech.mass;
   check(`${name} cannon recoil is momentum / mass`, Math.abs(before - s.mech.body.moveV - dv) < dv * 0.03);
 }
 {

@@ -11,7 +11,7 @@ export const PHASES = Object.freeze({
 export function createInput() {
   return {
     left: false, right: false, up: false, down: false,
-    dashPressed: false, hoverPressed: false, restartPressed: false,
+    dashPressed: false, hoverPressed: false, ammoPressed: false, restartPressed: false,
     fireL: false, fireR: false, fireLPressed: false, fireRPressed: false,
     frame: null, // a new set of frame parts to mount, see PRESETS in data/kits.js
     mouseX: 0, mouseY: 0, mouseWorldX: 0, mouseWorldY: 0,
@@ -19,7 +19,7 @@ export function createInput() {
 }
 
 const HELD = ['left', 'right', 'up', 'down', 'fireL', 'fireR'];
-const PRESSED = ['dashPressed', 'hoverPressed', 'restartPressed', 'fireLPressed', 'fireRPressed'];
+const PRESSED = ['dashPressed', 'hoverPressed', 'ammoPressed', 'restartPressed', 'fireLPressed', 'fireRPressed'];
 
 // Focus loss: key-up events will not arrive, so let go of everything.
 export function releaseHeldInput(input) {

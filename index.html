@@ -10,18 +10,19 @@
 </head>
 <body>
 <canvas id="game" aria-label="Street at night: the player's mech, enemies and destructible buildings"></canvas>
-<div id="help"><span><b>A D</b> walk</span><span><b>W</b> jump and climb</span><span><b>S</b> drop</span><span><b>Shift F</b> dash</span><span><b>E</b> hover</span><span><b>LMB</b> cannon</span><span><b>RMB</b> rockets (clash)</span><span><b>H</b> hide</span></div>
+<div id="help"><span><b>A D</b> walk</span><span><b>W</b> jump and climb</span><span><b>S</b> drop</span><span><b>Shift F</b> dash</span><span><b>E</b> hover</span><span><b>LMB</b> cannon</span><span><b>X</b> shells / plasma</span><span><b>RMB</b> rockets (clash)</span><span><b>H</b> hide</span></div>
 <section class="panel" id="mech-panel"><h2>Your mech <span id="status"></span></h2>
   <div class="row"><div>Energy<div class="bar"><i id="energy"></i></div></div><div>Dash<div class="bar"><i id="dash"></i></div></div></div>
+  <div class="row loaded"><div>Shields</div><div>Cannon: <b id="round"></b></div></div>
   <div class="row slots"><div>L arm<div class="bar hp"><i id="slot-leftArm"></i></div></div><div>R arm<div class="bar hp"><i id="slot-rightArm"></i></div></div><div>Torso<div class="bar hp"><i id="slot-torso"></i></div></div><div>Legs<div class="bar hp"><i id="slot-legs"></i></div></div><div>Booster<div class="bar hp"><i id="slot-booster"></i></div></div></div>
 </section>
 <section class="panel" id="score-panel"><h2>Kills <span id="kills">0</span></h2></section>
 <div id="toolbar">
   <button data-key="KeyC"><kbd>C</kbd>Workshop</button><button data-key="KeyZ"><kbd>Z</kbd>Scale</button>
   <button data-preset="light"><kbd>1</kbd>Light</button><button data-preset="medium"><kbd>2</kbd>Medium</button><button data-preset="heavy"><kbd>3</kbd>Heavy</button>
-  <button data-key="KeyT"><kbd>T</kbd>Auto aim</button><button data-key="KeyB"><kbd>B</kbd>Skeleton</button><button data-key="KeyR"><kbd>R</kbd>Restart</button>
+  <button data-key="KeyX"><kbd>X</kbd>Plasma</button><button data-key="KeyT"><kbd>T</kbd>Auto aim</button><button data-key="KeyB"><kbd>B</kbd>Skeleton</button><button data-key="KeyR"><kbd>R</kbd>Restart</button>
 </div>
-<div id="touch"><div><button data-touch="left">&larr;</button><button data-touch="right">&rarr;</button></div><div><button data-touch="hover">Hover</button><button data-touch="up">Climb</button><button data-touch="dash">Dash</button><span></span><button data-touch="fireR">Rockets</button><button data-touch="fireL">Cannon</button></div></div>
+<div id="touch"><div><button data-touch="left">&larr;</button><button data-touch="right">&rarr;</button></div><div><button data-touch="hover">Hover</button><button data-touch="up">Climb</button><button data-touch="dash">Dash</button><button data-touch="ammo">Plasma</button><button data-touch="fireR">Rockets</button><button data-touch="fireL">Cannon</button></div></div>
 <section id="bench" aria-label="Parts workshop"><p id="build"></p></section>
 <div id="intel" class="overlay hidden"></div>
 <div id="garage" class="overlay hidden"></div>

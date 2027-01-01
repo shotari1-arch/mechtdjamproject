@@ -3,9 +3,10 @@
 import { clamp, smoothNoise } from './palette.js';
 import { finishEdges } from './partImages.js';
 
+// own: the tag of the capsule on top of each pixel, set by the caller (enemies tag their machine parts).
 export class ShapeCell {
-  constructor(size) { this.size = size; this.px = new Uint8Array(size * size * 6); this.half = size / 2; }
-  begin() { this.px.fill(0); this.x0 = this.y0 = this.size; this.x1 = this.y1 = 0; this.outline = []; }
+  constructor(size) { this.size = size; this.px = new Uint8Array(size * size * 6); this.own = new Uint8Array(size * size); this.tag = 0; this.half = size / 2; }
+  begin() { this.px.fill(0); this.own.fill(0); this.tag = 0; this.x0 = this.y0 = this.size; this.x1 = this.y1 = 0; this.outline = []; }
   // A capsule from a (radius ra) to b (radius rb); (0, 0) is the middle of the cell. tone: 0..255, 170 is neutral.
   capsule(a, b, ra, rb, material, tone = 170) {
     const { size: n, half, px } = this, ax = a.x + half, ay = a.y + half, dx = b.x - a.x, dy = b.y - a.y, len2 = dx * dx + dy * dy || 1e-6, r = Math.max(ra, rb);
@@ -15,6 +16,7 @@ export class ShapeCell {
       const t = clamp(((x + 0.5 - ax) * dx + (y + 0.5 - ay) * dy) / len2, 0, 1), ox = x + 0.5 - ax - dx * t, oy = y + 0.5 - ay - dy * t, R = ra + (rb - ra) * t, d = Math.hypot(ox, oy);
       if (d > R) continue;
       const o = (y * n + x) * 6;
+      this.own[y * n + x] = this.tag;
       px[o] = 128 + ox / R * 120; px[o + 1] = 128 - oy / R * 120; px[o + 2] = material + 1;
       px[o + 3] = d > R - 1.2 ? tone * 0.72 : tone; px[o + 4] = smoothNoise(x / 4, y / 4, 1) * 255; // the rim separates overlapping limbs
     }

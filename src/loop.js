@@ -14,7 +14,7 @@ export function stepSim(state, dt) {
   updateCombat(state, dt);
   updateBuildings(state, dt);
   // Edge-triggered inputs are consumed by the first step that sees them.
-  for (const k of ['dashPressed', 'hoverPressed', 'fireLPressed', 'fireRPressed']) state.input[k] = false;
+  for (const k of ['dashPressed', 'hoverPressed', 'ammoPressed', 'fireLPressed', 'fireRPressed']) state.input[k] = false;
 }
 
 // Runs every whole step that fits in `acc` seconds and returns the unspent time.

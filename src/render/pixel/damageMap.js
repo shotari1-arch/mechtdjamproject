@@ -10,7 +10,7 @@ import { CELL_SIZE, HALF, IMAGES, finishEdges, partCell } from './partImages.js'
 
 export const MAP = 128, PER_PIXEL = MAP / CELL_SIZE;
 const N = CELL_SIZE, COUNT = MAP * MAP, BUCKETS = 128, HEAT_RATE = 15; // hot parts are redrawn 15 times a second
-const LAYERS = { gone: Uint8Array, soot: Uint8Array, bare: Uint8Array, heat: Float32Array, du: Int8Array, dv: Int8Array, tu: Int8Array, tv: Int8Array };
+const LAYERS = { gone: Uint8Array, soot: Uint8Array, bare: Uint8Array, heat: Float32Array, cold: Uint8Array, du: Int8Array, dv: Int8Array, tu: Int8Array, tv: Int8Array };
 export const PUSH = 8; // du, dv: displacement in 1/8 game pixel
 
 const masks = new Map();
@@ -79,10 +79,12 @@ export class DamageMap {
     this.version++;
   }
   remove(k) { if (!this.gone[k]) { this.gone[k] = 1; this.removed++; } }
-  warm(k, until) { if (until > this.heat[k]) this.heat[k] = until; if (until > this.coldAt) this.coldAt = until; }
+  // until: when the pixel has cooled down. cold: it glows blue (plasma).
+  warm(k, until, cold = 0) { if (until > this.heat[k]) this.cold[k] = cold; if (until > this.heat[k]) this.heat[k] = until; if (until > this.coldAt) this.coldAt = until; }
 
   // The part's image at this angle with the damage applied; same shape as partCell() plus `burn`, the palette
-  // step of every scorched or glowing pixel (0 = none, 1 = black ... HEAT.colors.length = white hot).
+  // step of every scorched or glowing pixel (0 = none, 1 = black ... HEAT.colors.length = white hot; then the same
+  // steps of HEAT.cold).
   cellAt(angle, side, now) {
     const bucket = ((Math.round(angle / TAU * BUCKETS) % BUCKETS) + BUCKETS) % BUCKETS, hot = now < this.coldAt;
     const key = bucket + '|' + side + '|' + this.version + '|' + (hot ? now * HEAT_RATE | 0 : '');
@@ -112,7 +114,7 @@ export class DamageMap {
         if (q > 2.5) burn[at] = 1; else if (q > 1.75) burn[at] = 2; else if (q > 0.95) px[e + 3] *= 0.5;
       }
       const h = (this.heat[k] - now) / HEAT.span;
-      if (h > 0) burn[at] = clamp(1 + h * HEAT.colors.length + (t - 0.5) * 0.9, 1, HEAT.colors.length) | 0;
+      if (h > 0) burn[at] = (clamp(1 + h * HEAT.colors.length + (t - 0.5) * 0.9, 1, HEAT.colors.length) | 0) + (this.cold[k] ? HEAT.colors.length : 0);
     }
     return { px, burn, outline: finishEdges(px, box), ...box, dx: base.dx, dy: base.dy };
   }

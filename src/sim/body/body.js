@@ -61,7 +61,7 @@ function createDrive(feetY) {
     feetY, thrust: 0, plumeX: 0, plumeY: 0, power: 0, slide: 0, landing: null,
     leanSpring: follower([2.6, .62, .2]), legDrag: follower([2.0, .5, 0]), reachOut: follower([2.4, .7, 0]),
     target: null, aimWeight: 0, aimServo: new Servo(), aimAngle: 0, kick: 0, kickV: 0,
-    cannonCd: 0, rocketCd: 0, salvo: 0, salvoT: 0, hatch: 0,
+    cannonCd: 0, cannonReload: 1, rocketCd: 0, salvo: 0, salvoT: 0, hatch: 0,
   };
 }
 

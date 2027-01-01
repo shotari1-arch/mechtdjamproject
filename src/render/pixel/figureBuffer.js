@@ -5,7 +5,7 @@ import { GLOW, JOINT, MATERIALS, METAL, STEPS } from './materials.js';
 import { CELL_SIZE, HALF, partCell } from './partImages.js';
 import { HEAT } from '../../data/damage.js';
 
-const FLASH = 0xffe0f6ff, BURN = HEAT.colors.map(color), GLOWING = 4; // from this step on a hot pixel feeds the bloom
+const FLASH = 0xffe0f6ff, BURN = [...HEAT.colors, ...HEAT.cold].map(color), HOT = HEAT.colors.length, GLOWING = 4; // from this step on a hot pixel feeds the bloom
 const MATERIAL_VIEW = ['#efdc9f', '#e46b26', '#2f225a', '#4274c3', '#84e1ed', '#fffaeb', '#231415', '#f2be4c', '#339e70', '#e49da7'].map(color);
 export const view = { mode: 0 }; // workshop inspection: 1 = normals, 2 = materials
 
@@ -25,9 +25,13 @@ export class FigureBuffer {
   // damage: DamageMap, now: time for its hot edges }
   // lights: [{ x, y, z, r, power, kind: 1 fire | 2 thruster | 3 lamp | 4, 5 neon }]
   part(id, x, y, angle, o, lights) {
-    const cell = o.damage ? o.damage.cellAt(angle, o.side, o.now) : partCell(id, angle, o.side);
-    this.shade(cell, CELL_SIZE, Math.round(x) - this.ox + cell.dx - HALF, Math.round(y) - this.oy + cell.dy - HALF, o,
-      lights.filter(l => Math.hypot(l.x - x, l.y - y) < l.r + 34));
+    const at = this.locate(id, x, y, angle, o);
+    this.shade(at.cell, CELL_SIZE, at.X, at.Y, o, lights.filter(l => Math.hypot(l.x - x, l.y - y) < l.r + 34));
+  }
+  // Where part() draws: its cell and the buffer pixel of the cell's corner.
+  locate(id, x, y, angle, { damage, side, now }) {
+    const cell = damage ? damage.cellAt(angle, side, now) : partCell(id, angle, side);
+    return { cell, size: CELL_SIZE, X: Math.round(x) - this.ox + cell.dx - HALF, Y: Math.round(y) - this.oy + cell.dy - HALF };
   }
 
   // Lights a cell of normals and materials with its corner at buffer pixel (X, Y).
@@ -48,7 +52,7 @@ export class FigureBuffer {
         if (o.flash) { px[at] = FLASH; continue; }
         if (view.mode) { px[at] = view.mode === 2 ? MATERIAL_VIEW[m] : (0xff000000 | 200 << 16 | src[e + 1] << 8 | src[e]) >>> 0; continue; }
         const scorch = burn ? burn[j * size + i] : 0;
-        if (scorch) { px[at] = BURN[scorch - 1]; if (scorch >= GLOWING) glow[at] = px[at]; continue; }
+        if (scorch) { px[at] = BURN[scorch - 1]; if ((scorch - 1) % HOT + 1 >= GLOWING) glow[at] = px[at]; continue; }
         const threshold = BAYER[(j & 3) << 2 | i & 3];
         if (m === GLOW) {
           const v = clamp((o.power ?? 1) * 6.4 * (o.far ? 0.7 : 1) + threshold, 0, 7) | 0;

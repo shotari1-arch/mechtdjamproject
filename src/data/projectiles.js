@@ -1,0 +1,29 @@
+// data/projectiles.js - every projectile type: how it flies, what it does on impact and how it looks. Pure data.
+// by: the kind of damage it does, a key of DAMAGE in data/damage.js; it decides the marks it leaves, how a part
+// breaks and how an enemy dies. Speeds and lengths in body units (190 = the mech's height), times in seconds.
+// power: damage before the multipliers of WEAPON_EFFECT. blast: its radius. force: push on debris.
+// pierce: share of an elite's armor that it ignores. burn: damage over time on whoever it hits directly.
+// visual: effect = the explosion in render/fx/impacts.js; light: 1 fire, 6 ice blue.
+export const PROJECTILES = {
+  shell: {
+    name: 'Shell', by: 'shell', momentum: 11500, reload: 1.05, launchSpeed: 2500, drop: 160,
+    power: 210, blast: 74, force: 260, pierce: 0, burn: null,
+    visual: { effect: 'shell', light: 1, glow: 120, pool: 76, flash: 120, rays: [[64, 34, 1, '#c64f21'], [40, 0, 2, '#e68f35'], [22, 0, 3, '#f2be4c'], [9, 0, 2, '#fffaeb']] },
+  },
+  rocket: {
+    name: 'Rocket', by: 'blast', momentum: 1500, launchSpeed: 430, speed: 820, accel: 900, drop: 0, life: 4.5,
+    power: 78, blast: 62, force: 150, pierce: 0, burn: null,
+    guided: {
+      after: 0.30, sag: 0.3,                          // [s], [rad/s] without a target
+      turnRate: 4.2, turnRateMax: 16, closeTurn: 2.6, // [rad/s] far and near; near = closeTurn * speed / distance
+      lockRange: 230, spread: [13, 11],               // an enemy this close to the cursor is tracked; offsets per rocket
+    },
+    visual: { effect: 'blast', light: 1, glow: 62, pool: 40, flash: 50, smoke: true },
+  },
+  // Slow, no drop, hardly any blast: made for armor, useless against a crowd or a wall.
+  plasma: {
+    name: 'Plasma', by: 'plasma', momentum: 5200, reload: 0.8, launchSpeed: 1500, drop: 0, life: 3,
+    power: 90, blast: 34, force: 40, pierce: 0.4, burn: { time: 2.5, dps: 10 },
+    visual: { effect: 'plasma', light: 6, glow: 130, pool: 88, flash: 90, rays: [[34, 12, 1, '#2f86c4'], [22, 0, 3, '#37a5cd'], [10, 0, 5, '#3fcbe4'], [6, 0, 3, '#ffffff']] },
+  },
+};

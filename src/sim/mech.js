@@ -26,7 +26,7 @@ function makeSlot(part) {
 export function spawnMech(state, frame = PRESETS.medium) {
   const body = createBody({ kit: frame, x: toBodyX(SANDBOX.mechStartX), world: createMechWorld(state) });
   state.mech = {
-    body, frame, paint: 'bone', dashBuffer: 0,
+    body, frame, paint: 'bone', dashBuffer: 0, round: partById('arm-cannon').weapon.rounds[0], // round: what the gun is loaded with
     slots: {
       leftArm: makeSlot(partById('shoulder-launcher')),
       rightArm: makeSlot(partById('arm-cannon')),
@@ -67,24 +67,26 @@ export function changeFrame(state, frame) {
 }
 
 // impulse: optional momentum { x, y } of the hit [t * body units / s]; the mass decides how far it throws.
-export function damageMechSlot(state, slotKey, dmg, impulse = null) {
+// wound: { by, dx, dy } - the kind of damage (data/damage.js) and its direction, for the marks it leaves.
+// A slot's HP is its energy shield: MECH_HIT.left is what remains of it, and the hit that breaks it reaches the part.
+export function damageMechSlot(state, slotKey, dmg, impulse = null, wound = { by: 'crush', dx: 0, dy: 0 }) {
   const mech = state.mech;
   if (!mech || state.defeat) return;
   const slot = mech.slots[slotKey], body = mech.body;
   if (!slot || slot.broken) return;
   const J = impulse && { x: impulse.x / mech.mass, y: impulse.y / mech.mass };
   slot.hp -= dmg;
-  state.events.push({ type: 'MECH_HIT', x: mech.x, y: mech.y - mech.h / 2, slot: slotKey, heavy: !!J });
+  state.events.push({ type: 'MECH_HIT', x: mech.x, y: mech.y - mech.h / 2, slot: slotKey, heavy: !!J, left: Math.max(0, slot.hp) / slot.maxHp, ...wound });
   if (slot.hp <= 0) {
     slot.hp = 0;
     slot.broken = true;
-    state.events.push({ type: 'PART_BROKEN', x: mech.x, y: mech.y - mech.h / 2, slot: slotKey, partId: slot.part.id, facing: mech.facing });
+    state.events.push({ type: 'PART_BROKEN', x: mech.x, y: mech.y - mech.h / 2, slot: slotKey, partId: slot.part.id, facing: mech.facing, ...wound });
     body.disabled.legs = mech.slots.legs.broken;
     body.disabled.thrusters = mech.slots.booster.broken;
     if (slotKey === 'leftArm') body.drive.salvo = 0; // the rest of a salvo goes down with the launcher
     if (slotKey === 'torso') {
       state.defeat = true;
-      state.events.push({ type: 'MECH_DOWN', x: mech.x, y: mech.y - mech.h / 2 });
+      state.events.push({ type: 'MECH_DOWN', x: mech.x, y: mech.y - mech.h / 2, ...wound });
       const push = J || { x: -body.facing * 60, y: 0 };
       knockDown(body, { x: push.x * 2.2 + body.moveV * 0.4, y: push.y - 120 });
       syncMech(state);
@@ -103,7 +105,7 @@ function triggerWeapons(state, mech, input, dt) {
     slot.buffer = input[trigger + 'Pressed'] ? FIRE_BUFFER : slot.buffer - dt; // a short click is not lost
     if (slot.broken || !(input[trigger] || slot.buffer > 0)) continue;
     const weapon = slot.part.weapon;
-    if (!(weapon.archetype === 'cannon' ? fireCannon : fireRockets)(mech.body)) continue;
+    if (!(weapon.archetype === 'cannon' ? fireCannon(mech.body, mech.round) : fireRockets(mech.body))) continue;
     if (slot.buffer > 0) launchClash(state, weapon); // a fresh press: holding the trigger is no answer
     slot.buffer = 0;
   }
@@ -119,6 +121,7 @@ function giveOrders(state, mech, input, dt) {
     if (dash(body, dir || body.facing)) mech.dashBuffer = 0;
   }
   if (input.hoverPressed) setHover(body, !drive.hover);
+  if (input.ammoPressed) { const { rounds } = mech.slots.rightArm.part.weapon; mech.round = rounds[(rounds.indexOf(mech.round) + 1) % rounds.length]; state.events.push({ type: 'AMMO', x: mech.x, y: mech.y, round: mech.round }); }
   triggerWeapons(state, mech, input, dt);
 }
 
@@ -129,8 +132,8 @@ function forwardEvents(state, mech) {
     const x = toStreetX(e.x ?? body.x), y = toStreetY(state, e.y ?? body.drive.feetY), push = more => state.events.push({ x, y, ...more });
     switch (e.type) {
       case 'shot': {
-        const slot = e.kind === 'cannon' ? mech.slots.rightArm : mech.slots.leftArm;
-        const target = e.kind === 'rocket' && body.drive.target ? rocketTarget(state, toStreetX(body.drive.target.x), toStreetY(state, body.drive.target.y)) : null;
+        const slot = e.weapon === 'cannon' ? mech.slots.rightArm : mech.slots.leftArm;
+        const target = e.weapon === 'launcher' && body.drive.target ? rocketTarget(state, toStreetX(body.drive.target.x), toStreetY(state, body.drive.target.y)) : null;
         spawnProjectile(state, e.kind, x, y, e.angle, slot.part.weapon, { index: e.index, target });
         push({ type: 'SHOT', kind: e.kind, angle: e.angle });
         break;

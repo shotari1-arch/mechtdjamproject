@@ -27,7 +27,7 @@ export function stepPieces(bodies, h, floorAt, onLand) {
   for (const b of bodies) {
     if (b.rest > 0.4) continue;
     b.vy += gravity * h; b.x += b.vx * h; b.y += b.vy * h; b.turn += b.spin * h;
-    const c = Math.cos(b.turn), s = Math.sin(b.turn), floor = floorAt(b.x);
+    const c = Math.cos(b.turn), s = Math.sin(b.turn), floor = floorAt(b.x, b.y);
     let deepest = 0;
     for (const [px, py] of b.hull) {
       const rx = px * c - py * s, ry = px * s + py * c, depth = b.y + ry - floor;
@@ -42,6 +42,7 @@ export function stepPieces(bodies, h, floorAt, onLand) {
     if (deepest > 0) { b.y -= deepest; b.spin *= 0.93; }
     const standing = deepest > 0 && tall(b.hull, c, s);
     if (standing && Math.abs(b.spin) < 1.6) b.spin += (b.spin < 0 ? -1 : 1) * TIP * h; // a long piece never balances on its end
-    b.rest = deepest > 0 && !standing && Math.hypot(b.vx, b.vy) < 22 && Math.abs(b.spin) < 0.9 ? b.rest + h : 0;
+    b.air = deepest > 0 ? 0 : (b.air || 0) + h; // rocking from one end to the other counts as lying on the ground
+    b.rest = b.air < 0.1 && !standing && Math.hypot(b.vx, b.vy) < 26 && Math.abs(b.spin) < 2.5 ? b.rest + h : 0;
   }
 }

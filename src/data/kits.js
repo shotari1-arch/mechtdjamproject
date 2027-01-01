@@ -30,17 +30,9 @@ export const THRUSTERS = {
   standard: { name: 'Standard', mass: 6, thrust: 128, climb: 410, climbCost: 1, dash: 67000, bulk: 1.05 },
   haul: { name: 'Haul', mass: 9, thrust: 160, climb: 340, climbCost: 0.65, dash: 78000, bulk: 1.35 },
 };
-// momentum: of the shell and its gases; the mech's velocity change is momentum / mass.
-// speed, launchSpeed, blast (radius) and force (push on debris) use body units, damage is before the
-// multipliers in WEAPON_EFFECT.
-export const CANNON = { name: 'Arm cannon', mass: 8, momentum: 11500, reload: 1.05, launchSpeed: 2500, drop: 160, damage: 210, blast: 74, force: 260 };
-export const LAUNCHER = {
-  name: 'Shoulder launcher', mass: 5, momentum: 1500, salvo: 6, interval: 0.085, openTime: 0.22, reload: 4.2,
-  launchSpeed: 430, speed: 820, accel: 900, damage: 78, blast: 62, force: 150,
-  guideAfter: 0.30, sag: 0.3, life: 4.5,                // [s], [rad/s] without a target, [s]
-  turnRate: 4.2, turnRateMax: 16, closeTurn: 2.6,       // [rad/s] far and near; near = closeTurn * speed / distance
-  lockRange: 230, spread: [13, 11],                     // an enemy this close to the cursor is tracked; offsets per rocket
-};
+// What the weapons fire is in data/projectiles.js: the mech's velocity change per shot is momentum / mass.
+export const CANNON = { name: 'Arm cannon', mass: 8 };
+export const LAUNCHER = { name: 'Shoulder launcher', mass: 5, salvo: 6, interval: 0.085, openTime: 0.22, reload: 4.2 }; // [s]
 // What a blast does: share of the damage for a direct hit and for a near miss (fading to zero at
 // splashRadius blasts), and how the damage scales against enemies and building cells.
 export const WEAPON_EFFECT = { direct: 0.75, splash: 0.3, splashRadius: 1.5, enemies: 0.55, cells: 0.667, hitRadius: 7 };

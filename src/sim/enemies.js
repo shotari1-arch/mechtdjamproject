@@ -5,6 +5,7 @@ import { ENEMIES } from '../data/enemies.js';
 import { SANDBOX } from '../data/waves.js';
 import { CLASH, DIRECTOR } from '../data/tuning.js';
 import { moveAndCollide, damageCell, destroyArea2x2, isSolid, colAtX, rowAtY } from './buildings.js';
+import { hurtEnemy } from './hurt.js';
 import { damageMechSlot, SLOT_KEYS } from './mech.js';
 
 export function spawnFodder(state, x) {
@@ -115,7 +116,7 @@ function updateFodder(state, e, dt) {
   if (mech && !state.defeat && e.contactCd <= 0 &&
       Math.abs(e.x - mech.x) < (e.w + mech.w) / 2 && Math.abs((e.y - e.h / 2) - (mech.y - mech.h / 2)) < (e.h + mech.h) / 2) {
     e.contactCd = d.contactInterval;
-    damageMechSlot(state, SLOT_KEYS[(Math.random() * SLOT_KEYS.length) | 0], d.contactDamage);
+    damageMechSlot(state, SLOT_KEYS[(Math.random() * SLOT_KEYS.length) | 0], d.contactDamage, null, { by: 'claw', dx: Math.sign(mech.x - e.x) || 1, dy: 0 });
     e.x += 6; // bounced off the mech
   }
   // Reached the hangar: despawn (hangar HP belongs to sim/base.js, out of slice scope).
@@ -134,7 +135,7 @@ function eliteMeleeHit(state, e) {
       Math.abs(mech.y - e.y) < d.meleeHeight) {
     e.hitDone = true;
     const slots = ['torso', 'leftArm', 'rightArm', 'legs'];
-    damageMechSlot(state, slots[(Math.random() * slots.length) | 0], d.meleeDamage, { x: e.facing * d.meleeMomentum, y: 0 });
+    damageMechSlot(state, slots[(Math.random() * slots.length) | 0], d.meleeDamage, { x: e.facing * d.meleeMomentum, y: 0 }, { by: 'crush', dx: e.facing, dy: 0 });
   }
 }
 
@@ -177,7 +178,7 @@ function updateElite(state, e, dt) {
       const { col, row } = impactArea(state.grid, e, res);
       state.events.push({ type: 'IMPACT', x: e.x, y: e.y - e.h / 2 });
       destroyArea2x2(state, col, row);
-      e.hp -= e.doomed ? e.hp : d.launchedImpactDamage;
+      hurtEnemy(e, e.doomed ? e.hp : d.launchedImpactDamage, 'crush', Math.sign(e.vx || res.wallDir), 0);
       e.launchedTimer = 0;
       e.state = 'recover'; e.stateT = 0;
       e.vx = 0;
@@ -246,7 +247,7 @@ export function updateEnemies(state, dt) {
     state.enemies.splice(i, 1);
     if (!e.reachedBase) {
       state.kills++;
-      state.events.push({ type: 'DEATH', x: e.x, y: e.y - e.h / 2, kind: e.kind });
+      state.events.push({ type: 'DEATH', x: e.x, y: e.y - e.h / 2, kind: e.kind, enemy: e, by: 'crush', dx: 0, dy: 0, ...e.wound });
     }
   }
 }

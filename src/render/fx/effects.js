@@ -1,34 +1,54 @@
 // render/fx/effects.js - everything that burns, flies, smokes and shakes, driven by state.events.
 // Works in body units at fixed steps; reads the state, never writes it. No Canvas here.
-import { BODY_HEIGHT, CANNON, CELL_UNITS, LAUNCHER, UNIT } from '../../data/kits.js';
+import { DAMAGE, SHIELD } from '../../data/damage.js';
+import { BODY_HEIGHT, CELL_UNITS, UNIT } from '../../data/kits.js';
+import { PROJECTILES } from '../../data/projectiles.js';
 import { BLAST } from '../../data/tuning.js';
 import { altitude, airborne } from '../../sim/body/status.js';
 import { createMechWorld } from '../../sim/mechWorld.js';
-import { clamp } from '../pixel/palette.js';
-import { partList } from '../pixel/mechFigure.js';
+import { SCALE, clamp } from '../pixel/palette.js';
 import { WORLD_UNITS, unitX, unitY } from '../space.js';
-import { Clouds, DUST, FIRE, SMOKE } from './clouds.js';
-import { breakOff, stepLoose } from './loose.js';
+import { Clouds, DUST, PLASMA, SMOKE } from './clouds.js';
+import { ageGibs, shatter } from './gibs.js';
+import { ICE, IMPACTS, flash, spark } from './impacts.js';
+import { breakSlot, createFigure, hitShield, remountFigure, stepFigure } from './mechDamage.js';
 import { Particles } from './particles.js';
+import { stepPieces } from './pieces.js';
 import { Rubble } from './rubble.js';
 import { Shake } from './shake.js';
 
-const STEP = 1 / 60, WIND = 14, FLASH_TIME = 0.22, MAX_FIRES = 9, GHOST_TIME = 0.22, HIT_FLASH = 0.06;
+const STEP = 1 / 60, WIND = 14, FLASH_TIME = 0.22, GHOST_TIME = 0.22, HIT_FLASH = 0.06, MAX_GIBS = 70;
 
-// tileKind(col, row): what the cell was made of, for the look of its shards.
-export function createEffects(state, tileKind) {
+// tileKind(col, row): what the cell was made of, for the look of its shards. picture(enemy, part): its last picture,
+// with a lost machine part still on (see shatter() in gibs.js); without it enemies vanish when they die.
+export function createEffects(state, tileKind, picture = null) {
   const world = createMechWorld(state), rubble = new Rubble(WORLD_UNITS, world.solid);
-  return {
-    time: 0, rest: 0, world, rubble, tileKind, clouds: new Clouds(), particles: new Particles(), shake: new Shake(),
-    flashes: [], fires: [], burstLamps: [], ghosts: [], frame: state.mech.frame, hp: new WeakMap(), enemyFlash: new WeakMap(),
-    figure: { list: partList(state.mech.frame), missing: new Set(), loose: [], flash: 0 },
+  const fx = {
+    time: 0, rest: 0, world, rubble, tileKind, picture, clouds: new Clouds(), particles: new Particles(), shake: new Shake(),
+    flashes: [], fires: [], burstLamps: [], ghosts: [], gibs: [], hp: new WeakMap(), enemyFlash: new WeakMap(), enemyShield: new WeakMap(),
     groundAt: x => -rubble.heightAt(x),
     floorAt: (x, y) => Math.min(world.surface(x, y - 24), -rubble.heightAt(x)),
   };
+  fx.figure = createFigure(state, fx);
+  return fx;
 }
 
-const flash = (fx, x, y, r) => fx.flashes.push({ x, y, r, t: 0 });
-const spark = (fx, x, y, vx, vy, n, speed, spread) => fx.particles.sparks(x, y, vx, vy, n, speed, spread);
+const isCold = by => by === 'plasma';
+// The enemy, or one machine part of it, comes apart the way its killer works.
+function tearApart(fx, e, by, part) {
+  const snap = fx.picture && e.enemy && fx.picture(e.enemy, part);
+  if (!snap) return;
+  fx.gibs.push(...shatter(snap, by, e.dx || 0, e.dy || 0, fx.clouds.rng, snap.part));
+  if (fx.gibs.length > MAX_GIBS) fx.gibs.splice(0, fx.gibs.length - MAX_GIBS);
+}
+// A shield that took a blow; a broken one goes out with a bang.
+function shieldLight(fx, at, broken) {
+  if (!at) return;
+  spark(fx, ...at, 0, -1, broken ? 16 : 5, broken ? 520 : 340, 6, true);
+  if (!broken) return;
+  flash(fx, ...at, 70, ICE); fx.shake.add(0.2);
+  fx.particles.add({ kind: 'ring', x: at[0], y: at[1], r: 14, grow: 380, life: 0.24, cold: true });
+}
 
 function cellDust(fx, x, y, power) {
   const r = fx.clouds.rng, n = power > 0.9 ? 2 : r() < power ? 1 : 0, S = CELL_UNITS;
@@ -37,33 +57,17 @@ function cellDust(fx, x, y, power) {
   }
 }
 
-function blast(fx, x, y, vx, vy, radius, force, big) {
-  const r = fx.clouds.rng, R = radius;
-  fx.shake.add(big ? 0.22 : 0.10); flash(fx, x, y, R * 2.6); fx.rubble.blast(x, y, R, force);
-  for (let i = 0; i < (big ? 7 : 4); i++) {
-    const a = r() * 6.28, v = r() * 150, c = Math.cos(a) * v, s = Math.sin(a) * v;
-    fx.clouds.add(FIRE, x, y, c, s, R * 0.22, 90, 0.26 + r() * 0.2, 0.95);
-    fx.clouds.add(SMOKE, x, y, c * 0.7, s * 0.7 - 40, R * 0.24, 60, 0.9 + r() * 0.7, 0.42);
-  }
-  spark(fx, x, y, -vx, -vy, big ? 12 : 6, 560);
-  fx.particles.add({ kind: 'ring', x, y, r: R * 0.3, grow: R * 5, life: 0.2 });
-  if (big || Math.random() < 0.3) {
-    fx.fires.push({ x, y, t: 0, life: 7 + Math.random() * 8, size: big ? 1 : 0.7, check: 0, k: 0 });
-    if (fx.fires.length > MAX_FIRES) fx.fires.shift();
-  }
-  fx.burstLamps.push({ x, y, r: R * 1.3 });
-}
-
 const HANDLERS = {
   SHOT(fx, e, x, y) {
-    const c = Math.cos(e.angle), s = Math.sin(e.angle), cannon = e.kind === 'cannon';
-    flash(fx, x, y, cannon ? 120 : 50);
-    if (!cannon) return;
-    fx.shake.add(0.16); spark(fx, x, y, c, s, 9, 620);
+    const c = Math.cos(e.angle), s = Math.sin(e.angle), { by, guided, visual } = PROJECTILES[e.kind], cold = isCold(by);
+    flash(fx, x, y, visual.flash, cold ? ICE : 1);
+    if (guided) return;
+    fx.shake.add(cold ? 0.07 : 0.16); spark(fx, x, y, c, s, 9, 620, 1.6, cold);
+    if (cold) { for (let i = 0; i < 5; i++) fx.clouds.add(PLASMA, x, y, c * (60 + i * 90), s * (60 + i * 90), 6 - i * 0.8, 20, 0.22, 0.9); return; }
     for (let i = 0; i < 6; i++) fx.clouds.add(SMOKE, x, y, c * (80 + i * 60), s * (80 + i * 60) - 10, 7 + i, 50, 0.6, 0.4);
   },
-  BLAST(fx, e, x, y) { const w = e.kind === 'cannon' ? CANNON : LAUNCHER; blast(fx, x, y, e.vx, e.vy, w.blast, w.force, w === CANNON); },
-  EXPLOSION(fx, e, x, y) { blast(fx, x, y, 0, 1, BLAST.radius / UNIT, CANNON.force, true); },
+  BLAST(fx, e, x, y) { const p = PROJECTILES[e.kind]; fx.rubble.blast(x, y, p.blast, p.force); IMPACTS[p.visual.effect](fx, x, y, e.vx, e.vy, p.blast); },
+  EXPLOSION(fx, e, x, y) { const R = BLAST.radius / UNIT; fx.rubble.blast(x, y, R, PROJECTILES.shell.force); IMPACTS.shell(fx, x, y, 0, 1, R); },
   CELL_BREAK(fx, e, x, y) {
     const kind = fx.tileKind(e.col, e.row);
     fx.rubble.breakCell(x, y, e.vx || 0, e.vy || 0, kind, CELL_UNITS); cellDust(fx, x, y, kind === 3 ? 0.5 : 1);
@@ -86,7 +90,7 @@ const HANDLERS = {
   FOOTSTEP(fx, e) { fx.shake.add(0.018 * e.weight); },
   DUST(fx, e, x, y) { fx.particles.dust(x, y, e.power, e.dir, BODY_HEIGHT); },
   RAM(fx, e, x, y) { fx.shake.add(0.12); spark(fx, x, y, -e.dir, -0.4, 7, 380); },
-  HIT_ENEMY(fx, e, x, y) { spark(fx, x, y, 0, -1, 5, 380); },
+  HIT_ENEMY(fx, e, x, y) { if (e.kind === 'elite') fx.enemyShield.set(e.enemy, { x: x * SCALE, y: y * SCALE, ox: x - unitX(e.enemy.x), oy: y - unitY(e.enemy.y), t: 0, hit: true, seed: fx.time * 60 | 0 }); spark(fx, x, y, -e.dx, -e.dy - 0.6, 5, 380, 2, isCold(e.by)); },
   DEBRIS_HIT(fx, e, x, y) { spark(fx, x, y, 0, -1, 5, 320); cellDust(fx, x, y, 0.5); },
   GNAW(fx, e, x, y) { spark(fx, x, y, 0, -1, 2, 260); cellDust(fx, x, y, 0.3); },
   IMPACT(fx, e, x, y) { fx.shake.add(0.3); cellDust(fx, x, y, 1); cellDust(fx, x, y, 1); fx.particles.add({ kind: 'ring', x, y, r: 20, grow: 300, life: 0.2 }); },
@@ -94,20 +98,30 @@ const HANDLERS = {
     fx.shake.add(0.45); flash(fx, x, y, 190); spark(fx, x, y, 0, -1, 26, 760, 6.28);
     fx.particles.add({ kind: 'ring', x, y, r: 26, grow: 420, life: 0.3 });
   },
-  PART_LOST(fx, e, x, y) { spark(fx, x, y, 0, -1, 14, 520, 3); },
+  PART_LOST(fx, e, x, y) { spark(fx, x, y, 0, -1, 14, 520, 3); tearApart(fx, e, 'crush', e.part); },
   DEATH(fx, e, x, y) {
-    const r = fx.clouds.rng, elite = e.kind === 'elite', n = elite ? 6 : 2;
-    spark(fx, x, y, 0, -1, elite ? 16 : 6, 460, 4);
-    for (let i = 0; i < n; i++) fx.clouds.add(SMOKE, x + (r() - 0.5) * 30, y + (r() - 0.5) * 40, (r() - 0.5) * 90, -20 - r() * 40, 9, 40, 0.7 + r() * 0.5, 0.4);
-    if (elite) { flash(fx, x, y, 130); fx.shake.add(0.2); }
+    const r = fx.clouds.rng, elite = e.kind === 'elite', cold = isCold(e.by), n = (elite ? 6 : 2) * (e.by === 'blast' ? 2 : 1);
+    tearApart(fx, e, e.by);
+    spark(fx, x, y, 0, -1, elite ? 16 : 6, 460, 4, cold);
+    if (cold) for (let i = 0; i < n * 3; i++) fx.clouds.add(PLASMA, x + (r() - 0.5) * 30, y + (r() - 0.5) * 50, 0, -30 - r() * 70, 5, -4, DAMAGE.plasma.gibs.melt * r(), 0.9);
+    else     for (let i = 0; i < n; i++) fx.clouds.add(SMOKE, x + (r() - 0.5) * 30, y + (r() - 0.5) * 40, (r() - 0.5) * 90, -20 - r() * 40, 9, 40, 0.7 + r() * 0.5, 0.4);
+    if (elite) { flash(fx, x, y, 130, cold ? ICE : 1); fx.shake.add(0.2); }
   },
   OVERHEAT(fx, e, x, y) {
     const r = fx.clouds.rng;
     for (let i = 0; i < 8; i++) fx.clouds.add(SMOKE, x + (r() - 0.5) * 30, y - 20, (r() - 0.5) * 120, -40 - r() * 60, 7, 40, 0.8, 0.4);
   },
-  MECH_HIT(fx, e, x, y) { if (e.heavy) { fx.figure.flash = HIT_FLASH; fx.shake.add(0.12); } spark(fx, x, y, 0, -1, 6, 380, 3); },
-  PART_BROKEN(fx, e, x, y, state) { breakOff(fx.figure, state.mech.body, e.slot); spark(fx, x, y, 0, -1, 12, 480, 4); },
-  MECH_DOWN(fx, e, x, y, state) { breakOff(fx.figure, state.mech.body, null); fx.shake.add(0.4); flash(fx, x, y, 150); },
+  MECH_HIT(fx, e, x, y, state) {
+    const at = hitShield(fx, e, state);
+    if (e.heavy) fx.shake.add(0.12);
+    if (e.left > 0) shieldLight(fx, at, false);
+  },
+  PART_BROKEN(fx, e, x, y, state) {
+    const at = breakSlot(fx, e, state);
+    fx.figure.flash = HIT_FLASH; shieldLight(fx, at, true);
+    if (at) { spark(fx, ...at, e.dx, e.dy - 0.5, 14, 480, 2.4, isCold(e.by)); fx.clouds.add(isCold(e.by) ? PLASMA : SMOKE, ...at, 0, -20, 8, 40, 0.6, 0.5); }
+  },
+  MECH_DOWN(fx, e, x, y) { fx.shake.add(0.4); flash(fx, x, y, 150, isCold(e.by) ? ICE : 1); },
 };
 
 export function effectEvent(fx, e, state) {
@@ -136,7 +150,9 @@ function step(fx, state, h) {
   fx.clouds.step(h, WIND); fx.particles.step(h); fx.shake.step(h); fx.rubble.update(h);
   trail(fx, state);
   for (const p of state.projectiles) {
-    if (p.active && p.kind === 'rocket' && ((p.t * 60 | 0) & 1) === 0) fx.clouds.add(SMOKE, unitX(p.x - p.vx * 0.016), unitY(p.y - p.vy * 0.016), 0, 0, 4, 17, 0.75, 0.34);
+    const visual = p.active && PROJECTILES[p.kind].visual;
+    if (visual && visual.light === ICE && fx.clouds.rng() < 0.5) fx.clouds.add(PLASMA, unitX(p.x), unitY(p.y), (fx.clouds.rng() - 0.5) * 40, (fx.clouds.rng() - 0.5) * 40, 5, -8, 0.3, 0.9);
+    if (visual && visual.smoke && ((p.t * 60 | 0) & 1) === 0) fx.clouds.add(SMOKE, unitX(p.x - p.vx * 0.016), unitY(p.y - p.vy * 0.016), 0, 0, 4, 17, 0.75, 0.34);
   }
   for (const b of fx.flashes) b.t += h;
   fx.flashes = fx.flashes.filter(b => b.t < FLASH_TIME);
@@ -148,20 +164,27 @@ function step(fx, state, h) {
   fx.fires = fx.fires.filter(o => o.t < o.life);
   for (const d of fx.ghosts) d.t += h;
   while (fx.ghosts.length && fx.ghosts[0].t >= GHOST_TIME) fx.ghosts.shift();
-  stepLoose(fx.figure.loose, h, fx);
-  fx.figure.flash = Math.max(0, fx.figure.flash - h);
-  for (const e of state.enemies) fx.enemyFlash.set(e, Math.max(0, (fx.enemyFlash.get(e) || 0) - h));
+  stepFigure(fx, state, h);
+  stepPieces(fx.gibs, h, (x, y) => fx.floorAt(x / SCALE, y / SCALE) * SCALE);
+  fx.gibs = ageGibs(fx.gibs, h);
+  for (const e of state.enemies) {
+    fx.enemyFlash.set(e, Math.max(0, (fx.enemyFlash.get(e) || 0) - h));
+    const s = fx.enemyShield.get(e), r = fx.clouds.rng;
+    if (s) { s.t += h; s.x = (unitX(e.x) + s.ox) * SCALE; s.y = (unitY(e.y) + s.oy) * SCALE; if (s.t > SHIELD.time) fx.enemyShield.delete(e); }
+    if (e.burn && r() < 0.5) fx.clouds.add(PLASMA, unitX(e.x + (r() - 0.5) * e.w), unitY(e.y - r() * e.h), 0, -50 - r() * 50, 3 + r() * 3, -3, 0.35, 0.9);
+  }
 }
 
 export function updateEffects(fx, state, events, dt) {
-  const { figure } = fx, { mech } = state;
-  if (fx.frame !== mech.frame) { // parts were swapped
-    fx.frame = mech.frame; figure.list = partList(mech.frame); figure.missing.clear(); figure.loose.length = 0;
-    for (const [slot, s] of Object.entries(mech.slots)) if (s.broken) breakOff(figure, mech.body, slot);
-  }
+  if (fx.figure.frame !== state.mech.frame) remountFigure(fx, state);
   for (const e of events) effectEvent(fx, e, state);
-  for (const e of state.enemies) { // a white flash on every enemy that lost health
-    if (fx.hp.has(e) && e.hp < fx.hp.get(e)) fx.enemyFlash.set(e, HIT_FLASH);
+  for (const e of state.enemies) { // fodder flashes white when it loses health, an elite lights its shield
+    const lost = (fx.hp.get(e) ?? e.hp) - e.hp, s = fx.enemyShield.get(e);
+    if (lost > 1) { // burning alone does not count
+      if (e.kind === 'fodder') fx.enemyFlash.set(e, HIT_FLASH);
+      else if (!s || !s.hit) fx.enemyShield.set(e, { x: 0, y: 0, ox: 0, oy: -e.h / 2 / UNIT, t: 0, seed: fx.time * 60 | 0 });
+    }
+    if (s) s.hit = false;
     fx.hp.set(e, e.hp);
   }
   for (fx.rest += dt; fx.rest >= STEP - 1e-9; fx.rest -= STEP) step(fx, state, STEP);

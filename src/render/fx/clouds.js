@@ -1,8 +1,8 @@
-// render/fx/clouds.js - dust (0), smoke (1) and fire (2): a ring buffer of soft balls in body units.
+// render/fx/clouds.js - dust (0), smoke (1), fire (2) and plasma (3): a ring buffer of soft balls in body units.
 import { seededRandom } from '../pixel/palette.js';
 
 const FIELDS = ['x', 'y', 'vx', 'vy', 'r', 'grow', 't', 'life', 'alpha'];
-export const DUST = 0, SMOKE = 1, FIRE = 2;
+export const DUST = 0, SMOKE = 1, FIRE = 2, PLASMA = 3;
 
 export class Clouds {
   constructor(max = 420) {

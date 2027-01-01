@@ -61,11 +61,13 @@ export function handleAudioEvent(ev) {
   if (!actx) return;
   switch (ev.type) {
     case 'SHOT':
-      if (ev.kind === 'cannon') { tone(150, 38, 0.28, 'sawtooth', 0.2); noise(0.3, 'lowpass', 2200, 120, 0.28); }
+      if (ev.kind === 'plasma') { tone(880, 190, 0.24, 'sawtooth', 0.08); tone(1320, 240, 0.2, 'sine', 0.1); noise(0.14, 'bandpass', 2600, 700, 0.08); }
+      else if (ev.kind === 'shell') { tone(150, 38, 0.28, 'sawtooth', 0.2); noise(0.3, 'lowpass', 2200, 120, 0.28); }
       else noise(0.16, 'bandpass', 700, 2100, 0.08);
       break;
     case 'BLAST':
-      if (ev.kind === 'cannon') { noise(0.45, 'lowpass', 700, 60, 0.26); tone(95, 34, 0.35, 'sine', 0.2); }
+      if (ev.kind === 'plasma') { noise(0.4, 'bandpass', 3200, 500, 0.12); tone(420, 90, 0.25, 'triangle', 0.1); }
+      else if (ev.kind === 'shell') { noise(0.45, 'lowpass', 700, 60, 0.26); tone(95, 34, 0.35, 'sine', 0.2); }
       else noise(0.22, 'lowpass', 900, 120, 0.12);
       break;
     case 'RAM': noise(0.2, 'lowpass', 700, 100, 0.2); tone(110, 45, 0.18, 'square', 0.1); break;
@@ -88,8 +90,13 @@ export function handleAudioEvent(ev) {
     case 'EXPLOSION': noise(0.5, 'lowpass', 420, 60, 0.28); tone(95, 34, 0.4, 'sine', 0.24); break;
     case 'CELL_BREAK': noise(0.08, 'lowpass', 1200, 300, 0.07); break;
     case 'DEBRIS_HIT': noise(0.06, 'lowpass', 700, 200, 0.08); break;
-    case 'MECH_HIT': tone(210, 85, 0.12, 'sawtooth', 0.11); break;
-    case 'PART_BROKEN': case 'PART_LOST':
+    case 'MECH_HIT': // the shield rings, lower as it weakens
+      tone(520 + 420 * ev.left, 300 + 240 * ev.left, 0.16, 'triangle', 0.1); noise(0.07, 'highpass', 3000, 0, 0.05);
+      break;
+    case 'AMMO': tone(ev.round === 'plasma' ? 420 : 300, ev.round === 'plasma' ? 760 : 180, 0.1, 'square', 0.05); break;
+    case 'PART_BROKEN': tone(1500, 160, 0.3, 'triangle', 0.14); noise(0.25, 'highpass', 4200, 1400, 0.1); // the shield shatters
+    // falls through
+    case 'PART_LOST':
       tone(300, 75, 0.25, 'square', 0.13);
       noise(0.18, 'lowpass', 1000, 200, 0.1);
       break;

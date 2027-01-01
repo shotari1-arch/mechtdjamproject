@@ -1,21 +1,23 @@
 // render/lights.js - collects every light of the frame, in game pixels. pool: radius of the patch on walls and
 // street; r and z: reach and depth for figures (negative z = behind them, only their edges catch it).
 import { BLAST } from '../data/tuning.js';
-import { CANNON, LAUNCHER, UNIT } from '../data/kits.js';
+import { UNIT } from '../data/kits.js';
 import { PAINTS } from '../data/paints.js';
+import { PROJECTILES } from '../data/projectiles.js';
 import { SCALE, noise } from './pixel/palette.js';
 import { inView } from './scene/city.js';
 import { hangarLights, signOf } from './scene/fixtures.js';
 import { TILE, pxX, pxY } from './space.js';
 
-// The pools that explosions throw (see flash() in fx/effects.js), baked before the game starts.
-export const BLAST_POOLS = [50, 120, 190, LAUNCHER.blast * 2.6, CANNON.blast * 2.6, BLAST.radius / UNIT * 2.6].map(r => r * SCALE * 2.2);
+// The pools that flashes throw (see flash() in fx/impacts.js), baked before the game starts: [light kind, radius].
+export const BLAST_POOLS = [[1, 190], [1, BLAST.radius / UNIT * 2.6], [6, 70], ...Object.values(PROJECTILES).flatMap(p => [[p.visual.light, p.blast * 2.6], [p.visual.light, p.visual.flash]])].map(([kind, r]) => [kind, r * SCALE * 2.2]);
 
 export function collectLights(state, fx, city, lamps, paint, x0, x1) {
   const L = [], seen = (x, r) => x > x0 - r && x < x1 + r, body = state.mech.body;
-  for (const b of fx.flashes) { const u = 1 - b.t / 0.22, r = b.r * SCALE; L.push({ x: b.x * SCALE, y: b.y * SCALE, z: 34, r: r * 2.3, power: 1.05 * u, kind: 1, pool: r * 2.2 }); }
+  for (const b of fx.flashes) { const u = 1 - b.t / 0.22, r = b.r * SCALE; L.push({ x: b.x * SCALE, y: b.y * SCALE, z: 34, r: r * 2.3, power: 1.05 * u, kind: b.kind, pool: r * 2.2 }); }
   for (const p of state.projectiles) {
-    if (p.active) L.push({ x: pxX(p.x), y: pxY(p.y), z: 20, r: p.kind === 'cannon' ? 120 : 62, power: 0.6, kind: 1, pool: p.kind === 'cannon' ? 76 : 40 });
+    const { light, glow, pool } = PROJECTILES[p.kind].visual;
+    if (p.active) L.push({ x: pxX(p.x), y: pxY(p.y), z: 20, r: glow, power: 0.6, kind: light, pool });
   }
   for (const o of fx.fires) {
     const x = o.x * SCALE, f = 0.85 + 0.15 * noise(fx.time * 12 | 0, o.x);

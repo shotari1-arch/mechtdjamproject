@@ -1,6 +1,7 @@
 // ui/workshop.js - controls of the parts workshop: pick legs, torso, arms, thrusters and paint.
 import { ARMS, CANNON, LAUNCHER, LEGS, PRESETS, THRUSTERS, TORSOS } from '../data/kits.js';
 import { DAMAGE } from '../data/damage.js';
+import { styleNames, STYLES } from '../render/pixel/shields.js';
 import { PAINTS } from '../data/paints.js';
 
 const GROUPS = [['legs', 'Legs', LEGS], ['torso', 'Torso and head', TORSOS], ['arms', 'Arms', ARMS], ['thrusters', 'Thrusters', THRUSTERS], ['paint', 'Paint', PAINTS]];
@@ -35,6 +36,7 @@ export function createWorkshopUi(renderer, getState) {
   const weapons = document.createElement('div');
   weapons.className = 'actions'; weapons.hidden = true; root.append(weapons);
   for (const id in DAMAGE) buttons.push([button(weapons, DAMAGE[id].name, () => { view.range.weapon = id; }), () => view.range.weapon === id]);
+  const shield = button(weapons, '', view.range.toggleShield), styles = button(weapons, '', () => { look.shield = styleNames[(styleNames.indexOf(look.shield) + 1) % styleNames.length]; view.range.style = look.shield; });
   button(weapons, 'Repair', view.range.reset);
 
   function refresh() {
@@ -42,6 +44,7 @@ export function createWorkshopUi(renderer, getState) {
     build.textContent = view.assembled ? 'Take apart' : 'Assemble'; walk.textContent = view.walking ? 'Stop' : 'Walk';
     wear.textContent = `Wear ${Math.round(view.wear * 100)}%`; mode.textContent = `View: ${MODES[view.mode]}`;
     test.textContent = view.testing ? 'Leave the range' : 'Damage range'; weapons.hidden = !view.testing;
+    shield.textContent = `Shield: ${view.range.shielded ? 'on' : 'off'}`; styles.textContent = `Shield look: ${STYLES[look.shield].name}`;
     for (const b of [build, walk, wear, mode]) b.hidden = view.testing;
     const f = frame(), parts = [['legs', LEGS], ['torso', TORSOS], ['arms', ARMS], ['thrusters', THRUSTERS]], guns = CANNON.mass + LAUNCHER.mass;
     document.getElementById('build').textContent = `${parts.reduce((sum, [k, set]) => sum + set[f[k]].mass, guns)} t: ` +

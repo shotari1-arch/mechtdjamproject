@@ -1,5 +1,6 @@
 // ui/hud.js - the panels around the picture. Reads state, touches the DOM only when a value changes.
 import { ENERGY } from '../data/kits.js';
+import { PROJECTILES } from '../data/projectiles.js';
 import { altitude } from '../sim/body/status.js';
 import { SLOT_KEYS } from '../sim/mech.js';
 
@@ -30,6 +31,7 @@ export function createHud() {
     bar('dash', Math.max(0, 1 - d.dashCd / mech.body.kit.dashCd));
     for (const k of SLOT_KEYS) { const s = mech.slots[k], p = s.hp / s.maxHp; bar('slot-' + k, p, s.broken || p <= 0.25 ? 'bad' : p <= 0.5 ? 'low' : ''); }
     set('status', status(mech, state.defeat), v => { $('status').textContent = v; });
+    set('round', PROJECTILES[mech.round].name, v => { $('round').textContent = v; $('round').dataset.round = mech.round; });
     set('kills', state.kills, v => { $('kills').textContent = v; });
     set('end', state.defeat, v => $('end-screen').classList.toggle('hidden', !v));
   };

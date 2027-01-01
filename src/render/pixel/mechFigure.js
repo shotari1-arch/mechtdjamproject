@@ -1,8 +1,8 @@
 // render/pixel/mechFigure.js - from the skeleton of the mech body to its parts.
 import { PAINTS } from '../../data/paints.js';
-import { CANNON } from '../../data/kits.js';
 import { airborne } from '../../sim/body/status.js';
 import { paintRamps } from './materials.js';
+import { drawShield } from './shields.js';
 import { RAMPS, SCALE, clamp, lerp } from './palette.js';
 import { PART_SPRITES } from '../../data/partSprites.js';
 
@@ -43,15 +43,19 @@ export function placePart(q, V, body, side, out) {
   return out;
 }
 
+// Every part of the figure where it is now, in drawing order: [{ q, x, y, angle, side }].
+export const placeParts = (list, V, body, side) => list.map(q => ({ q, side, ...placePart(q, V, body, side, {}) }));
+
 function glowPower(q, body, drive) {
   if (q.group === 'pack' || q.id.startsWith('shin')) return 0.25 + (drive ? drive.power : 0);
   if (!drive) return 0.2 + 0.2 * Math.sin(body.time * 22);
-  if (q.id === 'cannon') return clamp(1 - drive.cannonCd / CANNON.reload, 0.2, 1);
+  if (q.id === 'cannon') return clamp(1 - drive.cannonCd / drive.cannonReload, 0.2, 1);
   return drive.overheat > 0 ? 0.5 + 0.5 * Math.sin(body.time * 30) : 1;
 }
 
 // Draws the mech into the buffer and places the buffer around it.
-// o: { paint, list, wear: { group: 0..1 }, missing: Set of part keys, flash, lights, damage: PartDamage }
+// o: { paint, list, wear: { group: 0..1 }, missing: Set of part keys, lights, damage: PartDamage,
+//   shields: { slot: see drawShield, with the `groups` it covers } }
 export function drawMechFigure(buffer, V, body, o) {
   const side = body.facing >= 0 ? 1 : -1, drive = body.base === 'wreck' ? null : body.drive, t = body.time; // a wreck has no thrust
   const { paint, list, damage } = o, missing = damage ? damage.missing : o.missing, lights = [...o.lights], flames = [], colors = RAMPS[PAINTS[paint].flame], parts = body.kit.parts, ramps = paintRamps(paint);
@@ -62,6 +66,7 @@ export function drawMechFigure(buffer, V, body, o) {
     flames.push([u.x, u.y + 12 * k, dx, dy, 46 * drive.power * k, 5.2 * k]);
     lights.push({ x: u.x + dx * 12, y: u.y + 20 * k, z: 12, r: 92, power: drive.power, kind: 2 });
   }
+  const drawn = {}, shields = Object.values(o.shields || {});
   let packDrawn = false;
   for (const q of list) {
     if (q.group === 'pack' && !packDrawn) { packDrawn = true; for (const f of flames) buffer.flame(...f, colors, t); }
@@ -70,10 +75,12 @@ export function drawMechFigure(buffer, V, body, o) {
       buffer.flame(lerp(a.x, b.x, 0.72) * SCALE - side * (b.y - a.y) / n * 9 * k, lerp(a.y, b.y, 0.72) * SCALE + side * (b.x - a.x) / n * 9 * k,
         drive.plumeX * 0.7, 0.6 + drive.plumeY, 22 * drive.power * k, 3 * k, colors, t + i);
     }
-    if (missing && missing.has(q.key)) continue;
-    const u = placePart(q, V, body, side, at);
+    const gone = missing && missing.has(q.key), u = gone && !shields.length ? null : placePart(q, V, body, side, at);
+    if (shields.length) (drawn[q.group] || (drawn[q.group] = [])).push(buffer.locate(q.id, u.x, u.y, u.angle, { side })); // a shield keeps its shape while the part falls
+    if (gone) continue;
     buffer.part(q.id, u.x, u.y, u.angle, { ramps, side, far: q.far, wear: o.wear ? o.wear[q.group] : 0, flash: o.flash, power: glowPower(q, body, drive), damage: damage && damage.maps.get(q.key), now: damage && damage.now }, lights);
   }
+  for (const s of shields) drawShield(buffer, s.groups.flatMap(k => drawn[k] || []), s);
   if (drive && drive.slide > 0.1) for (const i of [0, 1]) { // heel jets of a slide
     buffer.flame(V['heel' + i].x * SCALE, V['heel' + i].y * SCALE - 3, -Math.sign(body.moveV || 1), 0.08, 30 * drive.slide * (drive.dash ? 1 : 0.35), 3 * parts.legs.bulk, colors, t + i);
   }

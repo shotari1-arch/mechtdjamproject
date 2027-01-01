@@ -3,6 +3,7 @@
 // on it), the elite loses one random machine part and is launched; hitting a building destroys a 2x2 cell area
 // (sim/enemies.js). An elite without parts left does not survive the flight.
 import { ENEMIES } from '../data/enemies.js';
+import { hurtEnemy } from './hurt.js';
 import { CLASH } from '../data/tuning.js';
 
 export function eliteInClashWindow(e) {
@@ -17,8 +18,8 @@ export function triggerClash(state, elite, dirX, knockback) {
   if (intact.length > 0) {
     const lost = intact[(Math.random() * intact.length) | 0];
     lost.broken = true;
-    elite.hp -= ENEMIES.mauler.clashPartDamage;
-    state.events.push({ type: 'PART_LOST', x: elite.x, y: elite.y - elite.h / 2, part: lost.id });
+    hurtEnemy(elite, ENEMIES.mauler.clashPartDamage, 'crush', dirX, 0);
+    state.events.push({ type: 'PART_LOST', x: elite.x, y: elite.y - elite.h / 2, part: lost.id, enemy: elite, dx: dirX });
   } else elite.doomed = true;
   elite.state = 'launched';
   elite.stateT = 0;

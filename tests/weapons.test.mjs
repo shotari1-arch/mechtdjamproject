@@ -1,5 +1,6 @@
 // tests/weapons.test.mjs - the cannon, the rocket salvo and what their hits do.
-import { CANNON, LAUNCHER, WEAPON_EFFECT } from '../src/data/kits.js';
+import { LAUNCHER, WEAPON_EFFECT } from '../src/data/kits.js';
+import { PROJECTILES } from '../src/data/projectiles.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { damageMechSlot } from '../src/sim/mech.js';
 import { spawnElite, spawnFodder } from '../src/sim/enemies.js';
@@ -19,9 +20,9 @@ function fire(trigger, layout = [], prepare = () => {}) {
   check('the cannon waits for the arm to aim', count(run(s, 5), 'SHOT') === 0);
   const aimed = fire('fireL');
   const events = run(aimed, 20);
-  check('a short click fires one shell', count(events, 'SHOT') === 1 && events.find(e => e.type === 'SHOT').kind === 'cannon');
+  check('a short click fires one shell', count(events, 'SHOT') === 1 && events.find(e => e.type === 'SHOT').kind === 'shell');
   aimed.input.fireL = true;
-  check('the cannon reloads for 1.05 s', count(run(aimed, Math.round((CANNON.reload + 1) * 60) - 21), 'SHOT') === 1);
+  check('the cannon reloads for 1.05 s', count(run(aimed, Math.round((PROJECTILES.shell.reload + 1) * 60) - 21), 'SHOT') === 1);
 }
 {
   const s = fire('fireR');
@@ -36,7 +37,7 @@ function fire(trigger, layout = [], prepare = () => {}) {
   });
   const e = s.enemies[0];
   run(s, 25);
-  const full = CANNON.damage * WEAPON_EFFECT.direct * WEAPON_EFFECT.enemies, { armor, hp, parts } = ENEMIES.mauler;
+  const full = PROJECTILES.shell.power * WEAPON_EFFECT.direct * WEAPON_EFFECT.enemies, { armor, hp, parts } = ENEMIES.mauler;
   check('machine parts stop most of a shell', Math.abs(hp - e.hp - full * armor[parts.length]) < 1e-6);
   check('armor falls with every lost part', armor.length === parts.length + 1 && armor[0] === 1 && armor.every((a, i) => !i || a < armor[i - 1]));
   e.parts.forEach(p => { p.broken = true; });

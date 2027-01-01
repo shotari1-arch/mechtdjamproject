@@ -90,6 +90,31 @@ export const MARKS = {
     for (let i = 0; i < D.cracks; i++) { const a = (i + rng()) / D.cracks * TAU; crack(map, jagged(u + Math.cos(a) * 5, v + Math.sin(a) * 5, a, 6 + rng() * 9, 1.5, rng)); }
     for (let i = 0; i < D.embers; i++) { const a = rng() * TAU, r = 3 + rng() * D.radius * 0.8; map.around(u + Math.cos(a) * r, v + Math.sin(a) * r, 0.7, k => map.warm(k, now + HEAT.span * (0.5 + rng() * 0.9))); }
   },
+  // A molten hole whose metal runs down. down: where the ground is, in the part's frame.
+  plasma(map, { u, v, rng, now, down = [0, -1] }) {
+    const D = DAMAGE.plasma, seed = rng() * 99 | 0, bite = open(map, u, v, D.radius * 0.8), span = HEAT.span * 1.5;
+    map.around(u, v, D.radius * 2, (k, x, y, d) => {
+      const r = D.radius * (0.6 + 0.8 * smoothNoise(x / 3 + 50, y / 3 + 50, seed)), q = d / r;
+      if (q < 0.62) { hollow(map, k, bite, 0); map.warm(k, now + span * 0.55 * (1 - q), 1); }
+      else if (q < 1) { map.soot[k] = 255; map.warm(k, now + span * (1.1 - (q - 0.62) * 0.9), 1); }
+      else { const f = 1 - (d - r) / (D.radius * 2 - r); darken(map, k, 0.7 * f); map.warm(k, now + span * 0.4 * f, 1); }
+    });
+    for (let i = 0; i < D.drips; i++) { // runs of melted metal, hottest at the end
+      const side = ((i + rng()) / D.drips - 0.5) * 2 * D.radius, length = D.run * (0.4 + rng() * 0.8);
+      for (let t = 0; t < length; t += 0.4) map.around(u + down[1] * side + down[0] * (D.radius * 0.5 + t), v - down[0] * side + down[1] * (D.radius * 0.5 + t), t > length - 1.2 ? 1.1 : 0.7, k => { map.soot[k] = 255; map.warm(k, now + span * (0.5 + 0.6 * t / length), 1); });
+    }
+  },
+  // Parallel gashes through the paint along (x, y).
+  claw(map, { u, v, x, y, rng }) {
+    const D = DAMAGE.claw, tilt = (rng() - 0.5) * 1.2, a = Math.atan2(y, x) + tilt, c = Math.cos(a), s = Math.sin(a);
+    for (let i = 0; i < D.gashes; i++) {
+      const o = (i - (D.gashes - 1) / 2) * D.gap, length = D.length * (0.7 + rng() * 0.5);
+      for (let t = -length / 2; t < length / 2; t += 0.4) {
+        const w = 0.9 * (1 - Math.abs(t) / length * 1.6);
+        map.around(u + c * t - s * o, v + s * t + c * o, w + 0.7, (k, p, q, d) => { if (d < w) { map.soot[k] = 255; map.bare[k] = 0; } else if (map.soot[k] < 250) map.bare[k] = BRIGHT; });
+      }
+    }
+  },
   // Soot of a blast next door.
   scorch(map, { u, v, rng }) {
     const r = DAMAGE.blast.radius, seed = rng() * 99 | 0;
@@ -115,6 +140,19 @@ export const BREAKS = {
   bullet(map, { u, v, rng }) { across(map, u, v, shortWay(map) + (rng() - 0.5) * 0.5, 1.9, rng); },
   shell(map, { u, v, rng }) { const a = rng() * TAU; for (let i = 0; i < 3; i++) tear(map, jagged(u, v, a + i / 3 * TAU + (rng() - 0.5) * 0.5, 60, 1.1, rng)); },
   crush(map, { u, v, x, y, rng }) { across(map, u + x * 2, v + y * 2, shortWay(map) + (rng() - 0.5) * 0.7, 1.3, rng); },
+  laser(map, { u, v, rng, now }) {
+    const a = shortWay(map) + (rng() - 0.5) * 0.7, c = Math.cos(a) * 60, s = Math.sin(a) * 60;
+    MARKS.laser(map, { u: u + c, v: v + s, from: [u - c, v - s], now });
+  },
+  plasma(map, { u, v, rng, now }) { // melts a band out of the part
+    const a = shortWay(map) + (rng() - 0.5) * 0.4, c = Math.cos(a), s = Math.sin(a), seed = rng() * 99 | 0, span = HEAT.span * 1.5;
+    map.around(u, v, HALF * 1.45, (k, x, y) => {
+      const t = x * c + y * s, w = Math.abs(-x * s + y * c), r = DAMAGE.plasma.melt * 0.5 * (0.45 + 1.1 * smoothNoise(t / 3 + 50, 0, seed));
+      if (w < r) map.remove(k);
+      else if (w < r + 4) { map.soot[k] = 255; map.warm(k, now + span * (1.1 - (w - r) * 0.2), 1); }
+    });
+  },
+  claw(map, { u, v, rng }) { across(map, u, v, shortWay(map) + (rng() - 0.5) * 0.8, 1.6, rng); },
   blast(map, { u, v, rng, now }) { // shatters along the borders between random seeds, denser near the blast
     const { edge } = IMAGES[map.id], seeds = [];
     for (let tries = 0; seeds.length < DAMAGE.blast.pieces && tries < 400; tries++) {

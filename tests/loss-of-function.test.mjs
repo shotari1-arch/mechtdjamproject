@@ -11,7 +11,7 @@ function broken(slotKey) {
   s.events.length = 0;
   return s;
 }
-for (const [slot, lost, kept] of [['rightArm', 'cannon', 'rocket'], ['leftArm', 'rocket', 'cannon']]) {
+for (const [slot, lost, kept] of [['rightArm', 'shell', 'rocket'], ['leftArm', 'rocket', 'shell']]) {
   const s = broken(slot);
   s.input.fireL = s.input.fireR = true;
   const shots = run(s, 60).filter(ev => ev.type === 'SHOT');

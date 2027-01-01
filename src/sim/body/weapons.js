@@ -1,18 +1,19 @@
 // sim/body/weapons.js - firing the arm cannon and the shoulder launcher, and what it does to the body.
-import { CANNON, LAUNCHER } from '../../data/kits.js';
+import { LAUNCHER } from '../../data/kits.js';
+import { PROJECTILES } from '../../data/projectiles.js';
 import { emit } from './events.js';
 import { PI } from './math.js';
 import { airborne, muzzle, operational } from './status.js';
 
-// The barrel must be on target: not mid-turn and the aim blended in.
-export function fireCannon(body) {
+// round: key of PROJECTILES. The barrel must be on target: not mid-turn and the aim blended in.
+export function fireCannon(body, round = 'shell') {
   const d = body.drive;
   if (d.cannonCd > 0 || !operational(body) || Math.abs(body.turn) < .75 || d.aimWeight < .8) return false;
-  const tip = muzzle(body);
-  d.cannonCd = CANNON.reload;
-  recoil(body, -tip.dx, -tip.dy, CANNON.momentum, 1);
+  const tip = muzzle(body), { reload, momentum } = PROJECTILES[round];
+  d.cannonCd = d.cannonReload = reload;
+  recoil(body, -tip.dx, -tip.dy, momentum, 1);
   d.kickV += 9;
-  emit(body, 'shot', { kind: 'cannon', x: tip.x, y: tip.y, angle: Math.atan2(tip.dy, tip.dx), index: 0 });
+  emit(body, 'shot', { weapon: 'cannon', kind: round, x: tip.x, y: tip.y, angle: Math.atan2(tip.dy, tip.dx), index: 0 });
   return true;
 }
 
@@ -33,8 +34,8 @@ export function stepSalvo(body, h) {
   const index = LAUNCHER.salvo - d.salvo, s = Math.sign(body.turn) || body.facing, chest = body.pose.chest;
   const angle = -PI / 2 + s * (.42 + index * .07);
   d.salvo--;
-  recoil(body, -Math.cos(angle), -Math.sin(angle), LAUNCHER.momentum, .8);
-  emit(body, 'shot', { kind: 'rocket', x: chest.x - s * .05 * body.H, y: chest.y - (.13 + .012 * index) * body.H, angle, index });
+  recoil(body, -Math.cos(angle), -Math.sin(angle), PROJECTILES.rocket.momentum, .8);
+  emit(body, 'shot', { weapon: 'launcher', kind: 'rocket', x: chest.x - s * .05 * body.H, y: chest.y - (.13 + .012 * index) * body.H, angle, index });
 }
 
 // Velocity change = momentum / mass. On the ground it shoves the feet (friction and a rescue

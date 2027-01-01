@@ -1,8 +1,8 @@
 // data/parts.js - mech parts and corruptions. Pure data, no imports.
 // Part schema: { id, name, slot: 'arm'|'legs'|'torso'|'booster', cost, tier, maxHp,
 //   frame?: key into LEGS / TORSOS / THRUSTERS of data/kits.js (mass, bones and handling live there),
-//   weapon?: { archetype, canClash, clashBonusKnockback, ... } }
-// Weapon archetypes 'cannon' and 'rockets' take their ballistics from data/kits.js.
+//   weapon?: { archetype, rounds: [keys of PROJECTILES, the first is loaded], canClash, clashBonusKnockback, ... } }
+// Weapon archetypes 'cannon' and 'rockets' fire the rounds of data/projectiles.js.
 // Armor follows the mass of a part: maxHp of the legs, torsos and boosters grows with it.
 // 'arm' weapons fit both leftArm and rightArm.
 // A corruption is a modifier attached to a part when it drops from an elite (deterministic cost, never a random malfunction):
@@ -10,11 +10,11 @@
 export const PARTS = [
   {
     id: 'arm-cannon', name: 'Arm Cannon', slot: 'arm', cost: 0, tier: 1, maxHp: 45,
-    weapon: { archetype: 'cannon', canClash: false, clashBonusKnockback: 0 },
+    weapon: { archetype: 'cannon', rounds: ['shell', 'plasma'], canClash: false, clashBonusKnockback: 0 },
   },
   {
     id: 'shoulder-launcher', name: 'Shoulder Launcher', slot: 'arm', cost: 0, tier: 1, maxHp: 60,
-    weapon: { archetype: 'rockets', canClash: true, clashBonusKnockback: 720 },
+    weapon: { archetype: 'rockets', rounds: ['rocket'], canClash: true, clashBonusKnockback: 720 },
   },
   { id: 'reverse-legs', name: 'Reverse-Joint Legs', slot: 'legs', frame: 'reverse', cost: 0, tier: 1, maxHp: 52 },
   { id: 'biped-legs', name: 'Biped Legs', slot: 'legs', frame: 'biped', cost: 0, tier: 1, maxHp: 70 },

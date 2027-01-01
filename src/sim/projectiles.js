@@ -1,8 +1,11 @@
-// sim/projectiles.js - the projectile pool: cannon shells, guided rockets, and their blasts.
+// sim/projectiles.js - the projectile pool: flight, guidance and impacts. What a projectile does is data
+// (data/projectiles.js): flight and impact only read its entry.
 import { ENEMIES } from '../data/enemies.js';
-import { CANNON, LAUNCHER, UNIT, WEAPON_EFFECT } from '../data/kits.js';
+import { LAUNCHER, UNIT, WEAPON_EFFECT } from '../data/kits.js';
+import { PROJECTILES } from '../data/projectiles.js';
 import { damageCell, isSolid, colAtX, rowAtY, CELL, cellLeftX, cellTopY } from './buildings.js';
 import { eliteInClashWindow, triggerClash } from './clash.js';
+import { hurtEnemy, ignite } from './hurt.js';
 
 const POOL_SIZE = 160;
 
@@ -10,27 +13,26 @@ export function initProjectiles(state) {
   state.projectiles.length = 0;
   for (let i = 0; i < POOL_SIZE; i++) {
     state.projectiles.push({
-      active: false, kind: 'cannon', x: 0, y: 0, vx: 0, vy: 0, t: 0, life: 0, index: 0, target: null,
+      active: false, kind: 'shell', x: 0, y: 0, vx: 0, vy: 0, t: 0, life: 0, index: 0, target: null,
       canClash: false, clashBonusKnockback: 0,
     });
   }
 }
 
-// kind: 'cannon' or 'rocket'. target: { x, y, enemy? } for rockets.
-export function spawnProjectile(state, kind, x, y, angle, weapon, { index = 0, target = null } = {}) {
+// kind: key of PROJECTILES. weapon: what fired it, for its clash. target: { x, y, enemy? } for guided ones.
+export function spawnProjectile(state, kind, x, y, angle, weapon = {}, { index = 0, target = null } = {}) {
   const p = state.projectiles.find(q => !q.active);
   if (!p) return null;
-  const speed = (kind === 'cannon' ? CANNON : LAUNCHER).launchSpeed * UNIT;
+  const { launchSpeed, life = Infinity } = PROJECTILES[kind], speed = launchSpeed * UNIT;
   return Object.assign(p, {
-    active: true, kind, x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, t: 0, index, target,
-    life: kind === 'cannon' ? Infinity : LAUNCHER.life,
-    canClash: weapon.canClash, clashBonusKnockback: weapon.clashBonusKnockback,
+    active: true, kind, x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, t: 0, index, target, life,
+    canClash: !!weapon.canClash, clashBonusKnockback: weapon.clashBonusKnockback || 0,
   });
 }
 
 // What a rocket flies at: the living enemy nearest to the cursor, or the point under the cursor.
 export function rocketTarget(state, x, y) {
-  let enemy = null, best = LAUNCHER.lockRange * UNIT;
+  let enemy = null, best = PROJECTILES.rocket.guided.lockRange * UNIT;
   for (const e of state.enemies) {
     const d = Math.hypot(e.x - x, e.y - e.h / 2 - y);
     if (e.hp > 0 && d < best) { best = d; enemy = e; }
@@ -40,19 +42,19 @@ export function rocketTarget(state, x, y) {
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-// Rockets leave slowly, speed up, and after guideAfter turn toward their target - the harder, the closer it is,
+// Guided ones leave slowly, speed up, and after guideAfter turn toward their target - the harder, the closer it is,
 // so that they do not circle a target next to the mech.
-function guide(p, dt) {
-  const t = p.target, speed = Math.hypot(p.vx, p.vy);
+function guide(p, type, dt) {
+  const G = type.guided, t = p.target, speed = Math.hypot(p.vx, p.vy);
   let angle = Math.atan2(p.vy, p.vx);
-  if (t && p.t > LAUNCHER.guideAfter) {
+  if (t && p.t > G.after) {
     if (t.enemy && t.enemy.hp > 0) { t.x = t.enemy.x; t.y = t.enemy.y - t.enemy.h / 2; }
     const fan = (p.index - (LAUNCHER.salvo - 1) / 2) * UNIT;
-    const dx = t.x + fan * LAUNCHER.spread[0] - p.x, dy = t.y + fan * LAUNCHER.spread[1] - p.y, d = Math.atan2(dy, dx) - angle;
-    const turn = clamp(LAUNCHER.closeTurn * speed / Math.hypot(dx, dy), LAUNCHER.turnRate, LAUNCHER.turnRateMax) * dt;
+    const dx = t.x + fan * G.spread[0] - p.x, dy = t.y + fan * G.spread[1] - p.y, d = Math.atan2(dy, dx) - angle;
+    const turn = clamp(G.closeTurn * speed / Math.hypot(dx, dy), G.turnRate, G.turnRateMax) * dt;
     angle += clamp(Math.atan2(Math.sin(d), Math.cos(d)), -turn, turn);
-  } else if (!t) angle += LAUNCHER.sag * dt * Math.sign(p.vx);
-  const v = speed + clamp(LAUNCHER.speed * UNIT - speed, -LAUNCHER.accel * UNIT * dt, LAUNCHER.accel * UNIT * dt);
+  } else if (!t) angle += G.sag * dt * Math.sign(p.vx);
+  const v = speed + clamp(type.speed * UNIT - speed, -type.accel * UNIT * dt, type.accel * UNIT * dt);
   p.vx = Math.cos(angle) * v; p.vy = Math.sin(angle) * v;
 }
 
@@ -64,19 +66,24 @@ function enemyAt(state, x, y, r) {
 }
 
 // Machine parts shield an elite: the share of weapon damage that gets through.
-const armorOf = e => e.kind === 'elite' ? ENEMIES.mauler.armor[e.parts.filter(p => !p.broken).length] : 1;
+const armorOf = (e, pierce) => {
+  const a = e.kind === 'elite' ? ENEMIES.mauler.armor[e.parts.filter(p => !p.broken).length] : 1;
+  return a + (1 - a) * pierce;
+};
 
 // A hit on an enemy. Inside the clash window a canClash weapon launches it.
-function strike(state, p, e, damage) {
+function strike(state, p, e, type, damage) {
+  const n = Math.hypot(p.vx, p.vy) || 1, dx = p.vx / n, dy = p.vy / n;
   if (p.canClash && eliteInClashWindow(e)) triggerClash(state, e, Math.sign(p.vx) || 1, p.clashBonusKnockback);
-  else state.events.push({ type: 'HIT_ENEMY', x: p.x, y: p.y, kind: e.kind });
-  e.hp -= damage * armorOf(e);
+  else state.events.push({ type: 'HIT_ENEMY', x: p.x, y: p.y, kind: e.kind, enemy: e, by: type.by, dx, dy });
+  hurtEnemy(e, damage * armorOf(e, type.pierce), type.by, dx, dy);
+  if (type.burn) ignite(e, type.burn, type.by);
 }
 
-// Blast of a shell or rocket: cells lose health linearly to zero at the radius; the enemy hit
+// The impact: cells lose health linearly to zero at the radius; the enemy hit
 // directly takes most of the damage, others near the blast a share that fades with distance.
 function explode(state, p, victim) {
-  const weapon = p.kind === 'cannon' ? CANNON : LAUNCHER, R = weapon.blast * UNIT, { x, y } = p, grid = state.grid, E = WEAPON_EFFECT;
+  const type = PROJECTILES[p.kind], R = type.blast * UNIT, { x, y } = p, grid = state.grid, E = WEAPON_EFFECT;
   p.active = false;
   state.events.push({ type: 'BLAST', x, y, vx: p.vx, vy: p.vy, kind: p.kind });
   const hits = [];
@@ -84,18 +91,18 @@ function explode(state, p, victim) {
     for (let r = rowAtY(grid, y + R + CELL); r <= rowAtY(grid, y - R - CELL); r++) {
       if (!isSolid(grid, c, r)) continue;
       const d = Math.max(0, Math.hypot(cellLeftX(c) + CELL / 2 - x, cellTopY(grid, r) + CELL / 2 - y) - CELL * 0.45);
-      if (d < R) hits.push([c, r, weapon.damage * (1 - d / R) * E.cells]);
+      if (d < R) hits.push([c, r, type.power * (1 - d / R) * E.cells]);
     }
   }
-  const push = weapon.force * 0.02 / UNIT; // shards fly away from the blast
+  const push = type.force * 0.02 / UNIT; // shards fly away from the blast
   for (const [c, r, damage] of hits) {
     damageCell(state, c, r, damage, (cellLeftX(c) + CELL / 2 - x) * push, (cellTopY(grid, r) + CELL / 2 - y) * push);
   }
-  if (victim) strike(state, p, victim, weapon.damage * E.direct * E.enemies);
+  if (victim) strike(state, p, victim, type, type.power * E.direct * E.enemies);
   for (const e of state.enemies) {
     if (e === victim || e.hp <= 0) continue;
     const d = Math.hypot(e.x - x, e.y - e.h / 2 - y), reach = R * E.splashRadius;
-    if (d < reach) e.hp -= weapon.damage * E.splash * E.enemies * (1 - d / reach) * armorOf(e);
+    if (d < reach) hurtEnemy(e, type.power * E.splash * E.enemies * (1 - d / reach) * armorOf(e, type.pierce), type.by, e.x - x, e.y - e.h / 2 - y);
   }
 }
 
@@ -113,13 +120,14 @@ function fly(state, p, dt) {
 export function updateProjectiles(state, dt) {
   for (const p of state.projectiles) {
     if (!p.active) continue;
+    const type = PROJECTILES[p.kind];
     p.t += dt;
     if (p.t > p.life) {
       explode(state, p, null);
       continue;
     }
-    if (p.kind === 'rocket') guide(p, dt);
-    else p.vy += CANNON.drop * UNIT * dt;
+    if (type.guided) guide(p, type, dt);
+    else p.vy += type.drop * UNIT * dt;
     fly(state, p, dt);
     if (p.x < -210 || p.x > state.grid.worldWidth + 210 || p.y < state.grid.groundY - 2240) p.active = false;
   }

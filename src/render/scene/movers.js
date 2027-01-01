@@ -1,5 +1,6 @@
 // render/scene/movers.js - draws the effects: shards, clouds, projectiles, particles, flashes and fires.
-import { RAMPS, SCALE, TAU, clamp, css, lerp, noise } from '../pixel/palette.js';
+import { PROJECTILES } from '../../data/projectiles.js';
+import { RAMPS, SCALE, TAU, clamp, css, lerp, makeCanvas, noise } from '../pixel/palette.js';
 import { line, ring } from '../pixel/draw.js';
 import { FigureBuffer } from '../pixel/figureBuffer.js';
 import { cloudSprite, rubbleSprite } from '../pixel/sprites.js';
@@ -15,12 +16,12 @@ export function drawShards(g, o, x0, x1) {
   }
 }
 
-// layer: 0 = behind the figures (most dust, half the smoke), 1 = in front, 2 = fire. Opacity becomes the phase of decay.
+// layer: 0 = behind the figures (most dust, half the smoke), 1 = in front, 2 = fire and plasma. Opacity becomes the phase of decay.
 export function drawClouds(g, o, x0, x1, layer) {
   for (let i = 0; i < o.max; i++) {
     const u = o.t[i] / o.life[i];
-    if (!(u < 1) || (layer === 2 ? o.kind[i] !== 2 : (o.kind[i] === 0 ? i % 9 === 0 : i & 1) != layer)) continue;
-    const x = o.x[i] * SCALE, r = o.r[i] * SCALE * (o.kind[i] === 2 ? 0.8 : 0.62);
+    if (!(u < 1) || (o.kind[i] >= 2 || layer === 2 ? o.kind[i] < 2 || layer !== 2 : (o.kind[i] === 0 ? i % 9 === 0 : i & 1) != layer)) continue;
+    const x = o.x[i] * SCALE, r = o.r[i] * SCALE * (o.kind[i] >= 2 ? 0.8 : 0.62);
     if (x < x0 - r || x > x1 + r) continue;
     center(g, cloudSprite(o.kind[i], i >> 1, r, lerp(clamp(0.62 - o.alpha[i] * 0.75, 0, 0.6), 1, u)), x, o.y[i] * SCALE);
   }
@@ -30,7 +31,8 @@ export function drawProjectiles(g, projectiles, glow) {
   for (const p of projectiles) {
     if (!p.active) continue;
     const n = Math.hypot(p.vx, p.vy) || 1, dx = p.vx / n, dy = p.vy / n, x = pxX(p.x), y = pxY(p.y), ray = (a, b, w, c) => line(g, x - dx * a, y - dy * a, x - dx * b, y - dy * b, w, css(c));
-    if (p.kind === 'cannon') { ray(64, 34, 1, '#c64f21'); ray(40, 0, 2, '#e68f35'); ray(22, 0, 3, '#f2be4c'); ray(9, 0, 2, '#fffaeb'); continue; }
+    const { rays } = PROJECTILES[p.kind].visual;
+    if (rays) { for (const q of rays) ray(...q); continue; }
     const f = 5 + noise(p.t * 60, p.index) * 6;
     ray(6 + f, 6, 1, '#e46b26'); ray(9, 5, 3, '#f2be4c');
     if (glow) continue;
@@ -45,8 +47,8 @@ export function drawParticles(g, list, glow) {
     const k = 1 - p.t / p.life, x = p.x * SCALE, y = p.y * SCALE;
     if (p.kind) {
       if (glow || k < 0.12) continue;
-      ring(g, x, y, p.r * SCALE, p.r * SCALE * (p.kind === 'wave' ? 0.13 : 1), k > 0.6 ? 3 : k > 0.3 ? 2 : 1, css(k > 0.6 ? '#fffaeb' : k > 0.3 ? '#efdc9f' : '#c8b069'), 0, TAU, k < 0.45 ? 5 : 0);
-    } else if (p.streak) line(g, x, y, x - p.vx * 0.022, y - p.vy * 0.022, k > 0.7 ? 2 : 1, css(k > 0.7 ? '#fffaeb' : k > 0.4 ? '#f2be4c' : '#e46b26'));
+      ring(g, x, y, p.r * SCALE, p.r * SCALE * (p.kind === 'wave' ? 0.13 : 1), k > 0.6 ? 3 : k > 0.3 ? 2 : 1, css(p.cold ? (k > 0.6 ? '#ffffff' : k > 0.3 ? '#84e1ed' : '#2f86c4') : k > 0.6 ? '#fffaeb' : k > 0.3 ? '#efdc9f' : '#c8b069'), 0, TAU, k < 0.45 ? 5 : 0);
+    } else if (p.streak) line(g, x, y, x - p.vx * 0.022, y - p.vy * 0.022, k > 0.7 ? 2 : 1, css(p.cold ? (k > 0.7 ? '#ffffff' : k > 0.4 ? '#84e1ed' : '#37a5cd') : k > 0.7 ? '#fffaeb' : k > 0.4 ? '#f2be4c' : '#e46b26'));
     else if (!glow) center(g, cloudSprite(0, p.t * 9 | 0, p.r * SCALE, 0.35 + 0.6 * (1 - k)), x, y);
   }
 }
@@ -58,7 +60,25 @@ export function drawFlashes(g, flashes) {
     const x = R(b.x * SCALE), y = R(b.y * SCALE), d = b.r * SCALE * 0.55 * (1 - u * 1.6);
     for (const [a, l, w] of [[0, 1, 3], [Math.PI / 2, 0.8, 3], [0.78, 0.5, 1], [2.35, 0.5, 1]]) {
       const c = Math.cos(a) * d * l, s = Math.sin(a) * d * l;
-      line(g, x - c, y - s, x + c, y + s, w, css(u < 0.2 ? '#fffaeb' : '#f2be4c'));
+      line(g, x - c, y - s, x + c, y + s, w, css(u < 0.2 ? '#fffaeb' : b.kind === 6 ? '#3fcbe4' : '#f2be4c'));
+    }
+  }
+}
+
+// What is left of enemies: each piece has a small image, renewed when it changes.
+const gibImages = new WeakMap();
+export function drawGibs(g, glow, gibs, x0, x1) {
+  for (const b of gibs) {
+    const o = b.items[0];
+    if (b.x < x0 - 60 || b.x > x1 + 60) continue;
+    let k = gibImages.get(o);
+    if (!k) gibImages.set(o, k = { body: makeCanvas(o.w, o.h), hot: makeCanvas(o.w, o.h), version: -1 });
+    if (k.version !== o.version) {
+      k.version = o.version;
+      for (const [canvas, pixels] of [[k.body, o.pixels], [k.hot, o.glow]]) { const q = canvas.getContext('2d'); q.clearRect(0, 0, o.w, o.h); if (pixels) q.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer), o.w, o.h), 0, 0); }
+    }
+    for (const [q, image] of o.glow ? [[g, k.body], [glow, k.hot]] : [[g, k.body]]) {
+      q.save(); q.imageSmoothingEnabled = false; q.translate(R(b.x), R(b.y)); q.rotate(b.turn); q.drawImage(image, R(o.x), R(o.y)); q.restore();
     }
   }
 }
