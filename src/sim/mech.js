@@ -1,22 +1,19 @@
-// sim/mech.js - the player's mech: parts in 5 slots, orders for the animated body (sim/body/), weapons,
-// slot HP and loss of function.
+// sim/mech.js - the player's mech: parts in 5 slots, orders for the animated body (sim/body/) and weapons.
+// What hits do to it: sim/mechHurt.js.
 // Slots: leftArm, rightArm, legs, torso, booster. Each has hp and broken (hp === 0).
 // broken arm -> that slot's weapon cannot fire. broken legs -> 35% speed, no jump.
 // broken booster -> no flight/hover and no dash. broken torso -> defeat, the mech collapses.
 // Pure logic: no Canvas, document or window. Imports only data/ and sim/.
-import { BODY_HEIGHT, DASH_BUFFER, FIRE_BUFFER, HANDLING, LANDING, PRESETS, UNIT, WALLS } from '../data/kits.js';
+import { DASH_BUFFER, FIRE_BUFFER, LANDING, PRESETS, WALLS } from '../data/kits.js';
 import { partByFrame, partById } from '../data/parts.js';
 import { SANDBOX } from '../data/waves.js';
 import { applyKit, createBody, stepBody } from './body/body.js';
 import { dash, setHover } from './body/flight.js';
-import { applyHit, freeze, knockDown } from './body/hits.js';
-import { airborne } from './body/status.js';
 import { fireCannon, fireRockets } from './body/weapons.js';
 import { launchClash } from './clash.js';
-import { createMechWorld, toBodyX, toBodyY, toStreetX, toStreetY } from './mechWorld.js';
+import { createMechWorld, syncMech, toBodyX, toBodyY, toStreetX, toStreetY } from './mechWorld.js';
 import { rocketTarget, spawnProjectile } from './projectiles.js';
 
-export const SLOT_KEYS = ['leftArm', 'rightArm', 'legs', 'torso', 'booster'];
 const TRIGGERS = [['rightArm', 'fireL'], ['leftArm', 'fireR']]; // slot, input
 
 function makeSlot(part) {
@@ -39,18 +36,6 @@ export function spawnMech(state, frame = PRESETS.medium) {
   syncMech(state);
 }
 
-// The street-pixel view of the body that enemies, the camera and the HUD work with.
-function syncMech(state) {
-  const mech = state.mech, body = mech.body, drive = body.drive;
-  Object.assign(mech, {
-    x: toStreetX(body.x), y: toStreetY(state, body.wreck ? body.pose.pelvis.y + HANDLING.wreckFeet * BODY_HEIGHT : drive.feetY),
-    vx: toStreetX(body.moveV + body.pushV), vy: -toStreetX(body.vy),
-    w: 2 * WALLS.halfWidth * BODY_HEIGHT * body.kit.parts.torso.bulk * UNIT, h: 0.92 * BODY_HEIGHT * UNIT,
-    facing: body.facing, grounded: !airborne(body), dashing: !!drive.dash, hovering: drive.hover,
-    energy: drive.energy, overheated: drive.overheat > 0, mass: body.kit.mass,
-  });
-}
-
 // Swaps frame parts in the field: the armor left cannot exceed what the new part holds.
 export function changeFrame(state, frame) {
   const mech = state.mech;
@@ -64,39 +49,6 @@ export function changeFrame(state, frame) {
   }
   applyKit(mech.body, frame);
   syncMech(state);
-}
-
-// impulse: optional momentum { x, y } of the hit [t * body units / s]; the mass decides how far it throws.
-// wound: { by, dx, dy } - the kind of damage (data/damage.js) and its direction, for the marks it leaves.
-// A slot's HP is its energy shield: MECH_HIT.left is what remains of it, and the hit that breaks it reaches the part.
-export function damageMechSlot(state, slotKey, dmg, impulse = null, wound = { by: 'crush', dx: 0, dy: 0 }) {
-  const mech = state.mech;
-  if (!mech || state.defeat) return;
-  const slot = mech.slots[slotKey], body = mech.body;
-  if (!slot || slot.broken) return;
-  const J = impulse && { x: impulse.x / mech.mass, y: impulse.y / mech.mass };
-  slot.hp -= dmg;
-  state.events.push({ type: 'MECH_HIT', x: mech.x, y: mech.y - mech.h / 2, slot: slotKey, heavy: !!J, left: Math.max(0, slot.hp) / slot.maxHp, ...wound });
-  if (slot.hp <= 0) {
-    slot.hp = 0;
-    slot.broken = true;
-    state.events.push({ type: 'PART_BROKEN', x: mech.x, y: mech.y - mech.h / 2, slot: slotKey, partId: slot.part.id, facing: mech.facing, ...wound });
-    body.disabled.legs = mech.slots.legs.broken;
-    body.disabled.thrusters = mech.slots.booster.broken;
-    if (slotKey === 'leftArm') body.drive.salvo = 0; // the rest of a salvo goes down with the launcher
-    if (slotKey === 'torso') {
-      state.defeat = true;
-      state.events.push({ type: 'MECH_DOWN', x: mech.x, y: mech.y - mech.h / 2, ...wound });
-      const push = J || { x: -body.facing * 60, y: 0 };
-      knockDown(body, { x: push.x * 2.2 + body.moveV * 0.4, y: push.y - 120 });
-      syncMech(state);
-      return;
-    }
-  }
-  if (!J) return;
-  applyHit(body, J);
-  if (airborne(body)) body.vy -= J.y * 0.5;
-  freeze(body, 0.045);
 }
 
 function triggerWeapons(state, mech, input, dt) {

@@ -1,7 +1,7 @@
 // tests/loop.test.mjs - fixed-step loop, hit-stop, input lifetime and input buffering.
 import { createState, releaseHeldInput } from '../src/state.js';
 import { FIXED_DT, advance } from '../src/loop.js';
-import { spawnElite } from '../src/sim/enemies.js';
+import { spawnElite } from '../src/sim/elites.js';
 import { check, count, run, sandbox } from './helpers.mjs';
 
 // --- Fixed step ---

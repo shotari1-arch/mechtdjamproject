@@ -6,7 +6,8 @@ import { PRESETS } from '../src/data/kits.js';
 import { spawnMech } from '../src/sim/mech.js';
 import { initProjectiles } from '../src/sim/projectiles.js';
 import { CELL, MAT_EXPLOSIVE, buildStreet, damageCell, debrisDamage, isSolid } from '../src/sim/buildings.js';
-import { spawnElite, spawnFodder, spawnInitial } from '../src/sim/enemies.js';
+import { spawnElite } from '../src/sim/elites.js';
+import { spawnFodder, spawnInitial } from '../src/sim/enemies.js';
 import { block, check, count, placeMech, run, sandbox, solidCells, step } from './helpers.mjs';
 
 const totalHp = s => Object.values(s.mech.slots).reduce((sum, slot) => sum + slot.hp, 0);

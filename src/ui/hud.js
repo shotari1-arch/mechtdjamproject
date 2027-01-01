@@ -2,7 +2,7 @@
 import { ENERGY } from '../data/kits.js';
 import { PROJECTILES } from '../data/projectiles.js';
 import { altitude } from '../sim/body/status.js';
-import { SLOT_KEYS } from '../sim/mech.js';
+import { SLOT_KEYS } from '../sim/mechHurt.js';
 
 const METER = 19; // body units
 const $ = id => document.getElementById(id);

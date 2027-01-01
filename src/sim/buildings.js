@@ -194,6 +194,10 @@ function detonate(state, col, row) {
   }
 }
 
+export function applyGravity(b, dt) {
+  b.vy = Math.min(1500, b.vy + SANDBOX.gravity * dt);
+}
+
 // AABB vs grid movement for bodies { x (center), y (feet), w, h, vx, vy }.
 export function moveAndCollide(state, b, dt) {
   const grid = state.grid;

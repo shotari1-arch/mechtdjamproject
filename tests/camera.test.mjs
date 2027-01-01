@@ -1,5 +1,5 @@
 // tests/camera.test.mjs - the frame follows the mech, returns to the street and zooms on a clash.
-import { spawnElite } from '../src/sim/enemies.js';
+import { spawnElite } from '../src/sim/elites.js';
 import { createCamera, defaultZoom, resizeCamera, screenToWorld, updateCamera } from '../src/render/camera.js';
 import { pxX, pxY } from '../src/render/space.js';
 import { DT, check, placeMech, run, sandbox } from './helpers.mjs';

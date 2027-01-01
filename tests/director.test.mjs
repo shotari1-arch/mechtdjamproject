@@ -1,7 +1,8 @@
 // tests/director.test.mjs - the sandbox director brings elites to the player.
 import { SANDBOX } from '../src/data/waves.js';
 import { CELL, buildStreet } from '../src/sim/buildings.js';
-import { eliteDropX, spawnElite, spawnInitial } from '../src/sim/enemies.js';
+import { eliteDropX, spawnElite } from '../src/sim/elites.js';
+import { spawnInitial } from '../src/sim/enemies.js';
 import { block, check, run, sandbox } from './helpers.mjs';
 
 // The full street with the real director, and a player who only stands there.

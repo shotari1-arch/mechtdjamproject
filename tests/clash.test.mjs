@@ -4,7 +4,8 @@ import { CLASH } from '../src/data/tuning.js';
 import { SANDBOX } from '../src/data/waves.js';
 import { CELL, isSolid } from '../src/sim/buildings.js';
 import { triggerClash } from '../src/sim/clash.js';
-import { spawnElite, spawnFodder } from '../src/sim/enemies.js';
+import { spawnElite } from '../src/sim/elites.js';
+import { spawnFodder } from '../src/sim/enemies.js';
 import { block, check, count, placeMech, run, sandbox, solidCells, step } from './helpers.mjs';
 
 // An elite next to the mech, forced into the given state.

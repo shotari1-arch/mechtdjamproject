@@ -1,6 +1,6 @@
 // tests/effects.test.mjs - effects read the simulation and never change it; rubble and loose parts settle.
 import { CELL, damageCell } from '../src/sim/buildings.js';
-import { damageMechSlot } from '../src/sim/mech.js';
+import { damageMechSlot } from '../src/sim/mechHurt.js';
 import { createEffects, updateEffects } from '../src/render/fx/effects.js';
 import { loadPartImages } from '../src/render/pixel/partImages.js';
 import { Rubble } from '../src/render/fx/rubble.js';

@@ -1,6 +1,6 @@
 // tests/loss-of-function.test.mjs - every broken slot takes its function away (DESIGN.md section 5).
-import { damageMechSlot } from '../src/sim/mech.js';
-import { spawnElite } from '../src/sim/enemies.js';
+import { damageMechSlot } from '../src/sim/mechHurt.js';
+import { spawnElite } from '../src/sim/elites.js';
 import { updateCombat } from '../src/sim/combat.js';
 import { DT, check, count, placeMech, run, sandbox } from './helpers.mjs';
 

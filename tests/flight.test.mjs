@@ -1,5 +1,5 @@
 // tests/flight.test.mjs - jump, ascent, hover and momentum in the air, through the game's input.
-import { damageMechSlot } from '../src/sim/mech.js';
+import { damageMechSlot } from '../src/sim/mechHurt.js';
 import { check, count, placeMech, run, sandbox } from './helpers.mjs';
 
 function airborne(height = 400, press = {}, preset = 'medium') {

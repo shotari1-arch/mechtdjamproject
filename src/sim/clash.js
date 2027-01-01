@@ -1,7 +1,7 @@
 // sim/clash.js - the clash (DESIGN.md section 9): an elite enters TELEGRAPH (0.45 s); a dash or a canClash
 // weapon launched close by (or hitting) inside the window triggers hit-stop and a CLASH event (the camera zooms
 // on it), the elite loses one random machine part and is launched; hitting a building destroys a 2x2 cell area
-// (sim/enemies.js). An elite without parts left does not survive the flight.
+// (sim/elites.js). An elite without parts left does not survive the flight.
 import { ENEMIES } from '../data/enemies.js';
 import { hurtEnemy } from './hurt.js';
 import { CLASH } from '../data/tuning.js';
@@ -18,7 +18,7 @@ export function triggerClash(state, elite, dirX, knockback) {
   if (intact.length > 0) {
     const lost = intact[(Math.random() * intact.length) | 0];
     lost.broken = true;
-    hurtEnemy(elite, ENEMIES.mauler.clashPartDamage, 'crush', dirX, 0);
+    hurtEnemy(elite, ENEMIES[elite.id].clashPartDamage, 'crush', dirX, 0);
     state.events.push({ type: 'PART_LOST', x: elite.x, y: elite.y - elite.h / 2, part: lost.id, enemy: elite, dx: dirX });
   } else elite.doomed = true;
   elite.state = 'launched';

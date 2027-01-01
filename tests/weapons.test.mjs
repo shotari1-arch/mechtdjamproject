@@ -2,8 +2,9 @@
 import { LAUNCHER, WEAPON_EFFECT } from '../src/data/kits.js';
 import { PROJECTILES } from '../src/data/projectiles.js';
 import { ENEMIES } from '../src/data/enemies.js';
-import { damageMechSlot } from '../src/sim/mech.js';
-import { spawnElite, spawnFodder } from '../src/sim/enemies.js';
+import { damageMechSlot } from '../src/sim/mechHurt.js';
+import { spawnElite } from '../src/sim/elites.js';
+import { spawnFodder } from '../src/sim/enemies.js';
 import { block, check, count, run, sandbox, solidCells } from './helpers.mjs';
 
 // The arm needs a moment to come up; then one trigger press.

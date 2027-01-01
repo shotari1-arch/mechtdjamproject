@@ -7,7 +7,8 @@ import {
   createGrid, buildStreet, recomputeSupport, debrisDamage, isSolid, damageCell,
 } from '../src/sim/buildings.js';
 import { spawnMech, updateMech } from '../src/sim/mech.js';
-import { spawnInitial, spawnElite, updateEnemies } from '../src/sim/enemies.js';
+import { spawnElite } from '../src/sim/elites.js';
+import { spawnInitial, updateEnemies } from '../src/sim/enemies.js';
 import { updateCombat } from '../src/sim/combat.js';
 import { triggerClash } from '../src/sim/clash.js';
 import { initProjectiles } from '../src/sim/projectiles.js';

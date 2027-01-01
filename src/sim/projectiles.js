@@ -67,7 +67,7 @@ function enemyAt(state, x, y, r) {
 
 // Machine parts shield an elite: the share of weapon damage that gets through.
 const armorOf = (e, pierce) => {
-  const a = e.kind === 'elite' ? ENEMIES.mauler.armor[e.parts.filter(p => !p.broken).length] : 1;
+  const a = e.kind === 'elite' ? ENEMIES[e.id].armor[e.parts.filter(p => !p.broken).length] : 1;
   return a + (1 - a) * pierce;
 };
 

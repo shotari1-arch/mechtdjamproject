@@ -3,8 +3,9 @@ import { DAMAGE } from '../src/data/damage.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { WEAPON_EFFECT } from '../src/data/kits.js';
 import { PROJECTILES } from '../src/data/projectiles.js';
-import { spawnElite, spawnFodder } from '../src/sim/enemies.js';
-import { damageMechSlot } from '../src/sim/mech.js';
+import { spawnElite } from '../src/sim/elites.js';
+import { spawnFodder } from '../src/sim/enemies.js';
+import { damageMechSlot } from '../src/sim/mechHurt.js';
 import { spawnProjectile } from '../src/sim/projectiles.js';
 import { block, check, count, run, sandbox, solidCells } from './helpers.mjs';
 
