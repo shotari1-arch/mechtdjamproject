@@ -1,6 +1,6 @@
 // render/fx/impacts.js - what an impact looks like, by the `effect` of its projectile (data/projectiles.js), and the
 // shared small pieces: flashes and sparks. Works in body units. No Canvas here.
-import { FIRE, PLASMA, SMOKE } from './clouds.js';
+import { DUST, FIRE, PLASMA, SMOKE } from './clouds.js';
 
 const MAX_FIRES = 9;
 export const ICE = 6; // light kind, see lights.js
@@ -33,6 +33,11 @@ export const IMPACTS = {
   small(fx, x, y, vx, vy, R) {
     const r = fx.clouds.rng, [c, s] = around(r);
     flash(fx, x, y, R * 1.8); spark(fx, x, y, -vx, -vy, 5, 420, 2.2); fx.clouds.add(SMOKE, x, y, c * 0.3, s * 0.3 - 20, R * 0.3, 34, 0.45, 0.35);
+  },
+  slash(fx, x, y, vx, vy, R) { flash(fx, x, y, R * 2.4, ICE); spark(fx, x, y, -vx, -vy, 7, 480, 2.4, true); },
+  gust(fx, x, y, vx, vy, R) { // the ring bursts into wind
+    const r = fx.clouds.rng; fx.shake.add(0.06); fx.particles.add({ kind: 'ring', x, y, r: R * 0.5, grow: R * 6, life: 0.2, cold: true });
+    for (let i = 0; i < 9; i++) { const [c, s] = around(r); fx.clouds.add(DUST, x, y, c * 1.6 + vx * 0.08, s * 1.3, 9, 54, 0.5 + r() * 0.3, 0.34); }
   },
   flame(fx, x, y, vx, vy) { const r = fx.clouds.rng; fx.clouds.add(FIRE, x, y, vx * 0.05, -60 - r() * 60, 7 + r() * 5, 26, 0.3 + r() * 0.2, 0.9); },
   // No smoke and no fire: a splash of blue drops that cling and go out.

@@ -26,8 +26,8 @@ export const block = (col, w, h, row = 0, explosiveCells = []) => ({ col, row, w
 // A combat-ready state on a custom street. The director is silenced so that
 // only the enemies a test spawns are present; the mech aims level to the right.
 // preset: a build of frames.mjs, or one of the machines of the game (FRAMES) where the picture matters.
-// loadout: the arm cannon unless a test asks for a Core and the weapon it brings.
-export function sandbox(layout = [], preset = 'medium', loadout = { core: 'duelist', leftArm: 'arm-cannon' }) {
+// loadout: the arm cannon and the rockets unless a test asks for a Core and the weapons it brings.
+export function sandbox(layout = [], preset = 'medium', loadout = { core: 'duelist', leftArm: 'arm-cannon', rightArm: 'shoulder-launcher' }) {
   const s = createState();
   buildStreet(s);
   s.grid = createGrid(SANDBOX.worldWidth, SANDBOX.groundY, layout);
@@ -95,7 +95,7 @@ export function botPlayer() {
     const { weapon } = m.slots.leftArm, melee = weapon.archetype === 'melee' || weapon.rounds?.[0] === 'flame'; // those have to come close
     t++;
     input.mouseWorldX = e ? e.x : m.x + 300; input.mouseWorldY = e ? e.y - e.h * (0.15 + 0.7 * Math.abs(Math.sin(t / 50))) : m.y - 60;
-    input.fireL = weapon.archetype !== 'drones' || t % 40 < 20; input.fireR = t % 300 < 30;
+    input.fireL = weapon.archetype !== 'drones' || t % 40 < 20; input.fireR = m.slots.rightArm.weapon.archetype === 'gun' || t % 150 < 20;
     if (--turn < 0) {
       turn = 40 + Math.random() * 90; dir = m.x < 600 ? 1 : m.x > 1700 ? -1 : melee && e ? Math.sign(e.x - m.x) : Math.random() < 0.4 ? 0 : Math.random() < 0.5 ? 1 : -1;
       if (Math.random() < 0.25) input.dashPressed = true;

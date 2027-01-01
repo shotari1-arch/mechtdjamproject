@@ -47,7 +47,7 @@ export const EFFECTS = {
     if (who.slots) dashAlong(who.body, dir, skill.speed / UNIT, skill.time);
     who.gear.slam = skill.wave;
   },
-  volley(state, who, skill) { who.gear.volley = { skill, left: skill.shots, t: 0 }; },
+  volley(state, who, data) { const skill = who.slots ? data : { ...data, ...data.elite }; who.gear.volley = { skill, left: skill.shots, t: 0 }; },
   trail(state, who, skill) { who.gear.trails.push({ skill, t: skill.time, x: null, y: 0 }); },
   spread(state, who, { radius, chance, burn, by }, { foe }) {
     for (const e of foesOf(state, who)) {
@@ -64,13 +64,13 @@ export const EFFECTS = {
   drone(state, who, { delay, energy }) { who.gear.spares.push({ t: delay, energy }); },
 };
 
-// One shot of a volley: an elite uses the gun it is aiming, the mech its arm.
-export function fireVolley(state, who, { round, spread, nearest }) {
-  const own = !who.slots, aimed = own && !nearest && who.gun, from = aimed ? muzzle(who) : muzzleOf(state, who);
+// One shot of a volley: an elite uses the gun it is aiming, the mech its left arm, or both in turn. n: which shot it is.
+export function fireVolley(state, who, { round, spread, nearest, both }, n = 0) {
+  const own = !who.slots, aimed = own && !nearest && who.gun, arm = both && !own ? n & 1 : 0, from = aimed ? muzzle(who) : muzzleOf(state, who, arm);
   const goal = nearest ? nearestFoe(state, who) : null, to = goal ? heart(goal) : goalOf(state, who), kind = aimed ? who.gun.kind : own && !has(who, 'leftArm') ? 'bolt' : own ? 'slug' : round;
   const angle = (aimed ? who.aim : Math.atan2(to.y - from.y, to.x - from.x)) + (Math.random() - 0.5) * 2 * spread;
   if (nearest && !goal) return;
   spawnProjectile(state, kind, from.x, from.y, angle, {}, { hostile: own, from: who });
-  state.events.push({ type: 'SHOT', ...from, kind, angle });
-  if (who.slots && PROJECTILES[kind].momentum) who.body.drive.kickV += 5;
+  state.events.push({ type: 'SHOT', ...from, kind, angle, arm: own ? null : arm });
+  if (who.slots && PROJECTILES[kind].momentum) who.body.drive.kickV += both ? 1.6 : 5;
 }

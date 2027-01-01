@@ -1,5 +1,6 @@
 // render/overlay.js - the crosshair, which carries the gauges, and the arrow toward an elite out of view.
-import { ENERGY, LAUNCHER } from '../data/kits.js';
+import { ENERGY } from '../data/kits.js';
+import { readiness } from '../sim/arsenal.js';
 import { operational } from '../sim/body/status.js';
 import { line, ring, text } from './pixel/draw.js';
 import { SCALE, clamp, css } from './pixel/palette.js';
@@ -22,15 +23,15 @@ export function drawArrow(g, cam, state) {
   g.drawImage(t, R(clamp(px - t.width / 2, 4, cam.w - t.width - 4)), py + 11);
 }
 
-// Bottom arc: energy. Left arc: cannon, blue with plasma loaded. Right arc: rockets.
+// Bottom arc: energy. Left and right arc: the two arms, blue with plasma loaded.
 export function drawCrosshair(g, cam, state, time) {
   const body = state.mech.body, d = body.drive, slots = state.mech.slots;
   if (!d.target || !operational(body)) return;
   const x = R(d.target.x * SCALE - cam.kx), y = R(d.target.y * SCALE - cam.ky), r = 18;
   const arc = (a, b, u, c) => { ring(g, x, y, r, r, 3, '#07080f', a, b); if (u > 0.01) ring(g, x + 1, y + 1, r, r, 1, css(c), a, a + (b - a) * u); };
   arc(Math.PI * 0.80, Math.PI * 0.20, d.energy / ENERGY.max, d.overheat > 0 ? (time * 8 % 2 < 1 ? '#e93c25' : '#802318') : d.energy < 30 ? '#e68f35' : '#efdc9f');
-  arc(Math.PI * 0.88, Math.PI * 1.20, slots.leftArm.broken ? 0 : state.mech.reload > 0 ? 1 - state.mech.reload / slots.leftArm.weapon.reload : 1 - d.cannonCd / d.cannonReload, state.mech.round === 'plasma' ? '#3fcbe4' : '#e46b26');
-  arc(Math.PI * 0.12, -Math.PI * 0.20, slots.rightArm.broken ? 0 : 1 - d.rocketCd / LAUNCHER.reload, '#e46b26');
+  arc(Math.PI * 0.88, Math.PI * 1.20, readiness(state.mech, 'leftArm'), slots.leftArm.round === 'plasma' ? '#3fcbe4' : '#e46b26');
+  arc(Math.PI * 0.12, -Math.PI * 0.20, readiness(state.mech, 'rightArm'), '#e46b26');
   for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const [w, c] of [[3, '#07080f'], [1, css('#efdc9f')]]) line(g, x + a * 5, y + b * 5, x + a * 9, y + b * 9, w, c);
   g.fillStyle = css('#fffaeb'); g.fillRect(x, y, 1, 1);
 }

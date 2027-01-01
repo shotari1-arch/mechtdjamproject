@@ -1,44 +1,32 @@
-// sim/mech.js - the player's mech: its parts, orders for the animated body (sim/body/) and weapons.
-// What hits do to it: sim/mechHurt.js.
-// Slots: leftArm (the near one, fires on the left button), rightArm (right button), leftLeg, rightLeg, head, chest.
+// sim/mech.js - the player's mech: its parts and the orders for the animated body (sim/body/).
+// What its arms hold: sim/arsenal.js. What hits do to it: sim/mechHurt.js.
+// Slots: leftArm (the near one, on the left button), rightArm (right button), leftLeg, rightLeg, head, chest.
 // Each has a shield, hp (the armor) and broken. A lost arm takes its weapon along, a lost leg half of the speed and of the
 // energy pool, the head the active skill. Without its chest the mech collapses.
 // Pure logic: no Canvas, document or window. Imports only data/ and sim/.
-import { DASH_BUFFER, FIRE_BUFFER, FRAMES, LANDING, WALLS } from '../data/kits.js';
+import { DASH_BUFFER, FRAMES, LANDING, WALLS } from '../data/kits.js';
 import { CORES, FIRST_CORE } from '../data/cores.js';
-import { partByFrame, partById } from '../data/parts.js';
+import { partByFrame } from '../data/parts.js';
 import { SANDBOX } from '../data/waves.js';
 import { applyKit, createBody, stepBody } from './body/body.js';
 import { dash, setHover } from './body/flight.js';
-import { armReady, fireCannon, fireRockets } from './body/weapons.js';
-import { launchClash } from './clash.js';
 import { rechargeShields } from './mechHurt.js';
+import { mountWeapon, stepArms } from './arsenal.js';
 import { createGear } from './cores.js';
-import { releaseDrone } from './drones.js';
-import { startSwing, updateSwing } from './melee.js';
+import { updateSwing } from './melee.js';
 import { createMechWorld, syncMech, toBodyX, toBodyY, toStreetX, toStreetY } from './mechWorld.js';
 import { rocketTarget, spawnProjectile } from './projectiles.js';
 
-const TRIGGERS = [['leftArm', 'fireL'], ['rightArm', 'fireR']]; // slot, input
 const FRAMED = [['leftArm', 'arms', 'arms'], ['rightArm', 'arms', 'arms'], ['leftLeg', 'legs', 'legs'], ['rightLeg', 'legs', 'legs'], ['head', 'head', 'torso'], ['chest', 'chest', 'torso']]; // slot, slot of its part, set of the frame
 
 const makeSlot = part => ({ part, shield: part.shield, maxShield: part.shield, hp: part.hp, maxHp: part.hp, broken: false, calm: 0, weapon: null, buffer: 0 });
 
-// What the left arm holds. round: what the gun is loaded with, left: shots before it reloads, reload: [s] until it is full.
-export function mountWeapon(mech, id) {
-  const { weapon } = partById(id), { rounds = [], magazine = Infinity } = weapon;
-  mech.slots.leftArm.weapon = weapon;
-  Object.assign(mech, { leftArm: id, round: rounds[0], left: magazine, reload: 0, swing: null });
-  Object.assign(mech.body.drive.swing, { angle: 0, reach: 0 });
-}
-
-// loadout: { core: key of CORES, leftArm?: id of a weapon instead of the one the Core brings, frame?: instead of its machine }
-export function spawnMech(state, { core = FIRST_CORE, leftArm = CORES[core].weapon, frame = FRAMES[core] } = {}) {
+// loadout: { core: key of CORES, leftArm?, rightArm?: ids of weapons instead of those the Core brings, frame?: instead of its machine }
+export function spawnMech(state, { core = FIRST_CORE, leftArm = CORES[core].weapon, rightArm = CORES[core].second, frame = FRAMES[core] } = {}) {
   const body = createBody({ kit: frame, x: toBodyX(SANDBOX.mechStartX), world: createMechWorld(state) });
   const slots = Object.fromEntries(FRAMED.map(([key, slot, set]) => [key, makeSlot(partByFrame(slot, frame[set]))]));
-  slots.rightArm.weapon = partById('shoulder-launcher').weapon;
   state.mech = { body, frame, slots, gear: createGear(core), dashBuffer: 0 };
-  mountWeapon(state.mech, leftArm);
+  mountWeapon(state.mech, leftArm); mountWeapon(state.mech, rightArm, 'rightArm');
   state.defeat = false;
   syncMech(state);
 }
@@ -56,39 +44,6 @@ export function changeFrame(state, frame) {
   syncMech(state);
 }
 
-// Fires what an arm holds, each archetype in its own way. Returns whether it did.
-const TRIGGER = {
-  gun(state, mech, weapon) {
-    if (mech.reload > 0 || !fireCannon(mech.body, mech.round, weapon)) return false;
-    if (--mech.left <= 0) { mech.reload = weapon.reload; state.events.push({ type: 'RELOAD', x: mech.x, y: mech.y - mech.h / 2 }); }
-    return true;
-  },
-  rockets: (state, mech) => fireRockets(mech.body),
-  melee: startSwing,
-  drones(state, mech, weapon) {
-    if (!armReady(mech.body) || !releaseDrone(state, mech)) return false;
-    mech.body.drive.cannonCd = mech.body.drive.cannonReload = weapon.interval;
-    return true;
-  },
-};
-
-function reloadGun(mech, dt) {
-  if (mech.reload <= 0 || (mech.reload -= dt * mech.body.gain.reload) > 0) return;
-  mech.reload = 0; mech.left = mech.slots.leftArm.weapon.magazine;
-}
-
-function triggerWeapons(state, mech, input, dt) {
-  for (const [key, trigger] of TRIGGERS) {
-    const slot = mech.slots[key];
-    slot.buffer = input[trigger + 'Pressed'] ? FIRE_BUFFER : slot.buffer - dt; // a short click is not lost
-    if (slot.broken || !(input[trigger] || slot.buffer > 0)) continue;
-    const { weapon } = slot;
-    if (!TRIGGER[weapon.archetype](state, mech, weapon)) continue;
-    if (slot.buffer > 0 && weapon.archetype === 'rockets') launchClash(state, weapon); // a fresh press: holding the trigger is no answer
-    slot.buffer = 0;
-  }
-}
-
 function giveOrders(state, mech, input, dt) {
   const body = mech.body, { orders, drive } = body, dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
   orders.move = dir; orders.up = input.up; orders.down = input.down;
@@ -99,10 +54,9 @@ function giveOrders(state, mech, input, dt) {
     if (dash(body, dir || body.facing)) mech.dashBuffer = 0;
   }
   if (input.hoverPressed) setHover(body, !drive.hover);
-  const { rounds = [] } = mech.slots.leftArm.weapon;
-  if (input.ammoPressed && rounds.length > 1) { mech.round = rounds[(rounds.indexOf(mech.round) + 1) % rounds.length]; state.events.push({ type: 'AMMO', x: mech.x, y: mech.y, round: mech.round }); }
-  reloadGun(mech, dt);
-  triggerWeapons(state, mech, input, dt);
+  const gun = mech.slots.leftArm, { rounds = [] } = gun.weapon;
+  if (input.ammoPressed && rounds.length > 1) { gun.round = rounds[(rounds.indexOf(gun.round) + 1) % rounds.length]; state.events.push({ type: 'AMMO', x: mech.x, y: mech.y, round: gun.round }); }
+  stepArms(state, mech, input, dt);
 }
 
 // Body events happen in body units; the rest of the game gets them in street pixels.
@@ -115,7 +69,7 @@ function forwardEvents(state, mech) {
         const slot = e.weapon === 'cannon' ? mech.slots.leftArm : mech.slots.rightArm;
         const target = e.weapon === 'launcher' && body.drive.target ? rocketTarget(state, toStreetX(body.drive.target.x), toStreetY(state, body.drive.target.y)) : null;
         spawnProjectile(state, e.kind, x, y, e.angle, slot.weapon, { index: e.index, target, from: mech });
-        push({ type: 'SHOT', kind: e.kind, angle: e.angle, arm: e.weapon === 'cannon' });
+        push({ type: 'SHOT', kind: e.kind, angle: e.angle, arm: e.weapon === 'cannon' ? 0 : null, index: e.index });
         break;
       }
       case 'land': landOn(state, body, e); push({ type: 'LAND', speed: e.speed, force: e.force }); break;

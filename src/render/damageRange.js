@@ -32,13 +32,13 @@ export function createDamageRange(look) {
   };
   const damage = new PartDamage(host), tracers = [], shells = [], flashes = [];
   const slotOf = p => Object.keys(SLOTS).find(k => SLOTS[k].groups.includes(p.q.group)), shields = {}, strength = {};
-  let body = null, frame = null, held = null, list = [], motion = null, placed = [], rest = 0, wait = 0, beam = null, pieces = null, heat = 0;
+  let body = null, frame = null, held = null, other = null, list = [], motion = null, placed = [], rest = 0, wait = 0, beam = null, pieces = null, heat = 0;
   range.damage = damage;
 
   function reset() { damage.reset(); for (const k in SLOTS) { strength[k] = range.shielded ? 1 : 0; delete shields[k]; } tracers.length = shells.length = flashes.length = 0; beam = null; }
-  function mount(next, leftArm) {
+  function mount(next, leftArm, rightArm) {
     if (!body) body = createBody({ kit: next, world: FLAT }); else applyKit(body, next);
-    frame = next; held = leftArm; list = partList(next, leftArm); motion = createMotion(next, leftArm); reset();
+    frame = next; held = leftArm; other = rightArm; list = partList(next, leftArm, rightArm); motion = createMotion(next, leftArm, rightArm); reset();
     for (let i = 0; i < 90; i++) stepBody(body, STEP);
   }
   function place() {
@@ -135,7 +135,7 @@ export function createDamageRange(look) {
 
   // Draws into the picture with the floor at (mx, my).
   function draw(g, { w: bw, h: bh }, state, dt, mx, my) {
-    if (frame !== state.mech.frame || held !== state.mech.leftArm) mount(state.mech.frame, state.mech.leftArm);
+    if (frame !== state.mech.frame || held !== state.mech.leftArm || other !== state.mech.rightArm) mount(state.mech.frame, state.mech.leftArm, state.mech.rightArm);
     for (rest += dt; rest >= STEP; rest -= STEP) step(STEP);
     const V = place(), dx = R(body.x * SCALE), jolt = shake.offset, sx = R(mx + jolt.x * SCALE), sy = R(my + jolt.y * SCALE);
     const lights = [{ x: -90, y: -170, z: 60, r: 260, power: 0.75, kind: 3 }];

@@ -19,3 +19,8 @@ check('data/ imports nothing', files('data').every(f => !/^import /m.test(read('
 check('sim/ never touches the DOM or Canvas',
   files('sim').every(f => !/\b(document|window|getContext|requestAnimationFrame)\b/.test(read('sim', f).replace(/\/\/.*$/gm, ''))));
 check('enemy figures read their colors from data', !/rampsOf\('#/.test(read('render', 'enemyFigures.js')) && /buildRamps\(ENEMIES/.test(read('render', 'enemyFigures.js')));
+{ // There is no build step to notice it: every name a module imports is one the other module exports. The names are checked
+  // for the whole game before any of it runs, so without a page the first thing to fail may only be the missing document.
+  const error = await import('../src/main.js').then(() => null, e => e);
+  check('all imports of the game find their exports: ' + (error && error.message), !(error instanceof SyntaxError) && error?.code !== 'ERR_MODULE_NOT_FOUND');
+}

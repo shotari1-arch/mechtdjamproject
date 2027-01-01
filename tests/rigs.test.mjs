@@ -16,11 +16,11 @@ await loadPartImages();
 const FLAT = { surface: () => 0, solid: () => null, hurt: () => false }, ids = Object.keys(CORES);
 
 for (const id of ids) {
-  const frame = FRAMES[id], list = partList(frame, CORES[id].weapon);
+  const frame = FRAMES[id], list = partList(frame, CORES[id].weapon, CORES[id].second);
   check(`${id}: a machine of its own`, frame.legs === id && frame.torso === id && frame.arms === id && !!RIGS[id]);
   check(`${id}: arms, legs, head and chest have a shield and armor`, ['arms', 'legs', 'head', 'chest'].every(slot => PARTS.some(p => p.slot === slot && p.frame === id && p.shield > 0 && p.hp > 0)));
   check(`${id}: every part has a picture`, list.every(q => IMAGES[q.id]) && new Set(list.map(q => q.key)).size === list.length);
-  const body = createBody({ kit: frame, world: FLAT }), motion = createMotion(frame, CORES[id].weapon), { parts, floor } = RIGS[id];
+  const body = createBody({ kit: frame, world: FLAT }), motion = createMotion(frame, CORES[id].weapon, CORES[id].second), { parts, floor } = RIGS[id];
   const still = placeParts({ list, motion }, body.pose, body, 1).filter(p => /^(leg|torso|pack:(?!pod)|head)/.test(p.q.key) && parts[p.q.key]);
  // pods hover
   const off = Math.max(...still.map(p => Math.hypot(p.x - body.x * SCALE - parts[p.q.key][0], p.y + floor - parts[p.q.key][1]))), turned = Math.max(...still.map(p => Math.abs(Math.atan2(Math.sin(p.angle), Math.cos(p.angle)))));
@@ -42,11 +42,11 @@ for (const id of ids) {
 // --- Silhouettes at the scale of the game: what two machines share, of all that either covers ---
 const W = 440, H = 240;
 function silhouette(id, pose) {
-  const body = createBody({ kit: FRAMES[id], world: FLAT }), weapon = CORES[id].weapon, motion = createMotion(FRAMES[id], weapon), mask = new Uint8Array(W * H);
+  const body = createBody({ kit: FRAMES[id], world: FLAT }), weapon = CORES[id].weapon, motion = createMotion(FRAMES[id], weapon, CORES[id].second), mask = new Uint8Array(W * H);
   if (pose === 'walking') body.orders.move = 1;
   motion.alert = pose === 'aiming';
   for (let i = 0; i < 100; i++) { body.drive.target = { x: body.x + 500, y: -120 }; stepBody(body, DT); stepMotion(motion, body, DT); body.events.length = 0; }
-  for (const p of placeParts({ list: partList(FRAMES[id], weapon), motion }, body.pose, body, 1)) {
+  for (const p of placeParts({ list: partList(FRAMES[id], weapon, CORES[id].second), motion }, body.pose, body, 1)) {
     if (p.q.id === 'launcher') continue; // folded away
     const c = partCell(p.q.id, p.angle, 1), X = Math.round(p.x - body.x * SCALE) + 200 + c.dx - c.size / 2, Y = Math.round(p.y) + 220 + c.dy - c.size / 2;
     for (let j = c.y0; j <= c.y1; j++) for (let i = c.x0; i <= c.x1; i++) if (c.px[(j * c.size + i) * 6 + 2] && X + i >= 0 && X + i < W && Y + j >= 0 && Y + j < H) mask[(Y + j) * W + X + i] = 1;

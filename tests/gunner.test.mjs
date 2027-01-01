@@ -22,7 +22,7 @@ const harm = s => Object.values(s.mech.slots).reduce((n, q) => n + q.maxShield -
 
 // --- The attack ---
 {
-  const { s } = duel(), events = run(s, 900), hits = events.filter(e => e.type === 'MECH_HIT'), shots = events.filter(e => e.type === 'SHOT'), warn = events.find(e => e.type === 'TELEGRAPH');
+  const { s } = duel(), events = run(s, 900, () => { for (const k of SLOT_KEYS) s.mech.slots[k].calm = 0; }), hits = events.filter(e => e.type === 'MECH_HIT'), shots = events.filter(e => e.type === 'SHOT'), warn = events.find(e => e.type === 'TELEGRAPH');
   check('the gunner announces a shot before it fires', warn && shots[0].step - warn.step >= G.telegraphTime * 60 - 1);
   check('it fires shells and plasma in turn', shots.length >= 4 && shots.every((e, i) => e.kind === G.shots[i % 2].kind));
   check('a mech that stands still is hit by both kinds', hits.some(e => e.by === 'shell') && hits.some(e => e.by === 'plasma') && hits.every(e => e.dx < 0));

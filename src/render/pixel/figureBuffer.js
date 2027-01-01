@@ -23,7 +23,7 @@ export class FigureBuffer {
 
   // Draws a part with its joint at (x, y). o: { ramps, side, far: limb on the far side, wear: 0..1, flash, power: of its lights,
   // damage: DamageMap, now: time for its hot edges, crisp: five flat steps of light, for paints with ramps of their own }
-  // lights: [{ x, y, z, r, power, kind: 1 fire | 2 thruster | 3 lamp | 4, 5 neon }]
+  // lights: [{ x, y, z, r, power, kind: 1 fire | 2 thruster | 3 lamp | 4, 5 neon | 6 ice }]
   part(id, x, y, angle, o, lights) {
     const at = this.locate(id, x, y, angle, o);
     this.shade(at.cell, at.size, at.X, at.Y, o, lights.filter(l => Math.hypot(l.x - x, l.y - y) < l.r + at.size * 0.55));

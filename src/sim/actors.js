@@ -24,10 +24,10 @@ export function nearestFoe(state, who, x = who.x, y = who.y - who.h / 2) {
 }
 // What it aims at, and where its shots leave it: the left arm, or the head once that is gone.
 export const goalOf = (state, who) => (who.slots ? { x: state.input.mouseWorldX, y: state.input.mouseWorldY } : heart(state.mech));
-export function muzzleOf(state, who) {
+export function muzzleOf(state, who, arm = 0) {
   if (!who.slots) return { x: who.x + who.facing * who.w / 2, y: who.y - who.h * 0.7 };
-  if (!has(who, 'leftArm')) return placeOf(state, has(who, 'head') ? 'head' : 'chest');
-  const tip = armMuzzle(who.body);
+  if (!has(who, arm ? 'rightArm' : 'leftArm')) return placeOf(state, has(who, 'head') ? 'head' : 'chest');
+  const tip = armMuzzle(who.body, arm);
   return { x: toStreetX(tip.x), y: toStreetY(state, tip.y) };
 }
 

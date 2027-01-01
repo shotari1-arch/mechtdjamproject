@@ -22,13 +22,13 @@ function status(mech, defeat) {
   return d.slide > 0.3 ? 'slide' : Math.abs(body.moveV) > 12 ? 'walking' : 'standing';
 }
 
-// What the left arm holds and how much of it is left.
-function armed(mech, drones) {
-  const { weapon, broken } = mech.slots.leftArm, name = partById(mech.leftArm).name;
+// What an arm holds and how much of it is left.
+function armed(mech, drones, key) {
+  const { weapon, broken, left, reload, round } = mech.slots[key], name = partById(mech[key]).name;
   if (broken) return 'lost';
   if (weapon.archetype === 'drones') return `${name} ${drones.length}/${droneLimit(mech)}`;
-  if (weapon.magazine) return mech.reload > 0 ? `${name} reloading` : `${name} ${mech.left}/${weapon.magazine}`;
-  return weapon.rounds && weapon.rounds.length > 1 ? PROJECTILES[mech.round].name : name;
+  if (weapon.magazine) return reload > 0 ? `${name} reloading` : `${name} ${left}/${weapon.magazine}`;
+  return weapon.rounds && weapon.rounds.length > 1 ? PROJECTILES[round].name : name;
 }
 
 export function createHud() {
@@ -45,7 +45,8 @@ export function createHud() {
     bar('dash', Math.max(0, 1 - d.dashCd / mech.body.kit.dashCd));
     for (const k of SLOT_KEYS) { const s = mech.slots[k]; bar('shield-' + k, s.shield / s.maxShield); bar('slot-' + k, s.hp / s.maxHp, s.broken ? 'bad' : s.shield <= 0 ? 'low' : ''); }
     set('status', status(mech, state.defeat), v => { $('status').textContent = v; });
-    set('round', armed(mech, state.drones), v => { $('round').textContent = v; $('round').dataset.round = mech.round; });
+    set('round', armed(mech, state.drones, 'leftArm'), v => { $('round').textContent = v; $('round').dataset.round = mech.slots.leftArm.round; });
+    set('second', armed(mech, state.drones, 'rightArm'), v => { $('second').textContent = v; });
     const { gear } = mech, core = CORES[gear.core];
     bar('skill', 1 - gear.cooldown / core.active.cooldown, mech.slots.head.broken ? 'bad' : canUseSkill(mech) ? '' : 'low');
     set('core', core.name, v => { $('core').textContent = v; $('skill-name').textContent = core.active.name; });

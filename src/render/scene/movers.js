@@ -1,12 +1,9 @@
-// render/scene/movers.js - draws the effects: shards, clouds, projectiles, particles, flashes and fires.
-import { PROJECTILES } from '../../data/projectiles.js';
-import { RAMPS, SCALE, TAU, clamp, css, lerp, makeCanvas, noise } from '../pixel/palette.js';
+// render/scene/movers.js - draws the effects: shards, clouds, particles, cuts, flashes and fires.
+import { RAMPS, SCALE, TAU, clamp, css, lerp, makeCanvas } from '../pixel/palette.js';
 import { line, ring } from '../pixel/draw.js';
 import { FigureBuffer } from '../pixel/figureBuffer.js';
 import { cloudSprite, rubbleSprite } from '../pixel/sprites.js';
-import { pxX, pxY } from '../space.js';
 
-const IN_BARREL = 0.035; // [s] a shot of the mech is still inside the painted barrel
 const R = Math.round, center = (g, k, x, y) => g.drawImage(k, R(x - k.width / 2), R(y - k.height / 2));
 
 export function drawShards(g, o, x0, x1) {
@@ -25,21 +22,6 @@ export function drawClouds(g, o, x0, x1, layer) {
     const x = o.x[i] * SCALE, r = o.r[i] * SCALE * (o.kind[i] >= 2 ? 0.8 : 0.62);
     if (x < x0 - r || x > x1 + r) continue;
     center(g, cloudSprite(o.kind[i], i >> 1, r, lerp(clamp(0.62 - o.alpha[i] * 0.75, 0, 0.6), 1, u)), x, o.y[i] * SCALE);
-  }
-}
-
-export function drawProjectiles(g, projectiles, glow) {
-  for (const p of projectiles) {
-    if (!p.active || (!p.hostile && p.t < IN_BARREL)) continue;
-    const n = Math.hypot(p.vx, p.vy) || 1, dx = p.vx / n, dy = p.vy / n, x = pxX(p.x), y = pxY(p.y), ray = (a, b, w, c) => line(g, x - dx * a, y - dy * a, x - dx * b, y - dy * b, w, css(c));
-    const { rays } = PROJECTILES[p.kind].visual;
-    if (rays) { for (const q of rays) ray(...q); continue; }
-    const f = 5 + noise(p.t * 60, p.index) * 6;
-    ray(6 + f, 6, 1, '#e46b26'); ray(9, 5, 3, '#f2be4c');
-    if (glow) continue;
-    line(g, x - dx * 5, y - dy * 5, x + dx * 5, y + dy * 5, 4, '#07080f');
-    line(g, x - dx * 4, y - dy * 4, x + dx * 3, y + dy * 3, 2, css('#dfced4'));
-    line(g, x + dx * 3, y + dy * 3, x + dx * 4, y + dy * 4, 2, css('#be2e1c'));
   }
 }
 

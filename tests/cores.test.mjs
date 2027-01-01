@@ -1,4 +1,4 @@
-// tests/cores.test.mjs - the seven Cores: passive, weapon of the left arm, active skill (head), automatic skill (chest).
+// tests/cores.test.mjs - the seven Cores: passive, weapons, active skill (head), automatic skill (chest).
 import { CORES } from '../src/data/cores.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { PARTS, partById } from '../src/data/parts.js';
@@ -50,7 +50,7 @@ for (const core in CORES) {
   const s = arena(core, { d: 90 }), fires = q => { q.input.fireL = true; const all = hold(q, 60); q.input.fireL = false; return all.filter(e => (e.type === 'SHOT' && e.kind !== 'dart') || e.type === 'SWING' || e.type === 'DRONE_OUT').length; };
   check(`${core}: the left button works the left arm`, fires(s) > 0);
   breakSlot(s, 'leftArm'); hold(s, 60);
-  check(`${core}: a lost left arm takes only its weapon`, fires(s) === 0 && (s.input.fireR = true, hold(s, 60).filter(e => e.type === 'SHOT' && e.kind === 'rocket').length === 6));
+  check(`${core}: a lost left arm takes only its weapon`, fires(s) === 0 && (s.input.fireR = true, hold(s, 60).some(e => e.type === 'SHOT' || e.type === 'BEAM')));
 }
 for (const core in CORES) {
   const ready = () => { const s = arena(core, { d: 200 }); if (core === 'carrier') { s.input.fireLPressed = true; hold(s, 30); } return s; };
@@ -110,14 +110,14 @@ for (const core in AUTO) {
 // --- Gunslinger ---
 {
   const s = arena('gunslinger', { d: 260 }), e = s.enemies[0]; sturdy(s);
-  s.input.fireL = true; hold(s, 90, () => aimAt(s, e, 0.6));
+  const back = seedRandom(5); s.input.fireL = true; hold(s, 150, () => aimAt(s, e, 0.6)); back();
   check('gunslinger: a series of hits on one part speeds up the gun', s.mech.body.gain.fireRate > 1 && s.mech.body.gain.reload > 1);
-  const q = arena('gunslinger'), size = partById('revolver').weapon.magazine;
+  const q = arena('gunslinger'), size = partById('minigun').weapon.magazine;
   q.input.fireL = true;
   const shots = hold(q, 600).filter(v => v.type === 'SHOT').map(v => v.step), gaps = shots.slice(1).map((n, i) => n - shots[i]);
-  check('gunslinger: the revolver holds six and then reloads', size === 6 && gaps[0] < 25 && gaps[5] > 60 && gaps.slice(0, 5).every(n => n < 25));
+  check('gunslinger: a magazine, then a reload', gaps.findIndex(n => n > 60) === size - 1);
   q.input.fireL = false; hold(q, 120);
-  check('gunslinger: the active skill empties the whole chamber', press(q, 60).filter(v => v.type === 'SHOT').length === size);
+  check('gunslinger: the active skill is a storm from both guns', (v => v.length === CORES.gunslinger.active.shots && new Set(v.map(e => e.arm)).size === 2)(press(q, 90).filter(v => v.type === 'SHOT')));
   const k = arena('gunslinger', { d: 200 }); breakSlot(k, 'head');
   check('gunslinger: a lost part answers with one shot at the nearest enemy', hold(k, 60).filter(v => v.type === 'SHOT').length === 1 && k.enemies[0].parts.some(p => p.shield < p.maxShield));
 }

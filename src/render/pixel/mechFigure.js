@@ -1,7 +1,7 @@
 // render/pixel/mechFigure.js - the player's mech: which pictures it is made of, where they are, and how they are drawn.
 import { PAINTS } from '../../data/paints.js';
 import { RIGS } from '../../data/rigs.js';
-import { figureOf } from '../../data/weaponFigures.js';
+import { SPUN, figureOf, rightFigureOf } from '../../data/weaponFigures.js';
 import { airborne } from '../../sim/body/status.js';
 import { groupRamps } from './materials.js';
 import { RAMPS, SCALE, clamp } from './palette.js';
@@ -11,9 +11,9 @@ import { drawField, drawShield } from './shields.js';
 export const FIGURE_SIZE = [440, 300]; // of a buffer that holds every machine with its longest weapon
 const LIMB = /^(arm|leg)[01]$/;
 
-// Every part of a build in drawing order: { id: of its picture, group, key: group:part }. leftArm: the id of the weapon it holds.
-export function partList({ legs, torso, arms }, leftArm = 'arm-cannon') {
-  const from = { arm: arms, leg: legs }, list = [], done = new Set(), [behind, front, other] = figureOf(leftArm, arms);
+// Every part of a build in drawing order: { id: of its picture, group, key: group:part }. leftArm, rightArm: the ids of the weapons.
+export function partList({ legs, torso, arms }, leftArm = 'arm-cannon', rightArm = 'shoulder-launcher') {
+  const from = { arm: arms, leg: legs }, list = [], done = new Set(), [behind, front] = figureOf(leftArm, arms), other = rightFigureOf(rightArm, arms);
   const add = (rig, key) => list.push({ id: rig + '/' + key, group: key.split(':')[0], key }), hold = (ids, group = 'arm0') => { for (const id of ids) list.push({ id, group, key: group + ':' + id }); };
   const put = (rig, key) => {
     if (key === 'arm0:hand-pike' && leftArm !== 'pike') return;
@@ -23,7 +23,7 @@ export function partList({ legs, torso, arms }, leftArm = 'arm-cannon') {
     add(rig, key);
     if (key === 'arm0:forearm') hold(front);
   };
-  if (torso !== 'gunslinger') list.push({ id: 'launcher', group: 'launcher', key: 'launcher:launcher' }); // that one carries its rack in the open
+  if (rightArm === 'shoulder-launcher') list.push({ id: 'launcher', group: 'launcher', key: 'launcher:launcher' });
   for (const key of Object.keys(RIGS[torso].parts)) {
     const group = key.split(':')[0], rig = LIMB.test(group) ? from[group.slice(0, 3)] : torso;
     if (rig === torso) put(rig, key);
@@ -38,7 +38,7 @@ export function placeParts({ list, motion }, V, body, side) {
   return list.map(q => {
     let p = at[q.key];
     if (q.id === 'launcher') p = launcherAt(at['torso:torso'], motion.fit.chest, body.drive.hatch, side);
-    else if (!p) { const hand = at[q.group + ':hand'], back = q.id.startsWith('barrel') ? kick : 0; p = { x: hand.x - side * Math.cos(hand.a) * back, y: hand.y + Math.sin(hand.a) * back, a: hand.a }; }
+    else if (!p) { const hand = at[q.group + ':hand'], back = q.id.startsWith('barrel') ? (q.group === 'arm1' ? 0 : kick) : 0; p = { x: hand.x - side * Math.cos(hand.a) * back, y: hand.y + Math.sin(hand.a) * back, a: hand.a }; }
     return { q, side, x: p.x, y: p.y, angle: p.a };
   });
 }
@@ -77,7 +77,8 @@ export function drawMechFigure(buffer, V, body, o) {
     const { q } = p, gone = missing.has(q.key);
     if (hidden(q, body)) continue;
     if (shields.length || field.length) (drawn[q.group] || (drawn[q.group] = [])).push(buffer.locate(q.id, p.x, p.y, p.angle, { side })); // a shield keeps its shape while the part falls
-    if (!gone) buffer.part(q.id, p.x, p.y, p.angle, { ramps: ramps[q.group], side, crisp: true, wear: o.wear ? o.wear[q.group] : 0, flash: o.flash, power: glowPower(q, body, drive), damage: damage && damage.maps.get(q.key), now: damage && damage.now }, lights);
+    const spun = SPUN[q.id], id = spun && !(damage && damage.maps.get(q.key)) ? spun[(motion.spin[q.group === 'arm1' ? 1 : 0] | 0) % spun.length] : q.id; // barrels turn
+    if (!gone) buffer.part(id, p.x, p.y, p.angle, { ramps: ramps[q.group], side, crisp: true, wear: o.wear ? o.wear[q.group] : 0, flash: o.flash, power: glowPower(q, body, drive), damage: damage && damage.maps.get(q.key), now: damage && damage.now }, lights);
   }
   const cellsOf = groups => groups.flatMap(k => drawn[k] || []).map(c => ({ ...c, X: c.X + buffer.ox - veil.ox, Y: c.Y + buffer.oy - veil.oy }));
   if (field.length) drawField(veil, field.map(f => ({ ...f, cells: f.left > 0 ? cellsOf(f.groups) : [] })), t);

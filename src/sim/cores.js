@@ -91,7 +91,7 @@ function run(state, who, dt) {
   gear.boosts = gear.boosts.filter(b => b.t > 0);
   if (gear.rush) runRush(state, who, dt);
   const v = gear.volley;
-  if (v && (v.t -= dt) <= 0) { fireVolley(state, who, v.skill); v.t = v.skill.interval; if (--v.left <= 0) gear.volley = null; }
+  if (v && (v.t -= dt) <= 0) { fireVolley(state, who, v.skill, v.left); v.t += v.skill.interval; if (--v.left <= 0) gear.volley = null; }
   for (const t of gear.trails) {
     t.t -= dt;
     if (t.x !== null && Math.hypot(who.x - t.x, who.y - t.y) < t.skill.gap) continue;

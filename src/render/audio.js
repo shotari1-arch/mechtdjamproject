@@ -58,18 +58,32 @@ function noise(dur, filterType, f0, f1, gain, delay) {
   src.start(t);
 }
 
+// The shots of the two arms. Several at once make one sound.
+const LAUNCH = {
+  tracer(ev) { noise(0.045, 'bandpass', ev.arm ? 1250 : 1600, 420, 0.1); tone(ev.arm ? 150 : 185, 70, 0.045, 'square', 0.05); },
+  feather(ev) { if (!ev.index) { noise(0.24, 'highpass', 2400, 6200, 0.1); tone(1400, 2600, 0.16, 'triangle', 0.05); } },
+  vortex() { noise(0.34, 'bandpass', 180, 1100, 0.24); tone(64, 130, 0.3, 'sine', 0.2); },
+  canister() { tone(170, 58, 0.2, 'sine', 0.24); noise(0.16, 'lowpass', 900, 200, 0.14); },
+  javelin() { noise(0.16, 'bandpass', 2600, 800, 0.12); tone(620, 240, 0.14, 'triangle', 0.08); },
+  pellet(ev) { if (!ev.index) { noise(0.34, 'lowpass', 3200, 110, 0.34); tone(120, 34, 0.26, 'sawtooth', 0.22); } },
+};
+
 export function handleAudioEvent(ev) {
   if (!actx) return;
   const shot = PROJECTILES[ev.kind], by = shot?.by, light = shot && /small|flame/.test(shot.visual.effect); // what was fired or blew up; light rounds come many at a time
   switch (ev.type) {
     case 'SHOT':
-      if (light) noise(0.05, 'bandpass', by === 'incendiary' ? 500 : 1500, 300, by === 'incendiary' ? 0.03 : 0.07);
+      if (LAUNCH[ev.kind]) LAUNCH[ev.kind](ev);
+      else if (light) noise(0.05, 'bandpass', by === 'incendiary' ? 500 : 1500, 300, by === 'incendiary' ? 0.03 : 0.07);
       else if (by === 'plasma') { tone(880, 190, 0.24, 'sawtooth', 0.08); tone(1320, 240, 0.2, 'sine', 0.1); noise(0.14, 'bandpass', 2600, 700, 0.08); }
       else if (by === 'shell') { tone(150, 38, 0.28, 'sawtooth', 0.2); noise(0.3, 'lowpass', 2200, 120, 0.28); }
       else noise(0.16, 'bandpass', 700, 2100, 0.08);
       break;
+    case 'BEAM': tone(140, 520, ev.time, 'sawtooth', 0.11); tone(1120, 1480, ev.time, 'triangle', 0.06); noise(ev.time, 'bandpass', 900, 2600, 0.12); break;
     case 'BLAST':
       if (light) break;
+      if (by === 'claw') { noise(0.09, 'highpass', 3600, 1800, 0.07); tone(1500, 700, 0.08, 'triangle', 0.05); break; }
+      if (by === 'crush') { noise(0.3, 'bandpass', 500, 160, 0.14); break; }
       if (by === 'plasma') { noise(0.4, 'bandpass', 3200, 500, 0.12); tone(420, 90, 0.25, 'triangle', 0.1); }
       else if (by === 'shell') { noise(0.45, 'lowpass', 700, 60, 0.26); tone(95, 34, 0.35, 'sine', 0.2); }
       else noise(0.22, 'lowpass', 900, 120, 0.12);

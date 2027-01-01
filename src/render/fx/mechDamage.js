@@ -32,11 +32,11 @@ export const hostOf = fx => ({
 const fieldOf = ({ slots }) => Object.fromEntries(Object.keys(SLOTS).map(k => [k, { left: slots[k].shield / slots[k].maxShield, rise: SHIELD.rise }]));
 
 export function createFigure(state, fx) {
-  return { frame: state.mech.frame, leftArm: state.mech.leftArm, list: partList(state.mech.frame, state.mech.leftArm), motion: createMotion(state.mech.frame, state.mech.leftArm), damage: new PartDamage(hostOf(fx)), shields: {}, field: fieldOf(state.mech), broke: {}, flash: 0, hits: 0 };
+  return { frame: state.mech.frame, leftArm: state.mech.leftArm, rightArm: state.mech.rightArm, list: partList(state.mech.frame, state.mech.leftArm, state.mech.rightArm), motion: createMotion(state.mech.frame, state.mech.leftArm, state.mech.rightArm), damage: new PartDamage(hostOf(fx)), shields: {}, field: fieldOf(state.mech), broke: {}, flash: 0, hits: 0 };
 }
 
-// The end of the painted barrel in body units, unless the arm is still on its way up.
-export function muzzleOf({ motion }, x, y) { const { tip } = motion; return Math.hypot(tip.x * U - x, tip.y * U - y) < 110 ? [tip.x * U, tip.y * U] : [x, y]; }
+// The end of the painted barrel of an arm in body units, unless it is still on its way up.
+export function muzzleOf({ motion }, x, y, arm = 0) { const tip = arm ? motion.tip1 : motion.tip; return Math.hypot(tip.x * U - x, tip.y * U - y) < 110 ? [tip.x * U, tip.y * U] : [x, y]; }
 
 const placedNow = (figure, body) => placeParts(figure, body.pose, body, body.facing >= 0 ? 1 : -1);
 
@@ -46,6 +46,12 @@ function spotOf(figure, body, slot, dx, dy) {
   if (!part) return null;
   const [x, y] = figure.damage.facing(part, dx, dy, 0.9);
   return { placed, part, x, y };
+}
+// The arms answer what they fire. e: SHOT or BEAM of the mech; the shots of elites and drones have no arm and no source.
+export function workArm({ motion }, e) {
+  if (e.arm == null && !e.from && e.type !== 'BEAM') return;
+  motion.shot = Math.min(motion.shot, 0.12);
+  if (e.arm !== 0) { motion.act = 1; motion.way = e.from || 'core'; if (motion.twin) motion.kick1 = 1; }
 }
 // Lights the shield of the slot where the blow came from; the wave runs on over every other shield that is up. left: 0 = it
 // bursts. Returns the place in body units.
@@ -79,13 +85,14 @@ export function breakSlot(fx, e, state, quiet = false) {
 // After a swap of frame parts the new ones are clean; what was broken stays broken.
 export function remountFigure(fx, state) {
   const { figure } = fx, { mech } = state;
-  figure.frame = mech.frame; figure.leftArm = mech.leftArm; figure.list = partList(mech.frame, mech.leftArm); remountMotion(figure.motion, mech.frame, mech.leftArm); figure.damage.reset(); figure.shields = {};
+  figure.frame = mech.frame; figure.leftArm = mech.leftArm; figure.rightArm = mech.rightArm; figure.list = partList(mech.frame, mech.leftArm, mech.rightArm); remountMotion(figure.motion, mech.frame, mech.leftArm, mech.rightArm); figure.damage.reset(); figure.shields = {};
   for (const slot in SLOTS) if (mech.slots[slot].broken) breakSlot(fx, figure.broke[slot] || { slot, by: 'crush', dx: 1, dy: 0 }, state, true);
 }
 
 export function stepFigure(fx, state, h) {
   const { figure } = fx, { mech } = state, { mid } = mech.body.pose, { damage, motion } = figure;
-  motion.alert = mech.swing != null || state.enemies.some(e => Math.abs(e.x - mech.x) < NEAR); motion.reloading = mech.reload > 0;
+  motion.alert = mech.swing != null || state.enemies.some(e => Math.abs(e.x - mech.x) < NEAR); motion.reloading = mech.slots.leftArm.reload > 0; motion.beam = !!mech.beam;
+  motion.spin.forEach((a, i) => { motion.spin[i] = a + mech.slots[i ? 'rightArm' : 'leftArm'].spin * h * 46; });
   stepMotion(motion, mech.body, h);
   figure.flash = Math.max(0, figure.flash - h);
   for (const k in SLOTS) { const f = figure.field[k], s = mech.slots[k]; f.rise = f.left <= 0 && s.shield > 0 ? 0 : f.rise + h; f.left = s.shield / s.maxShield; }

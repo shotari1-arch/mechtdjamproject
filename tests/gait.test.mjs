@@ -11,7 +11,7 @@ import { DT, check } from './helpers.mjs';
 const FLAT = { surface: () => 0, solid: () => null, hurt: () => false }, DEG = 180 / Math.PI;
 // Walks for 6 s and watches the last 3. Returns how far each thing moves, and the worst jump between two frames.
 function walk(id, { alert = true, dir = 1 } = {}) {
-  const body = createBody({ kit: FRAMES[id], world: FLAT }), m = createMotion(FRAMES[id], CORES[id].weapon), span = {}, far = {};
+  const body = createBody({ kit: FRAMES[id], world: FLAT }), m = createMotion(FRAMES[id], CORES[id].weapon, CORES[id].second), span = {}, far = {};
   let passes = 0, ahead = 0, slip = 0, last = null;
   const see = (k, v) => { const q = span[k] || (span[k] = [v, v]); q[0] = Math.min(q[0], v); q[1] = Math.max(q[1], v); };
   m.alert = alert; body.orders.move = dir;

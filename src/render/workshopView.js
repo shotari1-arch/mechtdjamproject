@@ -22,15 +22,15 @@ const FLAT = { surface: () => 0, solid: () => null, hurt: () => false };
 export function createWorkshop(look) {
   const w = { open: false, assembled: false, walking: false, wear: 0, mode: 0, mouse: null, testing: false, range: createDamageRange(look), draw, show };
   const pose = {};
-  let body = null, frame = null, held = null, list = [], motion = null, boxes = {}, t = 0, rest = 0, mix = 0, buffer = null;
+  let body = null, frame = null, held = null, other = null, list = [], motion = null, boxes = {}, t = 0, rest = 0, mix = 0, buffer = null;
 
   function show(open) { w.open = open; if (open) { mix = 0; w.assembled = false; w.testing = false; t = 0; } }
-  function mount(next, leftArm) {
+  function mount(next, leftArm, rightArm) {
     if (!body) body = createBody({ kit: next, world: FLAT });
     else applyKit(body, next);
-    frame = next; held = leftArm; list = partList(next, leftArm); motion = createMotion(next, leftArm); boxes = {};
+    frame = next; held = leftArm; other = rightArm; list = partList(next, leftArm, rightArm); motion = createMotion(next, leftArm, rightArm); boxes = {};
     const rest = createBody({ kit: next, world: FLAT });
-    for (const p of placeParts({ list, motion: createMotion(next, leftArm) }, rest.pose, rest, 1)) { // the limbs as they hang on the mech
+    for (const p of placeParts({ list, motion: createMotion(next, leftArm, rightArm) }, rest.pose, rest, 1)) { // the limbs as they hang on the mech
       const c = partCell(p.q.id, p.angle, 1), x = p.x + c.dx - c.size / 2, y = p.y + c.dy - c.size / 2, b = boxes[p.q.group] || (boxes[p.q.group] = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9, parts: [] });
       b.x0 = Math.min(b.x0, x + c.x0); b.x1 = Math.max(b.x1, x + c.x1 + 1); b.y0 = Math.min(b.y0, y + c.y0); b.y1 = Math.max(b.y1, y + c.y1 + 1); b.parts.push(p);
     }
@@ -53,7 +53,7 @@ export function createWorkshop(look) {
   }
 
   function draw(g, cam, state, dt) {
-    if (frame !== state.mech.frame || held !== state.mech.leftArm) mount(state.mech.frame, state.mech.leftArm);
+    if (frame !== state.mech.frame || held !== state.mech.leftArm || other !== state.mech.rightArm) mount(state.mech.frame, state.mech.leftArm, state.mech.rightArm);
     const { w: bw, h: bh } = cam, { cells, mx, my } = layout(cam), ramps = groupRamps(look.paints), wear = w.wear;
     t += dt; body.orders.move = w.walking ? 1 : 0; body.drive.target = { x: body.x + 600, y: body.pose.chest.y - 20 + Math.sin(t * 0.7) * 130 };
     for (rest += dt; rest >= STEP; rest -= STEP) { stepBody(body, STEP); stepMotion(motion, body, STEP); body.events.length = 0; }

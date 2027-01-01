@@ -15,12 +15,12 @@ const OWN = { white: WHITE, armor: ARMOR, dark: DARK, metal: METAL };
 // [light 0..5][material][step]; lights: none, fire, thruster, lamp or window, sea-green neon, pink neon.
 export function buildRamps({ colors, flame, ramps = {} }) {
   const own = Object.fromEntries(Object.entries(ramps).map(([k, r]) => { const c = r.map(rgb); return [OWN[k], [c[0], mix(c[0], c[1], 0.5), c[1], mix(c[1], c[2], 0.5), c[2], c[3], mix(c[3], c[4], 0.5), c[4]]]; }));
-  const out = new Uint32Array(6 * MATERIALS * STEPS);
-  const lights = [null, [255, 150, 60], flame === 'ice' ? [90, 215, 240] : [255, 110, 40], [255, 196, 112], [70, 215, 235], [255, 96, 140]];
+  const out = new Uint32Array(7 * MATERIALS * STEPS);
+  const lights = [null, [255, 150, 60], flame === 'ice' ? [90, 215, 240] : [255, 110, 40], [255, 196, 112], [70, 215, 235], [255, 96, 140], [120, 225, 255]];
   colors.forEach((hex, m) => {
     const c = rgb(hex);
     const steps = own[m] || [...[0.86, 0.68, 0.48, 0.28, 0.10].map(t => mix(c, SHADOW, t)), c, mix(c, HIGHLIGHT, 0.34), mix(c, HIGHLIGHT, 0.72)];
-    for (let l = 0; l < 6; l++) {
+    for (let l = 0; l < 7; l++) {
       steps.forEach((q, i) => {
         let k = q;
         if (m === GLOW) k = i < 3 ? mix(c, SHADOW, 0.5 - i * 0.2) : mix(c, [255, 255, 255], (i - 3) * 0.2);

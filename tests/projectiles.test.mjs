@@ -12,10 +12,10 @@ check('every projectile names a known kind of damage', Object.values(PROJECTILES
 check('shell, rocket and plasma do different damage', new Set(['shell', 'rocket', 'plasma'].map(k => PROJECTILES[k].by)).size === 3);
 
 // One projectile flies level into an elite (or whatever is there).
-function shoot(kind, prepare, steps = 30, layout = []) {
+function shoot(kind, prepare, steps = 75, layout = []) {
   const s = sandbox(layout);
   prepare(s);
-  spawnProjectile(s, kind, s.mech.x + 60, s.grid.groundY - 45, 0);
+  spawnProjectile(s, kind, s.mech.x + (kind === 'canister' ? 160 : 60), s.grid.groundY - 45, 0);
   return { s, events: run(s, steps, () => s.enemies.forEach(e => { e.cooldown = 99; })) };
 }
 const elite = s => spawnElite(s, s.mech.x + 200);
@@ -48,12 +48,12 @@ for (const kind in PROJECTILES) {
   run(s, 40);
   s.input.ammoPressed = true;
   run(s, 1);
-  check('the gun switches to plasma', s.mech.round === 'plasma' && !s.input.ammoPressed);
+  check('the gun switches to plasma', s.mech.slots.leftArm.round === 'plasma' && !s.input.ammoPressed);
   s.input.fireLPressed = true;
   const shot = run(s, 20).find(e => e.type === 'SHOT');
   check('and fires it', shot && shot.kind === 'plasma');
   s.input.ammoPressed = true; run(s, 1);
-  check('and back to shells', s.mech.round === 'shell');
+  check('and back to shells', s.mech.slots.leftArm.round === 'shell');
   const t = sandbox(); run(t, 40); t.input.fireL = true; t.input.ammoPressed = true; const shots = run(t, 180);
   check('plasma reloads at its own pace', Math.abs(count(shots, 'SHOT') - Math.ceil(3 / PROJECTILES.plasma.reload)) <= 1);
 }

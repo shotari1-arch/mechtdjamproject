@@ -5,8 +5,9 @@ import { emit } from './events.js';
 import { PI } from './math.js';
 import { airborne, muzzle, operational } from './status.js';
 
-// The arm must be on target: not mid-turn and the aim blended in.
-export const armReady = body => body.drive.cannonCd <= 0 && operational(body) && Math.abs(body.turn) >= .75 && body.drive.aimWeight >= .8;
+// The arms must be on target: not mid-turn and the aim blended in. armReady: the left one has also recovered from its last use.
+export const armUp = body => operational(body) && Math.abs(body.turn) >= .75 && body.drive.aimWeight >= .8;
+export const armReady = body => body.drive.cannonCd <= 0 && armUp(body);
 
 // round: key of PROJECTILES. interval [s] to the next shot, spread [rad], kick: of the arm.
 export function fireCannon(body, round = 'shell', { interval = PROJECTILES[round].reload, spread = 0, kick = 9 } = {}) {

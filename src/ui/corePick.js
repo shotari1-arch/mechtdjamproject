@@ -9,9 +9,9 @@ export function createCorePick(onPick) {
   const box = make('div', '', root, 'cores');
   make('h1', 'Choose a Core', box);
   const grid = make('div', '', box, 'core-grid'), cards = ids.map((id, i) => {
-    const { name, weapon, passive, active, auto } = CORES[id], b = make('button', '', grid), title = make('strong', '', b);
+    const { name, weapon, second, passive, active, auto } = CORES[id], b = make('button', '', grid), title = make('strong', '', b);
     make('kbd', String(i + 1), title); title.append(name);
-    for (const [label, text] of [['Left arm', partById(weapon).name], ['Passive', passive.text], [active.name, active.text], [auto.name, auto.text]]) { const p = make('p', '', b); make('b', label, p); p.append(' ' + text); }
+    for (const [label, text] of [['Left arm', partById(weapon).name], ['Right arm', partById(second).name], ['Passive', passive.text], [active.name, active.text], [auto.name, auto.text]]) { const p = make('p', '', b); make('b', label, p); p.append(' ' + text); }
     b.addEventListener('click', () => choose(id));
     return b;
   });

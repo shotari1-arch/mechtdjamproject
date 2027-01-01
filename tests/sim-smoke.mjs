@@ -133,6 +133,7 @@ await import('./mass.test.mjs');
 await import('./flight.test.mjs');
 await import('./dash.test.mjs');
 await import('./weapons.test.mjs');
+await import('./arsenal.test.mjs');
 await import('./world.test.mjs');
 await import('./effects.test.mjs');
 await import('./director.test.mjs');

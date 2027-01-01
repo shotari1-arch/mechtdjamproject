@@ -4,7 +4,9 @@
 // power: damage before the multipliers of WEAPON_EFFECT. blast: its radius. force: push on debris.
 // pierce: share of a hit on a part of an elite that reaches its chest as well. burn: damage over time on whoever it hits directly.
 // harm: what it takes from the shield of a mech part; only the shots of enemies have it.
-// visual: effect = the explosion in render/fx/impacts.js; light: 1 fire, 6 ice blue.
+// through: it hits everyone within `width` once and flies on. shove: [px/s] on whoever it hits. leaves: a fire where it lands.
+// visual: effect = the explosion in render/fx/impacts.js; light: 1 fire, 6 ice blue; shape: a picture in render/scene/shots.js
+// instead of rays.
 export const PROJECTILES = {
   shell: {
     name: 'Shell', by: 'shell', momentum: 11500, reload: 1.05, launchSpeed: 2500, drop: 160,
@@ -33,10 +35,36 @@ export const PROJECTILES = {
     power: 118, blast: 22, force: 90, pierce: 0, burn: null,
     visual: { effect: 'small', light: 1, glow: 70, pool: 44, flash: 70, rays: [[46, 20, 1, '#c64f21'], [26, 0, 2, '#f2be4c'], [7, 0, 2, '#fffaeb']] },
   },
-  burst: {
-    name: 'Burst', by: 'shell', momentum: 420, reload: 0.085, launchSpeed: 2700, drop: 90, life: 0.9,
-    power: 26, blast: 16, force: 60, pierce: 0, burn: null,
-    visual: { effect: 'small', light: 1, glow: 44, pool: 30, flash: 44, rays: [[26, 8, 1, '#e68f35'], [8, 0, 2, '#fffaeb']] },
+  tracer: {
+    name: 'Tracer', by: 'bullet', momentum: 90, reload: 0.05, launchSpeed: 3000, drop: 60, life: 0.55,
+    power: 17, blast: 12, force: 40, pierce: 0, burn: null,
+    visual: { effect: 'small', light: 1, glow: 60, pool: 34, flash: 78, rays: [[104, 20, 1, '#e46b26'], [70, 8, 3, '#f2be4c'], [40, 0, 1, '#fffaeb'], [8, -4, 3, '#fffaeb']] },
+  },
+  feather: {
+    name: 'Feather Blade', by: 'claw', momentum: 260, launchSpeed: 1500, drop: 0, life: 0.5,
+    power: 74, blast: 14, force: 60, pierce: 0, burn: null,
+    visual: { effect: 'slash', light: 6, glow: 60, pool: 30, flash: 0, shape: 'feather' },
+  },
+  vortex: { // a ring of air: it goes through a crowd and sweeps it along
+    name: 'Vortex', by: 'crush', momentum: 5600, reload: 0.55, launchSpeed: 760, drop: 0, life: 0.95, through: true, width: 30, shove: 330,
+    power: 112, blast: 46, force: 260, pierce: 0, burn: null,
+    visual: { effect: 'gust', light: 6, glow: 90, pool: 60, flash: 60, shape: 'vortex' },
+  },
+  canister: {
+    name: 'Fuel Canister', by: 'incendiary', momentum: 1900, launchSpeed: 600, drop: 1500, life: 4,
+    power: 74, blast: 62, force: 120, pierce: 0, burn: { time: 3, dps: 11 },
+    leaves: { look: 'fire', radius: 38, life: 4.5, damage: 4, by: 'incendiary', burn: { time: 2, dps: 9 } },
+    visual: { effect: 'blast', light: 1, glow: 70, pool: 44, flash: 60, smoke: true, shape: 'canister' },
+  },
+  javelin: {
+    name: 'Javelin', by: 'claw', momentum: 2100, launchSpeed: 2100, drop: 30, life: 0.7, through: true, width: 8, shove: 90,
+    power: 150, blast: 18, force: 120, pierce: 0, burn: null,
+    visual: { effect: 'slash', light: 6, glow: 80, pool: 44, flash: 40, shape: 'javelin' },
+  },
+  pellet: { // gone after a few steps
+    name: 'Pellet', by: 'bullet', momentum: 1250, launchSpeed: 2300, drop: 0, life: 0.13,
+    power: 44, blast: 12, force: 90, pierce: 0, burn: null,
+    visual: { effect: 'small', light: 1, glow: 60, pool: 40, flash: 54, rays: [[26, 6, 2, '#e46b26'], [10, 0, 2, '#fffaeb']] },
   },
   flame: {
     name: 'Flame', by: 'incendiary', momentum: 60, reload: 0.06, launchSpeed: 820, drop: -40, life: 0.34,

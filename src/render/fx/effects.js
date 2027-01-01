@@ -12,7 +12,8 @@ import { Clouds, DUST, FIRE, PLASMA, SMOKE } from './clouds.js';
 import { breakFodder, crumble, hitFodder, killFodder, stepFodder } from './fodderDamage.js';
 import { ageGibs, shatter } from './gibs.js';
 import { ICE, IMPACTS, flash, spark } from './impacts.js';
-import { breakSlot, createFigure, hitSlot, muzzleOf, remountFigure, stepFigure } from './mechDamage.js';
+import { launchLook, stepBeamLook, vortexLook } from './launches.js';
+import { breakSlot, createFigure, hitSlot, muzzleOf, remountFigure, stepFigure, workArm } from './mechDamage.js';
 import { Particles } from './particles.js';
 import { SKILL_EVENTS, stepSkills } from './skills.js';
 import { stepPieces } from './pieces.js';
@@ -73,7 +74,9 @@ function cellDust(fx, x, y, power) {
 const HANDLERS = {
   ...SKILL_EVENTS,
   SHOT(fx, e, x, y) {
-    if (e.arm) [x, y] = muzzleOf(fx.figure, x, y);
+    if (e.arm != null) [x, y] = muzzleOf(fx.figure, x, y, e.arm);
+    workArm(fx.figure, e);
+    if (launchLook(fx, e, x, y)) return;
     const c = Math.cos(e.angle), s = Math.sin(e.angle), { by, guided, visual } = PROJECTILES[e.kind], cold = isCold(by);
     if (visual.flash) flash(fx, x, y, visual.flash, visual.light === ICE ? ICE : 1);
     if (guided || visual.burns) return;
@@ -82,6 +85,7 @@ const HANDLERS = {
     if (cold) { for (let i = 0; i < 5; i++) fx.clouds.add(PLASMA, x, y, c * (60 + i * 90), s * (60 + i * 90), 6 - i * 0.8, 20, 0.22, 0.9); return; }
     for (let i = 0; i < 6; i++) fx.clouds.add(SMOKE, x, y, c * (80 + i * 60), s * (80 + i * 60) - 10, 7 + i, 50, 0.6, 0.4);
   },
+  BEAM(fx, e, x, y) { workArm(fx.figure, e); flash(fx, x, y, 130, ICE); fx.particles.add({ kind: 'ring', x, y, r: 90, grow: -300, life: 0.26, cold: true }); fx.shake.add(0.2); },
   BLAST(fx, e, x, y) { const p = PROJECTILES[e.kind]; fx.rubble.blast(x, y, p.blast, p.force); IMPACTS[p.visual.effect](fx, x, y, e.vx, e.vy, p.blast); },
   EXPLOSION(fx, e, x, y) { const R = BLAST.radius / UNIT; fx.rubble.blast(x, y, R, PROJECTILES.shell.force); IMPACTS.shell(fx, x, y, 0, 1, R); },
   CELL_BREAK(fx, e, x, y) {
@@ -179,10 +183,11 @@ function step(fx, state, h) {
   fx.time += h;
   fx.clouds.step(h, WIND); fx.particles.step(h); fx.shake.step(h); fx.rubble.update(h);
   trail(fx, state);
-  stepSkills(fx, state, h);
+  stepSkills(fx, state, h); stepBeamLook(fx, state);
   for (const p of state.projectiles) {
     const visual = p.active && PROJECTILES[p.kind].visual;
     if (visual && visual.effect === 'plasma' && fx.clouds.rng() < 0.5) fx.clouds.add(PLASMA, unitX(p.x), unitY(p.y), (fx.clouds.rng() - 0.5) * 40, (fx.clouds.rng() - 0.5) * 40, 5, -8, 0.3, 0.9);
+    if (visual && visual.shape === 'vortex') vortexLook(fx, p);
     if (visual && visual.smoke && ((p.t * 60 | 0) & 1) === 0) fx.clouds.add(SMOKE, unitX(p.x - p.vx * 0.016), unitY(p.y - p.vy * 0.016), 0, 0, 4, 17, 0.75, 0.34);
   }
   for (const b of fx.flashes) b.t += h;
@@ -208,7 +213,7 @@ function step(fx, state, h) {
 }
 
 export function updateEffects(fx, state, events, dt) {
-  if (fx.figure.frame !== state.mech.frame || fx.figure.leftArm !== state.mech.leftArm) remountFigure(fx, state);
+  if (fx.figure.frame !== state.mech.frame || fx.figure.leftArm !== state.mech.leftArm || fx.figure.rightArm !== state.mech.rightArm) remountFigure(fx, state);
   for (const e of events) effectEvent(fx, e, state);
   for (fx.rest += dt; fx.rest >= STEP - 1e-9; fx.rest -= STEP) step(fx, state, STEP);
 }

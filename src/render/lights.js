@@ -19,6 +19,8 @@ export function collectLights(state, fx, city, lamps, paint, x0, x1) {
     const { light, glow, pool } = PROJECTILES[p.kind].visual;
     if (p.active) L.push({ x: pxX(p.x), y: pxY(p.y), z: 20, r: glow, power: 0.6, kind: light, pool });
   }
+  const { beam } = state.mech;
+  if (beam) for (const u of [0, 0.35, 0.7, 1]) { const x = pxX(beam.x0 + (beam.x1 - beam.x0) * u); if (seen(x, 130)) L.push({ x, y: pxY(beam.y0 + (beam.y1 - beam.y0) * u), z: 26, r: 120, power: 0.6, kind: 6, pool: 100 }); }
   for (const o of fx.fires) {
     const x = o.x * SCALE, f = 0.85 + 0.15 * noise(fx.time * 12 | 0, o.x);
     if (seen(x, 130)) L.push({ x, y: o.y * SCALE - 14, z: 12, r: 120 * o.k, power: 1.4 * f, kind: 1, pool: 100 * o.k * f });

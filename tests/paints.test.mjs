@@ -33,3 +33,10 @@ for (const build in FRAMES) check(`every group of the ${build} build belongs to 
     check(`the paint of ${part} is drawn on it and on nothing else`, Object.values(mixed).every(p => p.ramps === paintRamps(PAINTED[part].groups.includes(p.group) ? 'olive' : DEFAULT_PAINTS.chest)));
   }
 }
+{ // light kinds run from 0 (none) to 6 (ice blue, see render/lights.js): a kind without colors would paint black holes into the armor
+  const { buildRamps, MATERIALS, STEPS } = await import('../src/render/pixel/materials.js');
+  for (const id in PAINTS) {
+    const r = buildRamps(PAINTS[id]), size = MATERIALS * STEPS;
+    check(`${id}: every kind of light has its colors`, r.length === 7 * size && r.every(c => c >>> 24 === 255));
+  }
+}
