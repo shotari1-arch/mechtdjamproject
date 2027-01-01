@@ -1,6 +1,6 @@
 // render/renderer.js - camera (shake, clash zoom), draw layers, the 3 act palettes, debris decals.
 // Only reads state and drains state.events. Canvas draws the battlefield, effects and HP bars above objects.
-import { CELL, MAT_EXPLOSIVE, cellTopY } from '../sim/buildings.js';
+import { CELL, MAT_EXPLOSIVE, cellTopY, surfaceBelow } from '../sim/buildings.js';
 import { SANDBOX } from '../data/waves.js';
 import { createRig, drawMech } from './mechRig.js';
 import { createVfx, handleVfxEvent, updateVfx, drawVfx } from './vfx.js';
@@ -72,17 +72,6 @@ export function createRenderer(canvas) {
     };
   }
   const lastCam = { x: SANDBOX.mechStartX, y: SANDBOX.groundY - 320, zoom: 1 };
-
-  function groundAt(state, x) {
-    const grid = state.grid;
-    if (!grid) return SANDBOX.groundY;
-    const col = Math.floor(x / CELL);
-    if (col < 0 || col >= grid.cols) return grid.groundY;
-    for (let r = grid.rows - 1; r >= 0; r--) {
-      if (grid.mat[r * grid.cols + col] > 0) return cellTopY(grid, r);
-    }
-    return grid.groundY;
-  }
 
   function updateCamera(state, events, rdt) {
     const cam = state.camera;
@@ -271,7 +260,7 @@ export function createRenderer(canvas) {
       if (e.kind === 'fodder') drawFodder(ctx, state, e);
       else drawElite(ctx, state, e);
     }
-    drawMech(ctx, rig, state, events, rdt, (x) => groundAt(state, x));
+    drawMech(ctx, rig, state, events, rdt, (x, y) => surfaceBelow(state.grid, x, y));
     drawMechPips(state);
     // Projectiles as short glowing tracers.
     for (const p of state.projectiles) {

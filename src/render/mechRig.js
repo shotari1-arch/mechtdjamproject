@@ -36,7 +36,7 @@ function limb(ctx, ax, ay, bx, by, cx, cy, color, width) {
   ctx.stroke();
 }
 
-// drawMech(ctx, rig, state, events, dt, groundAt) - groundAt(x) returns the surface Y at world x.
+// drawMech(ctx, rig, state, events, dt, groundAt) - groundAt(x, y): first surface Y under x, from y down.
 export function drawMech(ctx, rig, state, events, dt, groundAt) {
   const mech = state.mech;
   if (!mech) return;

@@ -65,6 +65,19 @@ export function cellBottomY(grid, row) { return grid.groundY - row * CELL; }
 export function colAtX(x) { return Math.floor(x / CELL); }
 export function rowAtY(grid, y) { return Math.floor((grid.groundY - y) / CELL); }
 
+
+// Y of the first surface at world x, searching down from height y (a body's feet).
+export function surfaceBelow(grid, x, y) {
+  const col = colAtX(x);
+  for (let r = Math.min(grid.rows - 1, rowAtY(grid, y)); r >= 0; r--) {
+    if (isSolid(grid, col, r)) {
+      const top = cellTopY(grid, r);
+      if (top >= y) return top;
+    }
+  }
+  return grid.groundY;
+}
+
 // --- Support: Dijkstra over solid cells (edge weights are only 0, 1, 2). ---
 const heapIdx = [];
 const heapCost = [];

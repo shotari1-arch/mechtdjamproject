@@ -8,6 +8,7 @@ const LIFT = 12;           // swing height, px
 const STAND = [-12, 12];   // standing foot offsets from the hip, px
 const RESTEP = 14;         // a standing foot steps again once it is this far off, px
 const RESTEP_TIME = 0.2;
+const LEDGE = 24;          // a surface further below the soles is a drop, not a foothold
 const WALK_ON = 45, WALK_OFF = 25; // smoothed speed thresholds, px/s
 
 export function createGait() {
@@ -39,14 +40,14 @@ function target(mode, i, mech, speed, groundAt, out) {
     out.y = mech.y - (i ? 16 : 8);
   } else if (mode === 'skid') { // both soles down, trailing the dash
     out.x = mech.x + (i ? 18 : -18) - Math.sign(mech.vx) * 8;
-    out.y = groundAt(out.x);
+    out.y = foothold(mech, out.x, groundAt);
   } else {
     const limp = mech.slots.legs.broken && i === 1;
     const stride = mech.slots.legs.part.stats.strideLength;
     cycle((mech.gaitPhase + i * 0.5) % 1, stride, pose);
     // Limp: the right foot lands at half the distance and barely leaves the ground.
     out.x = mech.x + pose.dx - (limp ? Math.max(-1, Math.min(1, speed / 60)) * DUTY * stride / 4 : 0);
-    out.y = groundAt(out.x) - pose.lift * LIFT * (limp ? 0.4 : 1);
+    out.y = foothold(mech, out.x, groundAt) - pose.lift * LIFT * (limp ? 0.4 : 1);
   }
 }
 const goal = { x: 0, y: 0 };
@@ -55,7 +56,7 @@ function updateStanding(gait, mech, dt, groundAt) {
   for (let i = 0; i < 2; i++) {
     const foot = gait.feet[i], other = gait.feet[1 - i];
     const x = mech.x + STAND[i];
-    const astray = Math.abs(foot.x - x) > RESTEP || foot.y < groundAt(foot.x) - 0.5;
+    const astray = Math.abs(foot.x - x) > RESTEP || foot.y < foothold(mech, foot.x, groundAt) - 0.5;
     if (foot.stepT >= 1 && other.stepT >= 1 && astray) {
       foot.stepT = 0; foot.fromX = foot.x; foot.fromY = foot.y;
     }
@@ -63,14 +64,20 @@ function updateStanding(gait, mech, dt, groundAt) {
       foot.stepT = Math.min(1, foot.stepT + dt / RESTEP_TIME);
       const t = foot.stepT;
       foot.x = foot.fromX + (x - foot.fromX) * t;
-      foot.y = foot.fromY + (groundAt(x) - foot.fromY) * t - Math.sin(t * Math.PI) * LIFT * 0.5;
-    } else if (foot.y >= groundAt(foot.x) - 0.5) {
-      foot.y = groundAt(foot.x);
+      foot.y = foot.fromY + (foothold(mech, x, groundAt) - foot.fromY) * t - Math.sin(t * Math.PI) * LIFT * 0.5;
+    } else if (foot.y >= foothold(mech, foot.x, groundAt) - 0.5) {
+      foot.y = foothold(mech, foot.x, groundAt);
     }
   }
 }
 
-// groundAt(x) returns the surface Y under world x.
+// Foothold for a grounded mech: past a ledge the foot stays level with the soles.
+function foothold(mech, x, groundAt) {
+  const y = groundAt(x, mech.y);
+  return y - mech.y > LEDGE ? mech.y : y;
+}
+
+// groundAt(x, y) returns the first surface Y under world x, searching down from y.
 export function updateGait(gait, mech, dt, groundAt) {
   gait.speed += (mech.vx - gait.speed) * (1 - Math.exp(-10 * dt));
   const mode = pickMode(gait, mech);
