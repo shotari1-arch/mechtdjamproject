@@ -65,8 +65,8 @@ function cuts(fx, state, h) {
   const { mech } = state, s = mech.swing;
   for (const c of fx.cuts) c.t += h;
   fx.cuts = fx.cuts.filter(c => c.t < trail.time);
-  if (!s || !s.live || s.t / s.weapon.time < s.weapon.from * 0.8 || s.t / s.weapon.time > s.weapon.to + 0.1) return;
-  const b = bladeOf(state, mech, s.weapon.reach), inner = s.weapon.arc ? 0.35 : 0.8;
+  if (!s || !s.live || s.t / s.weapon.time < s.weapon.from * 0.8 || s.t / s.weapon.time > s.weapon.to) return;
+  const b = bladeOf(state, mech, s.weapon.reach), inner = s.weapon.arc ? 0.2 : 0.5; // it starts on the blade and goes on to where the blow still reaches
   fx.cuts.push({ swing: s, t: 0, hot: s.edge > 1 || mech.gear.ready, x0: unitX(b.x0 + (b.x1 - b.x0) * inner), y0: unitY(b.y0 + (b.y1 - b.y0) * inner), x1: unitX(b.x1), y1: unitY(b.y1) });
 }
 // Boosts and a readied riposte show on the mech and on elites.

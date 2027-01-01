@@ -58,7 +58,7 @@ export function drawCuts(g, cuts, { time, cut, riposte }) {
   for (let i = 1; i < cuts.length; i++) {
     const a = cuts[i - 1], b = cuts[i], k = 1 - b.t / time, colors = b.hot ? riposte : cut;
     if (a.swing !== b.swing) continue;
-    for (const [near, far, c] of [[0.4, 0.75, colors[2]], [0.7, 0.93, colors[1]], [0.9, 1, colors[0]]]) {
+    for (const [near, far, c] of [[0.1, 0.8, colors[2]], [0.55, 0.94, colors[1]], [0.88, 1, colors[0]]]) {
       const inner = lerp(far, near, k), at = (q, u) => [lerp(q.x0, q.x1, u) * SCALE, lerp(q.y0, q.y1, u) * SCALE], p = [at(a, inner), at(a, far), at(b, far), at(b, inner)].map(([x, y]) => [R(x), R(y)]);
       const n = Math.max(1, Math.ceil(Math.hypot(p[2][0] - p[1][0], p[2][1] - p[1][1]) / 1.5));
       for (let j = 0; j <= n; j++) line(g, lerp(p[0][0], p[3][0], j / n), lerp(p[0][1], p[3][1], j / n), lerp(p[1][0], p[2][0], j / n), lerp(p[1][1], p[2][1], j / n), 2, css(c));

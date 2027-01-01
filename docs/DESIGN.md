@@ -23,45 +23,80 @@ finds no way into a mech without a neural link. The hangar you defend is the las
 2. GARAGE - spend scrap: swap/upgrade mech parts, upgrade the 3 hangar slots, repair hangar HP.
    After a won wave you also pick 1 of 3 offered parts (elites drop parts directly during combat).
 3. COMBAT - one wave in the street in front of the hangar: side-view arena, buildings as destructible cover.
-4. Repeat for 12 waves; wave 12 ends with the boss. Win: boss dead. Lose: hangar HP or mech torso at 0.
+4. Repeat for 12 waves; wave 12 ends with the boss. Win: boss dead. Lose: hangar HP or mech chest destroyed.
 
 Target full-run length: 34-38 minutes (waves scale from ~1.5 min to ~4 min).
 
 ## 4. Controls (decided)
 
 - A / D: walk. W, arrow up or Space: jump, then climb on the thrusters while held. S: drop faster. Mouse: aim.
-- Left mouse (J): arm cannon. Right mouse (K): a salvo of guided rockets. A short press is buffered for 0.15 s.
+- Left mouse (J): the weapon of the left arm. Right mouse (K): a salvo of guided rockets. A short press is buffered for 0.15 s.
+- V or the middle mouse button: the active skill of the Core (head).
 - X: loads the arm cannon with shells or plasma (see Projectiles in section 5).
-- Shift, F or a side mouse button: dash in the movement direction, or in the facing direction when no movement key is held (clash window tool, booster-dependent).
+- Shift, F or a side mouse button: dash in the movement direction, or in the facing direction when no movement key is held (clash window tool, needs a leg).
 - E or Q in the air: hover at the current altitude (W, S or E again ends it). Climbing, hovering and dashing
   share one energy bar; an empty bar overheats the thrusters.
-- C: parts workshop (pauses the game). 1 / 2 / 3: light, medium and heavy build. Z: picture scale. T: auto aim.
+- Before the run: 1-7 or a click chooses the Core.
+- C: parts workshop (pauses the game), with the left arm, the paint of every part and another Core (a new run). 1 / 2 / 3: light, medium and heavy build. Z: picture scale. T: auto aim.
   B: skeleton. R: restart. H: hide the help bar. On touch screens a tap aims and fires; the other orders have buttons.
 - The mech can stand on rooftops. Hard landings damage the cells underneath.
 
-## 5. The mech - 5 slots, loss of function
+## 5. The mech - its parts, loss of function
 
-The player chooses a class - light, medium or heavy - and the weapons.
+Decision of the owner: the parts, the Cores and the skills below. Elites use the same full set of parts and the same rules.
 
-Slots: leftArm, rightArm, legs, torso, booster. Every slot has an energy shield: its HP. While the shield holds, hits
-only light it up and the part stays clean. The hit that breaks it is the first to reach the part: it triggers the
-effect of its kind of damage (table below) and the slot is broken:
+The player chooses a class - light, medium or heavy -, a Core and the paint of the parts.
 
-- broken arm: that weapon cannot fire (right arm: the gun drops off; left arm: the forearm and the rocket pod)
-- broken legs: 35% speed, no jump, the rig limps
-- broken booster: no flight/hover, no dash
-- broken torso: defeat, the mech goes down as a wreck
+| Part | What it gives | When it is lost |
+| --- | --- | --- |
+| Left arm | the weapon on the left mouse button | that weapon is gone, nothing else |
+| Right arm | the weapon on the right mouse button | that weapon is gone, nothing else |
+| Left leg, right leg | each half of the energy for dashes and half of the walking speed | half of both; the energy in the bar is cut to the new maximum. Without both legs: no walking, no jump, no dash |
+| Head | the active skill, on its own key (V) | no active skill |
+| Chest | the automatic skill; it also protects the Core | the mech is destroyed |
 
-The body is an articulated rig in `src/sim/body/`: planted feet, a gait that depends on speed, two-bone legs
+The Core sits in the chest. It is not a part: it has no armor, no hit zone, and nothing can target it. The thrusters ride on
+the chest without armor of their own.
+
+Every part has a shield in front of its armor. While the shield holds, a hit sends a wave over it and the part stays clean.
+The hit that breaks it bursts the shield; from then on hits reach the armor and leave marks. At zero armor the part comes
+off with the effect of the last kind of damage (table below) and lies on the street. What a broken shield let through is
+lost: one hit never takes a fresh part off a mech, except for a clash.The body is an articulated rig in `src/sim/body/`: planted feet, a gait that depends on speed, two-bone legs
 and arms, recoil, and compression on landing. Every mass-dependent number (walking speed, turning, dash, landing
 force, servo speed) comes from the build in `src/data/kits.js`; `src/data/rig.js` holds the gait and the poses.
 
 Anti-death-spiral: after a won wave, destroyed parts are repaired in the hangar for free. Scrap is spent
 only on new parts, base upgrades and hangar HP - never on basic part repairs.
 
-Parts: 15-16 total (data in `src/data/parts.js`). Arm weapons fit both arm slots.
+### Cores
+
+The Core is the identity of the mech: a passive, the weapon of the left arm, an active skill (head) and an automatic skill
+(chest). All of it is data (`src/data/cores.js`): a passive and an automatic skill are rules, an event of the fight and an
+effect. A new Core that uses known triggers and effects needs no code. An automatic skill fires on its event, never because
+time has passed.
+
+| Core | Left arm | Passive | Active | Automatic, and its trigger |
+| --- | --- | --- | --- | --- |
+| Duelist | saber | three blade hits in a row ready a riposte: the next hit is stronger, and so is a clash | a lunge with a cut | the shield of any part breaks: a pulse throws close enemies back |
+| Gunslinger | revolver | a kill or three hits on one part: faster fire and reload for 3.5 s | the whole chamber at the target | a part is lost: one shot at the nearest enemy |
+| Turbine | rotary cannon | movement and kills charge the energy faster | overdrive: faster fire and energy for 4.5 s | the shield of a leg breaks: a burst of speed for 2 s |
+| Incendiary | flamer | enemies on fire burn on, and dying they can light their neighbors | a fuel burst all around | the shield of the chest breaks: a burning trail for 4 s |
+| Grasshopper | pike | cheaper dashes, a kill makes the next one ready | a long leap in the direction of movement | a hit of 22 damage or more on a leg: a hop away |
+| Drone Carrier | drone pod | two more drones, and each inherits part of the damage of the arms | all drones on one target | a drone is destroyed: a replacement after 1.5 s |
+| Jump | jet gauntlets | a dash leaves a wake that hurts | a second dash in the air, the landing strikes the ground | a landing at 260 units per second or faster: a shock wave |
+
+- The rule of the spare drone: it costs 20 energy when the drone is lost. Without that energy there is no replacement.
+- Skills that move the mech (lunge, leap, hop, slam) need at least one leg.
+- The right arm keeps the rocket launcher for every Core. The arm cannon can replace the weapon of the Core in the workshop.
+
+### Paint
+
+The left arm, the right arm, the head, the chest and the legs each take one of the paints in `src/data/paints.js`; there is
+no free choice of color. The default is the blue and white paint on every part. Enemies keep their colors.
+
+Parts: data in `src/data/parts.js`.
 Corruptions: deterministic modifiers attached to parts dropped by elites - a fixed bonus with a fixed
-price (e.g. +40% damage, the torso takes 4 damage per shot). Never random malfunctions.
+price (e.g. +40% damage, the chest takes 4 damage per shot). Never random malfunctions.
 
 ### Projectiles
 
@@ -73,11 +108,13 @@ Flight and impact only read this table; every hit event carries the kind, the di
 | Shell (arm cannon) | shell | heavy and slow to reload, a wide blast: walls and crowds |
 | Rocket (launcher) | blast | a guided salvo of six, can clash |
 | Plasma (arm cannon) | plasma | ignores 40% of an elite's armor and burns for 2.5 s; hardly any blast |
+| Round (revolver, rotary cannon) | shell | light and fast, hardly any blast; the burst round of the rotary cannon is weaker |
+| Flame (flamer) | incendiary | short range, sets on fire |
+| Dart (drones) | bullet | light |
 | Slug (gunner's arm) | shell | slow enough to step aside, takes 17 from a shield |
 | Bolt (gunner's coil) | plasma | slower still, takes 14 |
 
-A hostile projectile hits the part of the mech it reaches: legs, an arm, the torso, or the booster when it comes from
-behind. A broken part no longer stops it, the torso takes the hit. It flies through the horde and stops at walls, so
+A hostile projectile hits the part of the mech it reaches. A lost part no longer stops it, the chest takes the hit. It flies through the horde and stops at walls, so
 buildings are cover until they fall.
 
 ### Kinds of damage
@@ -91,14 +128,16 @@ an elite comes apart when it dies. Fodder dies by the break of its torso; what i
 | Blast | rockets, explosive cells | soot, embers and cracks, also on the neighbors | shattered, nothing stays on the joint | eight charred pieces in all directions |
 | Plasma | cannon, gunners | a molten hole with runs of metal, glows blue and cools to black | a band melts out of the part | an elite dissolves from the top down, fodder halfway: the rest is its wreck |
 | Crush | mauls, rubble, flights into walls | a dent that bends the outline | snaps at the dent | three pieces |
-| Claws | fodder | parallel gashes | a ragged tear | two pieces |
+| Fire | flamer, burning ground | blisters, soot and embers, licking upward | a molten band | burns and comes apart |
+| Claws | fodder, blades | parallel gashes | a ragged tear | two pieces |
 | Laser | range only | a cut that glows from white to red and stays black | wherever the beam has passed | two halves |
-| Bullets | range only | small black holes with a bright rim | a ragged tear | two pieces |
+| Bullets | drones | small black holes with a bright rim | a ragged tear | two pieces |
 
 - The damage of a part is a map in the part's own frame, so it turns with the limb and is lit like the rest.
-- A severed piece falls with everything it carries. The stump stays and sparks. Broken legs, booster and torso are only
-  marked, they still carry the mech; a broken torso costs the head, the arms and the launcher.
-- In the current build an elite has one shield around its whole body, its HP. Fodder has none: the first hit reaches the part.
+- A severed piece falls with everything it carries. The stump stays and sparks. This holds
+  for arms, legs and heads; a broken chest costs the whole mech.
+- Fodder has no shields: the first hit reaches the part.
+- The shield is drawn over smoke and explosions, so that the answer of the part stays visible.
 - A hit sends a wave over the shield (`src/render/pixel/shields.js`): blue while it is strong, orange below 35%.
 - Marks, pieces and shields are visual only. HP and loss of function stay in the simulation.
 
@@ -153,17 +192,17 @@ How a hit works (data: `parts` in `src/data/enemies.js`, logic: `src/sim/parts.j
 
 ### Elites
 
-A full set of parts, like the player's mech. Elites and bosses are the only enemies whose AI reacts to a lost part by
+The full set of parts of the player's mech, with the same rules: a shield and armor on every part, the same losses, and a
+Core with its skills (mauler: Duelist, gunner: Gunslinger; its special attack is the active skill, announced like the others). Elites and bosses are the only enemies whose AI reacts to a lost part by
 changing its behavior. They hunt the mech, climb and jump, and can be clashed (section 9). Three archetypes are planned.
-Their machine parts are loot and armor: each intact part lowers the weapon damage that gets through (`armor` in
-`src/data/enemies.js`), so a clash is the fast way to kill one. Falling rubble ignores the armor. Two are in the game;
+Two are in the game;
 they take turns, at most one of each at a time:
 
 - Mauler: walks up and strikes with its maul.
 - Gunner: the first reanimated frame with a weapon. It stays about 300 px away, backs off when the mech comes close, and
   fires its arm gun and its plasma coil in turn. For 0.8 s a line shows where it aims (red: shell, blue: plasma); for the
-  last 0.3 s the line is solid and no longer follows the mech. Each gun is a machine part: a clash that tears it off takes
-  that attack away, without both it strikes like a mauler. Behind a wall it waits 2 s, then shoots the wall down.
+  last 0.3 s the line is solid and no longer follows the mech. Each gun is an arm: without it that attack is
+  gone, without both it strikes like a mauler. Behind a wall it waits 2 s, then shoots the wall down.
 
 ### Wrecks
 
@@ -183,7 +222,7 @@ marks of anyone else.
 Fodder has its three parts and leaves wrecks. Simpler than the table above for now: it has no gun, so without legs it
 stays where it is, strikes only what it can reach and runs down within 5 s, so that it never holds a place in the horde
 for good; without arms it walks on and attacks nothing, it does not ram.
-Elites still have one pool of health, come apart without a wreck and keep their old colors. Nothing of the player's side
+Elites come apart without a wreck and keep their old colors. Nothing of the player's side
 leaves a wreck yet, but its count exists (`countWrecks` in `src/sim/wrecks.js`). The boss is a later phase.
 
 ## 9. Clash (the iconic mechanic)
@@ -191,7 +230,7 @@ leaves a wreck yet, but its count exists (`countWrecks` in `src/sim/wrecks.js`).
 An elite enters TELEGRAPH for 0.45 s (bright cross flash on its weapon, rising audio cue). If the
 player dashes at it or launches a canClash weapon close by inside the telegraph/early attack window
 (a fresh press; a held trigger does not count): hit-stop
-0.30 s, camera zoom 1.18 for 0.4 s, the elite loses 1 random machine part and is launched with heavy
+0.30 s, camera zoom 1.18 for 0.4 s, the elite loses 1 random part, never the chest and is launched with heavy
 knockback; if it hits a building within 0.6 s it destroys a 2x2 cell area, triggering a support
 recompute - the ceiling comes down on the horde. A clash with an elite that has no parts left finishes it
 at the end of the flight. No weapon-class tables: one mechanic, readable
@@ -210,8 +249,7 @@ and scaled up by a whole number. One building cell is a 32 px tile.
 
 - The mech is composed from 64 px part images that carry normals and materials instead of colors. Every frame
   they are turned with the skeleton, lit by the nearest lights, dithered to the palette and outlined with ink.
-- The player's mech is blue and white, with an angular silhouette. The current orange and white paint changes when the
-  variants of the classes are built.
+- The player's mech is blue and white by default, with an angular silhouette; each part can take another paint (section 5).
 - Enemies use the same lighting. They are round and triangular and move in jerks; fodder is red and black, elites and
   bosses are violet and black (section 8).
 - Wrecks are baked: drawn once, then only copied.
@@ -230,8 +268,7 @@ and scaled up by a whole number. One building cell is a 32 px tile.
 - Fodder: HP of its parts, the weapon it fires, what it does without both arms and legs, and whether the head is split
   off as a fourth part. Placeholders in the build: torso 30, arms 20, legs 20, so that one direct hit takes a part; no
   weapon; without legs it runs down by itself; the head belongs to the torso.
-- Elites: one shield around the body, as now, or one per part like the player's mech; how the machine parts and the armor
-  of the mauler and the gunner map to a full set of parts.
+- Block: which part it belongs to and what it costs.
 - How parts are rendered. The graphic style of the mechs is not settled, so two options are compared in playtests,
   the current one included:
   - (a) the current renderer, which draws the parts at runtime;
