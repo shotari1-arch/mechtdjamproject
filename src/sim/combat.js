@@ -3,13 +3,10 @@
 // hitStop 0.30, camera zoom 1.18 for 0.4 s, the elite loses 1 random machine part and takes
 // clashBonusKnockback; launchedTimer 0.6: hitting a building destroys a 2x2 cell area and fires recomputeSupport().
 import { ENEMIES } from '../data/enemies.js';
+import { CLASH } from '../data/tuning.js';
 import { damageCell, isSolid, colAtX, rowAtY } from './buildings.js';
 
 const POOL_SIZE = 160;
-const HITSTOP_TIME = 0.30;
-const CLASH_ZOOM_TIME = 0.4;
-const CLASH_DASH_RANGE = 135;
-const ATTACK_CLASH_WINDOW = 0.15; // early attack frames still count as clashable
 
 export function initProjectiles(state) {
   state.projectiles.length = 0;
@@ -41,15 +38,15 @@ function spawnProjectile(state, x, y, angle, weapon) {
 export function eliteInClashWindow(e) {
   if (e.kind !== 'elite') return false;
   if (e.state === 'telegraph') return true;
-  if (e.state === 'attack' && e.stateT < ATTACK_CLASH_WINDOW) return true;
+  if (e.state === 'attack' && e.stateT < CLASH.attackWindow) return true;
   return false;
 }
 
 // The clash itself (DESIGN.md section 9). dirX: launch direction (away from the mech).
 export function triggerClash(state, elite, dirX, knockback) {
   const d = ENEMIES.mauler;
-  state.hitStop = HITSTOP_TIME;
-  state.camera.zoomTimer = CLASH_ZOOM_TIME;
+  state.hitStop = CLASH.hitStop;
+  state.camera.zoomTimer = CLASH.zoomTime;
   const intact = elite.parts.filter(p => !p.broken);
   if (intact.length > 0) {
     const lost = intact[(Math.random() * intact.length) | 0];
@@ -59,9 +56,9 @@ export function triggerClash(state, elite, dirX, knockback) {
   }
   elite.state = 'launched';
   elite.stateT = 0;
-  elite.launchedTimer = 0.6;
-  elite.vx = dirX * (knockback || 640);
-  elite.vy = -430;
+  elite.launchedTimer = CLASH.launchTime;
+  elite.vx = dirX * (knockback || CLASH.defaultKnockback);
+  elite.vy = CLASH.launchVy;
   state.events.push({ type: 'CLASH', x: elite.x, y: elite.y - elite.h / 2 });
 }
 
@@ -135,8 +132,8 @@ function updateDashClash(state) {
   for (const e of state.enemies) {
     if (e.hp <= 0 || !eliteInClashWindow(e)) continue;
     const dx = e.x - mech.x, dy = (e.y - e.h / 2) - (mech.y - mech.h / 2);
-    if (dx * dx + dy * dy <= CLASH_DASH_RANGE * CLASH_DASH_RANGE) {
-      triggerClash(state, e, Math.sign(dx) || mech.facing, 680);
+    if (dx * dx + dy * dy <= CLASH.dashRange * CLASH.dashRange) {
+      triggerClash(state, e, Math.sign(dx) || mech.facing, CLASH.dashKnockback);
     }
   }
 }

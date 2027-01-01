@@ -5,16 +5,13 @@
 // then become ground decals only - no collision with settled debris.
 // Runs only when a cell drops to 0 HP.
 import { SANDBOX, SANDBOX_LAYOUT } from '../data/waves.js';
+import { BLAST } from '../data/tuning.js';
 
 export const CELL = 28;
 export const MAT_FRAME = 1;
 export const MAT_EXPLOSIVE = 2;
 export const CANTILEVER_LIMIT = 2;
 export const MAX_ROWS = 14;
-const BOOM_DELAY = 0.08;
-const BOOM_CELL_DAMAGE = 90;
-const BOOM_ENEMY_DAMAGE = 45;
-const BOOM_RADIUS = 56;
 
 export function debrisDamage(height) {
   return 35 + height * 6;
@@ -166,7 +163,7 @@ export function damageCell(state, col, row, dmg) {
   if (grid.hp[i] > 0) return false;
   const mat = grid.mat[i];
   grid.mat[i] = 0; grid.hp[i] = 0;
-  if (mat === MAT_EXPLOSIVE) state.pendingBooms.push({ col, row, t: BOOM_DELAY });
+  if (mat === MAT_EXPLOSIVE) state.pendingBooms.push({ col, row, t: BLAST.delay });
   state.events.push({ type: 'CELL_BREAK', x: cellLeftX(col) + CELL / 2, y: cellTopY(grid, row) + CELL / 2, mat });
   recomputeSupport(state);
   return true;
@@ -186,13 +183,13 @@ function detonate(state, col, row) {
   for (let dr = -1; dr <= 1; dr++) {
     for (let dc = -1; dc <= 1; dc++) {
       if (dc === 0 && dr === 0) continue;
-      if (isSolid(grid, col + dc, row + dr)) damageCell(state, col + dc, row + dr, BOOM_CELL_DAMAGE);
+      if (isSolid(grid, col + dc, row + dr)) damageCell(state, col + dc, row + dr, BLAST.cellDamage);
     }
   }
   for (const e of state.enemies) {
     if (e.hp <= 0) continue;
     const dx = e.x - cx, dy = (e.y - e.h / 2) - cy;
-    if (dx * dx + dy * dy <= BOOM_RADIUS * BOOM_RADIUS) e.hp -= BOOM_ENEMY_DAMAGE;
+    if (dx * dx + dy * dy <= BLAST.radius * BLAST.radius) e.hp -= BLAST.enemyDamage;
   }
 }
 
@@ -279,7 +276,7 @@ export function updateBuildings(state, dt) {
       if (d.mat === MAT_EXPLOSIVE) {
         // Explosive debris detonates where it lands (detonate() emits the event).
         const col = colAtX(d.x + CELL / 2), row = rowAtY(grid, restY - 1);
-        state.pendingBooms.push({ col, row: Math.max(0, row), t: 0.01 });
+        state.pendingBooms.push({ col, row: Math.max(0, row), t: BLAST.debrisDelay });
       } else {
         state.decals.push({ x: d.x, y: restY - 7, mat: d.mat, shade: ((colC * 31 + d.height * 17) % 5) / 5 });
         if (state.decals.length > 220) state.decals.shift();

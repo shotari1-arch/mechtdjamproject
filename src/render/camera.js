@@ -1,4 +1,5 @@
 // render/camera.js - camera follow, clash zoom and shake. Pure math: no Canvas.
+import { CLASH } from '../data/tuning.js';
 import { SANDBOX } from '../data/waves.js';
 
 const SHAKE = { CLASH: 15, MECH_DOWN: 12, EXPLOSION: 9, IMPACT: 8, COLLAPSE: 7, HEAVY_LAND: 5 };
@@ -10,7 +11,7 @@ export function updateCamera(cam, state, events, view, rdt) {
   const mech = state.mech;
   if (cam.zoomTimer > 0) {
     cam.zoomTimer -= rdt;
-    cam.zoomTarget = 1.18;
+    cam.zoomTarget = CLASH.zoom;
   } else {
     cam.zoomTarget = 1;
   }

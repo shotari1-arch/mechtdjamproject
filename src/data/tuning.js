@@ -1,0 +1,42 @@
+// data/tuning.js - design constants shared by every build: mass model, landings,
+// clash, explosions and the sandbox director. Pure data, no imports.
+
+// One mass number from the parts steers the walk, the dash, recoil and landings.
+export const MASS = {
+  lightBelow: 50, heavyAbove: 70,
+  gait: [[40, 1.05], [59, 0.86], [80, 0.60]],
+  dashCooldown: { lightMass: 40, heavyMass: 80, light: 0.63, heavy: 0.88 }, // seconds
+};
+
+export const MOVEMENT = {
+  fallCap: 1450,
+  fastFall: 1.9,           // gravity multiplier while S is held
+  hoverAccel: 2400,
+  brokenLegsSpeed: 0.35,
+  skidFactor: 1.35,        // above this multiple of the walk speed the feet slide
+  dashBuffer: 0.14,        // a dash pressed this long before it is possible still fires
+};
+
+export const LANDING = {
+  heavyVy: 760,
+  heavyCellDamage: 45,
+  lock: { light: 0.10, medium: 0.16, heavy: 0.22 }, // seconds without drive
+  bend: { light: 0.17, medium: 0.20, heavy: 0.24 }, // hip drop, fraction of mech height
+  fullBendVy: 1100,        // landing speed that uses the whole bend
+};
+
+export const CLASH = {
+  hitStop: 0.30,
+  zoom: 1.18, zoomTime: 0.4,
+  attackWindow: 0.15,      // early attack frames still count as clashable
+  dashRange: 135, dashKnockback: 680, defaultKnockback: 640,
+  launchVy: -430, launchTime: 0.6,
+  roofImpactVy: 320,       // slowest landing on a roof that counts as an impact
+};
+
+export const BLAST = { delay: 0.08, debrisDelay: 0.01, cellDamage: 90, enemyDamage: 45, radius: 56 };
+
+export const DIRECTOR = {
+  maxFodder: 15, fodderInterval: 1.5, initialFodder: 3, fodderSpacing: 55, spawnJitter: 60,
+  eliteInterval: 30, firstElite: 7,
+};

@@ -5,24 +5,13 @@
 // Pure logic: no Canvas, document or window. Imports only data/ and sim/.
 import { partById } from '../data/parts.js';
 import { SANDBOX } from '../data/waves.js';
+import { LANDING, MASS, MOVEMENT } from '../data/tuning.js';
 import { moveAndCollide, damageCell, colAtX } from './buildings.js';
 
 export const SLOT_KEYS = ['leftArm', 'rightArm', 'legs', 'torso', 'booster'];
-const HEAVY_LAND_VY = 760;
-const HEAVY_LAND_DAMAGE = 45;
-const SKID_FACTOR = 1.35; // above this multiple of the walk speed the feet slide
-const FALL_CAP = 1450;
-const DASH_BUFFER = 0.14; // a dash pressed this long before it is possible still fires
-
-// --- One mass number from the parts steers gait, dash, recoil and landing. ---
-// Tuned anchors: gait 1.05 / 0.86 / 0.60 strides/s and dash cooldown 0.63-0.88 s
-// for light / medium / heavy builds.
-const GAIT_ANCHORS = [[40, 1.05], [59, 0.86], [80, 0.60]];
-export const LAND_BEND = { light: 0.17, medium: 0.20, heavy: 0.24 }; // hip bend, fraction of H
-const LAND_LOCK = { light: 0.10, medium: 0.16, heavy: 0.22 };
 
 export function gaitHzForMass(mass) {
-  const a = GAIT_ANCHORS;
+  const a = MASS.gait;
   if (mass <= a[0][0]) return a[0][1];
   for (let i = 1; i < a.length; i++) {
     if (mass <= a[i][0]) {
@@ -33,11 +22,12 @@ export function gaitHzForMass(mass) {
   return a[a.length - 1][1];
 }
 export function massClassForMass(mass) {
-  return mass < 50 ? 'light' : mass <= 70 ? 'medium' : 'heavy';
+  return mass < MASS.lightBelow ? 'light' : mass <= MASS.heavyAbove ? 'medium' : 'heavy';
 }
 export function dashCooldownForMass(mass) {
-  const t = Math.min(1, Math.max(0, (mass - 40) / 40));
-  return 0.63 + t * 0.25; // 0.63 s light -> 0.88 s heavy
+  const c = MASS.dashCooldown;
+  const t = Math.min(1, Math.max(0, (mass - c.lightMass) / (c.heavyMass - c.lightMass)));
+  return c.light + t * (c.heavy - c.light);
 }
 
 function makeSlot(partId) {
@@ -137,7 +127,7 @@ export function updateMech(state, dt) {
 
   // Dash: Shift or Space, toward the aim direction, booster-dependent.
   // The dash vector is the aim vector, so a dash is also a quick turn.
-  if (input.dashPressed) mech.dashBuffer = DASH_BUFFER;
+  if (input.dashPressed) mech.dashBuffer = MOVEMENT.dashBuffer;
   if (mech.dashBuffer > 0 && !state.defeat && !booster.broken && !mech.overheated && mech.dashCd <= 0 && mech.energy >= boostStats.dashCost) {
     spendEnergy(state, mech, boostStats.dashCost);
     mech.dashBuffer = 0;
@@ -151,7 +141,7 @@ export function updateMech(state, dt) {
 
   if (mech.dashBuffer > 0) mech.dashBuffer -= dt;
 
-  const speedMul = legs.broken ? 0.35 : 1;
+  const speedMul = legs.broken ? MOVEMENT.brokenLegsSpeed : 1;
   if (mech.dashTimer > 0) {
     mech.dashTimer -= dt;
     mech.vx = mech.dashDirX * boostStats.dashSpeed;
@@ -166,13 +156,13 @@ export function updateMech(state, dt) {
       mech.grounded = false;
     }
     // Gravity, with S as fast-fall.
-    mech.vy += g * dt * (input.down && !mech.grounded ? 1.9 : 1);
-    if (mech.vy > FALL_CAP) mech.vy = FALL_CAP;
+    mech.vy += g * dt * (input.down && !mech.grounded ? MOVEMENT.fastFall : 1);
+    if (mech.vy > MOVEMENT.fallCap) mech.vy = MOVEMENT.fallCap;
     // Hover: hold W airborne with a working, non-overheated booster.
     // Note: this is an ascend control, not an altitude hold (see report notes).
     mech.boosting = false;
     if (input.up && !mech.grounded && !booster.broken && !mech.overheated && mech.energy > 0) {
-      mech.vy = approach(mech.vy, -boostStats.hoverVel, 2400 * dt);
+      mech.vy = approach(mech.vy, -boostStats.hoverVel, MOVEMENT.hoverAccel * dt);
       spendEnergy(state, mech, boostStats.hoverDrain * dt);
       mech.boosting = true;
     }
@@ -185,13 +175,13 @@ export function updateMech(state, dt) {
   if (res.grounded && !wasGrounded) {
     mech.landTimer = 0.28;
     state.events.push({ type: 'LAND', x: mech.x, y: mech.y, vy: res.landedVy });
-    if (res.landedVy > HEAVY_LAND_VY) {
-      mech.moveLock = LAND_LOCK[mech.massClass];
+    if (res.landedVy > LANDING.heavyVy) {
+      mech.moveLock = LANDING.lock[mech.massClass];
       state.events.push({ type: 'HEAVY_LAND', x: mech.x, y: mech.y, vy: res.landedVy });
       // Heavy landing damages the cells under the mech's feet (DESIGN.md section 4).
       if (res.groundRow >= 0) {
         const cL = colAtX(mech.x - mech.w / 2 + 1), cR = colAtX(mech.x + mech.w / 2 - 1);
-        for (let c = cL; c <= cR; c++) damageCell(state, c, res.groundRow, HEAVY_LAND_DAMAGE);
+        for (let c = cL; c <= cR; c++) damageCell(state, c, res.groundRow, LANDING.heavyCellDamage);
       }
     }
   }
@@ -199,7 +189,7 @@ export function updateMech(state, dt) {
   // Walk cycle: the phase (0..1) advances with the distance covered, signed by
   // direction. The left foot lands at phase 0, the right foot at phase 0.5.
   const walkSpeed = legStats.speed * speedMul;
-  mech.skidding = mech.grounded && Math.abs(mech.vx) > walkSpeed * SKID_FACTOR;
+  mech.skidding = mech.grounded && Math.abs(mech.vx) > walkSpeed * MOVEMENT.skidFactor;
   if (mech.grounded && !mech.skidding) {
     const before = Math.floor(mech.gaitPhase * 2);
     mech.gaitPhase = (mech.gaitPhase + (mech.x - fromX) / legStats.strideLength + 1) % 1;

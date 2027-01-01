@@ -3,7 +3,7 @@
 // Feet come from render/gait.js; landing: LAND events kick a damped spring under the hip.
 // Broken legs: lower hip and a limp (the right step is shortened by 50%). Parts are drawn from data (silhouette + color, no text labels).
 
-import { LAND_BEND } from '../sim/mech.js';
+import { LANDING } from '../data/tuning.js';
 import { createGait, updateGait } from './gait.js';
 
 export function solveKnee(hip, foot, L1, L2, bendDir) {
@@ -27,17 +27,16 @@ export function createRig() {
 }
 
 // Hip drop after a landing: an underdamped spring, kicked so that its first swing
-// peaks at the bend the mass class calls for (LAND_BEND, a fraction of mech height).
+// peaks at the bend the mass class calls for (a fraction of mech height).
 const SPRING_K = 170, SPRING_C = 13;
 const OMEGA = Math.sqrt(SPRING_K), ZETA = SPRING_C / (2 * OMEGA);
 const KICK_PER_PX = OMEGA * Math.exp(ZETA / Math.sqrt(1 - ZETA * ZETA) * Math.acos(ZETA));
-const FULL_BEND_VY = 1100; // landing speed that uses the whole bend
 
 export function updateLandingSpring(rig, mech, events, dt) {
   for (const ev of events) {
     if (ev.type !== 'LAND') continue;
-    const k = Math.min(1, ev.vy / FULL_BEND_VY);
-    rig.springVel += LAND_BEND[mech.massClass] * mech.h * k * k * KICK_PER_PX;
+    const k = Math.min(1, ev.vy / LANDING.fullBendVy);
+    rig.springVel += LANDING.bend[mech.massClass] * mech.h * k * k * KICK_PER_PX;
   }
   // Short substeps keep the depth of the bend independent of the frame rate.
   const n = Math.ceil(dt / 0.002), h = dt / n;

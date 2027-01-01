@@ -188,5 +188,6 @@ await import('./landing.test.mjs');
 await import('./camera.test.mjs');
 await import('./loop.test.mjs');
 await import('./world.test.mjs');
+await import('./data-contract.test.mjs');
 
 console.log(`smoke ok (${counter.passed} checks)`);

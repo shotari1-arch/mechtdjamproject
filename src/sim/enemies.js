@@ -3,12 +3,9 @@
 // Elites -> hunt the mech, climb/jump, engage in clashes. Boss -> phases driven by its destroyed parts.
 import { ENEMIES } from '../data/enemies.js';
 import { SANDBOX } from '../data/waves.js';
+import { CLASH, DIRECTOR } from '../data/tuning.js';
 import { moveAndCollide, damageCell, destroyArea2x2, isSolid, colAtX, rowAtY } from './buildings.js';
 import { damageMechSlot, SLOT_KEYS } from './mech.js';
-
-const MAX_FODDER = 15;
-const FODDER_INTERVAL = 1.5;
-const ELITE_INTERVAL = 30;
 
 export function spawnFodder(state, x) {
   const d = ENEMIES.fodder;
@@ -31,9 +28,9 @@ export function spawnElite(state, x) {
 
 export function spawnInitial(state) {
   // Spawn clear of the last building (it ends at x = 2352).
-  for (let i = 0; i < 3; i++) spawnFodder(state, SANDBOX.spawnX - i * 55);
-  state.director.fodderTimer = FODDER_INTERVAL;
-  state.director.eliteTimer = 7; // first elite arrives early so the clash can be tested
+  for (let i = 0; i < DIRECTOR.initialFodder; i++) spawnFodder(state, SANDBOX.spawnX - i * DIRECTOR.fodderSpacing);
+  state.director.fodderTimer = DIRECTOR.fodderInterval;
+  state.director.eliteTimer = DIRECTOR.firstElite; // first elite arrives early so the clash can be tested
 }
 
 // Sandbox director: endless fodder trickle (capped), one elite roughly every 30 s.
@@ -47,12 +44,12 @@ function updateDirector(state, dt) {
   }
   dir.fodderTimer -= dt;
   if (dir.fodderTimer <= 0) {
-    dir.fodderTimer = FODDER_INTERVAL;
-    if (fodder < MAX_FODDER) spawnFodder(state, SANDBOX.spawnX + Math.random() * 60);
+    dir.fodderTimer = DIRECTOR.fodderInterval;
+    if (fodder < DIRECTOR.maxFodder) spawnFodder(state, SANDBOX.spawnX + Math.random() * DIRECTOR.spawnJitter);
   }
   dir.eliteTimer -= dt;
   if (dir.eliteTimer <= 0) {
-    dir.eliteTimer = ELITE_INTERVAL;
+    dir.eliteTimer = DIRECTOR.eliteInterval;
     if (!eliteAlive) spawnElite(state, SANDBOX.spawnX);
   }
 }
@@ -108,11 +105,11 @@ function eliteMeleeHit(state, e) {
   if (!mech || state.defeat || e.hitDone) return;
   const dx = mech.x - e.x;
   if (Math.sign(dx) === e.facing && Math.abs(dx) < d.meleeRange + mech.w / 2 &&
-      Math.abs(mech.y - e.y) < 110) {
+      Math.abs(mech.y - e.y) < d.meleeHeight) {
     e.hitDone = true;
     const slots = ['torso', 'leftArm', 'rightArm', 'legs'];
     damageMechSlot(state, slots[(Math.random() * slots.length) | 0], d.meleeDamage);
-    mech.vx += e.facing * 260;
+    mech.vx += e.facing * d.meleeKnockback;
   }
 }
 
@@ -150,7 +147,7 @@ function updateElite(state, e, dt) {
   if (e.state === 'launched') {
     e.launchedTimer -= dt;
     const res = moveAndCollide(state, e, dt);
-    const hitBuilding = res.hitWall || (res.grounded && res.groundRow >= 0 && res.landedVy > 320);
+    const hitBuilding = res.hitWall || (res.grounded && res.groundRow >= 0 && res.landedVy > CLASH.roofImpactVy);
     if (hitBuilding && e.launchedTimer > 0) {
       const { col, row } = impactArea(state.grid, e, res);
       state.events.push({ type: 'IMPACT', x: e.x, y: e.y - e.h / 2 });
@@ -175,7 +172,7 @@ function updateElite(state, e, dt) {
       if (e.cooldown > 0) e.cooldown -= dt;
       const res = moveAndCollide(state, e, dt);
       if (res.hitWall && res.grounded) e.vy = -d.jumpVel; // climb/jump over obstacles
-      if (Math.abs(dx) < d.meleeRange && Math.abs(mech.y - e.y) < 100 && e.cooldown <= 0) {
+      if (Math.abs(dx) < d.meleeRange && Math.abs(mech.y - e.y) < d.telegraphHeight && e.cooldown <= 0) {
         e.state = 'telegraph'; e.stateT = 0; e.vx = 0;
         state.events.push({ type: 'TELEGRAPH', x: e.x, y: e.y - e.h, dur: d.telegraphTime });
       }

@@ -2,6 +2,8 @@
 // Only reads state. Fodder: dark hunched silhouettes with glowing implants (DESIGN.md section 8).
 // Elites: machine parts are drawn from the elite's part list - a lost part is visibly missing.
 
+import { ENEMIES } from '../data/enemies.js';
+
 export function hpBar(ctx, x, y, w, frac, h) {
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
   ctx.fillRect(x, y, w, h);
@@ -10,7 +12,7 @@ export function hpBar(ctx, x, y, w, frac, h) {
 }
 
 export function drawFodder(ctx, state, e) {
-  const vis = { body: '#15151f', implant: '#57f7ff' };
+  const vis = ENEMIES.fodder.visual;
   const bob = Math.sin(state.time * 9 + e.seed * 7) * 2.2;
   const cy = e.y - 20 + bob * 0.3;
   ctx.fillStyle = vis.body;
@@ -38,7 +40,7 @@ export function drawFodder(ctx, state, e) {
 }
 
 export function drawElite(ctx, state, e) {
-  const vis = { body: '#1d1d2b', implant: '#ff4fd8', accent: '#8a93a6' };
+  const vis = ENEMIES.mauler.visual;
   const cx = e.x, top = e.y - e.h;
   ctx.save();
   if (e.state === 'launched') {
@@ -87,7 +89,7 @@ export function drawElite(ctx, state, e) {
   ctx.restore();
   // Telegraph: bright cross flash on the weapon (DESIGN.md section 9).
   if (e.state === 'telegraph') {
-    const t = e.stateT / 0.45;
+    const t = e.stateT / ENEMIES.mauler.telegraphTime;
     const fx = cx + e.facing * 42, fy = top + 34;
     ctx.strokeStyle = `rgba(255,233,90,${0.55 + 0.45 * Math.sin(state.time * 40)})`;
     ctx.lineWidth = 3.4;
@@ -100,7 +102,7 @@ export function drawElite(ctx, state, e) {
   hpBar(ctx, cx - e.w / 2, top - 16, e.w, e.hp / e.maxHp, 5);
   // Part pips: one square per machine part, hollow when lost.
   for (let i = 0; i < e.parts.length; i++) {
-    ctx.fillStyle = e.parts[i].broken ? 'rgba(255,79,216,0.25)' : '#ff4fd8';
+    ctx.fillStyle = e.parts[i].broken ? 'rgba(255,79,216,0.25)' : vis.implant;
     ctx.fillRect(cx - 13 + i * 10, top - 26, 7, 5);
   }
 }
