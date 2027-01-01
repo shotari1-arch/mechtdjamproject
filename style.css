@@ -4,7 +4,8 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--paper); font: 19px/1.1 "Jersey 10", ui-monospace, monospace; }
 canvas { display: block; image-rendering: pixelated; touch-action: none; cursor: none; user-select: none; -webkit-user-select: none; }
-.hidden { display: none !important; }
+#zoom { position: fixed; left: 0; top: 0; image-rendering: auto; pointer-events: none; }
+.hidden, [hidden] { display: none !important; }
 .overlay { position: fixed; inset: 0; pointer-events: none; }
 
 /* Panels */

@@ -1,4 +1,5 @@
-// render/pixel/sprites.js - effect sprites, each baked once on first use: clouds, light pools, rubble.
+// render/pixel/sprites.js - effect sprites, each baked once: clouds, light pools, rubble. warmSprites() bakes
+// the large ones before the game starts, so that the first explosion does not stall the picture.
 import { INK, RAMPS, TAU, bake, clamp, color, dither, noise, smoothNoise } from './palette.js';
 
 const memo = (cache, key, make) => { let k = cache.get(key); if (!k) cache.set(key, k = make()); return k; };
@@ -28,6 +29,12 @@ export function lightPool(kind, radius) {
     const v = Math.min(1, Math.floor((1 - d) ** 1.25 * 6 + dither(a, b) * 0.9) / 5);
     return v <= 0 ? 0 : (0xff000000 | c[2] * v << 16 | (c[1] * v | 0) << 8 | c[0] * v) >>> 0;
   }));
+}
+
+// blastPools: radii of the light that explosions throw.
+export function warmSprites(blastPools) {
+  for (const r of RADII) for (let i = 0; i < 6 * PHASES; i++) cloudSprite(i % 3, i / 3 & 1, r, (i / 6 | 0) / PHASES);
+  for (const r of blastPools) lightPool(1, r);
 }
 
 // A piece of rubble: a polygon with a bright top edge and an outline. Kinds follow the tiles of a building.

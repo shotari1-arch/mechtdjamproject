@@ -1,10 +1,15 @@
 // render/lights.js - collects every light of the frame, in game pixels. pool: radius of the patch on walls and
 // street; r and z: reach and depth for figures (negative z = behind them, only their edges catch it).
+import { BLAST } from '../data/tuning.js';
+import { CANNON, LAUNCHER, UNIT } from '../data/kits.js';
 import { PAINTS } from '../data/paints.js';
 import { SCALE, noise } from './pixel/palette.js';
 import { inView } from './scene/city.js';
 import { hangarLights, signOf } from './scene/fixtures.js';
 import { TILE, pxX, pxY } from './space.js';
+
+// The pools that explosions throw (see flash() in fx/effects.js), baked before the game starts.
+export const BLAST_POOLS = [50, 120, 190, LAUNCHER.blast * 2.6, CANNON.blast * 2.6, BLAST.radius / UNIT * 2.6].map(r => r * SCALE * 2.2);
 
 export function collectLights(state, fx, city, lamps, paint, x0, x1) {
   const L = [], seen = (x, r) => x > x0 - r && x < x1 + r, body = state.mech.body;

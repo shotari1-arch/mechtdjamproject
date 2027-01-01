@@ -8,7 +8,6 @@ import { drawEnemy, drawEnemyMarks } from './enemyFigures.js';
 import { createEffects, updateEffects } from './fx/effects.js';
 import { collectLights, lightsNear } from './lights.js';
 import { drawArrow, drawCrosshair } from './overlay.js';
-import { disc } from './pixel/draw.js';
 import { FigureBuffer } from './pixel/figureBuffer.js';
 import { paintRamps } from './pixel/materials.js';
 import { drawMechFigure } from './pixel/mechFigure.js';
@@ -19,8 +18,9 @@ import { breakLamps, createLamps, drawHangar, drawLampCones, drawLampGlow, drawL
 import { layer } from './scene/layers.js';
 import { bloom, lightWorld } from './scene/lighting.js';
 import { drawClouds, drawFires, drawFlashes, drawParticles, drawProjectiles, drawShards } from './scene/movers.js';
-import { drawBackdrop, sun } from './scene/sky.js';
+import { drawBackdrop, drawSunGlow } from './scene/sky.js';
 import { createStamps, drawStreet } from './scene/street.js';
+import { createMagnifier } from './magnifier.js';
 import { createWorkshop, drawSkeleton } from './workshopView.js';
 
 const SLOT_OF = { head: 'torso', torso: 'torso', arm0: 'rightArm', arm1: 'leftArm', launcher: 'leftArm', leg0: 'legs', leg1: 'legs', pack: 'booster' };
@@ -28,7 +28,7 @@ const MECH_LIGHTS = 6, ENEMY_LIGHTS = 3;
 
 export function createRenderer(canvas) {
   const g = canvas.getContext('2d', { alpha: false }), look = { paint: 'bone', skeleton: false, zoom: defaultZoom(window.innerHeight) };
-  const figure = new FigureBuffer(272, 244), small = new FigureBuffer(68, 68), sieves = {}, workshop = createWorkshop(look);
+  const figure = new FigureBuffer(272, 244), small = new FigureBuffer(68, 68), sieves = {}, workshop = createWorkshop(look), magnify = createMagnifier(canvas);
   let cam = null, fx = null, city = null, lamps = null, stamps = null, frames = 0;
 
   function resize() {
@@ -79,10 +79,11 @@ export function createRenderer(canvas) {
     const { kx, ky, w, h } = cam, x0 = kx - 40, x1 = kx + w + 40, L = collectLights(state, fx, city, lamps, look.paint, kx, kx + w), toWorld = q => q.setTransform(1, 0, 0, 1, -kx, -ky), toScreen = q => q.setTransform(1, 0, 0, 1, 0, 0);
     frames++;
     toScreen(g);
-    drawBackdrop(g, w, h, kx, ky + h, h - Math.min(116 / cam.scale + 8, h * 0.24) - Math.min(0, ky + h - 74) * 0.12 | 0);
+    const horizon = h - Math.min(116 / cam.scale + 8, h * 0.24) - Math.min(0, ky + h - 74) * 0.12 | 0;
+    drawBackdrop(g, w, h, kx, ky + h, horizon);
     // glow: everything that shines. world: walls and street, multiplied by the light map.
-    const glow = layer('glow', w, h), world = layer('world', w, h), { sx, sy } = sun();
-    glow.fillStyle = css('#f2be4c'); disc(glow, sx, sy, 18);
+    const glow = layer('glow', w, h), world = layer('world', w, h);
+    drawSunGlow(glow, w, kx, ky + h, horizon);
     toWorld(world); toWorld(glow);
     drawCity(world, city, x0, x1);
     const signs = layer('signs', w, h); toWorld(signs);
@@ -111,11 +112,11 @@ export function createRenderer(canvas) {
 
   // alpha: how far the picture is between the last two simulation steps.
   function render(state, events, dt, alpha) {
-    if (workshop.open) { workshop.draw(g, cam, state, dt); return; }
+    if (workshop.open) { magnify(null); workshop.draw(g, cam, state, dt); return; }
     updateEffects(fx, state, events, dt); breakLamps(lamps, fx.burstLamps.splice(0));
     updateCamera(cam, state, events, fx.shake.offset, dt);
-    canvas.style.transform = cam.zoom > 1.002 ? `scale(${cam.zoom.toFixed(3)})` : '';
     drawWorld(state, alpha);
+    magnify(cam);
   }
 
   return {

@@ -10,6 +10,8 @@ import { initProjectiles } from './sim/projectiles.js';
 import { createRenderer } from './render/renderer.js';
 import { loadPartImages } from './render/pixel/partImages.js';
 import { FONT } from './render/pixel/draw.js';
+import { warmSprites } from './render/pixel/sprites.js';
+import { BLAST_POOLS } from './render/lights.js';
 import { handleAudioEvent } from './render/audio.js';
 import { aimPoint, createInput } from './ui/input.js';
 import { createHud } from './ui/hud.js';
@@ -17,6 +19,7 @@ import { createWorkshopUi } from './ui/workshop.js';
 
 const canvas = document.getElementById('game');
 await Promise.all([loadPartImages(), document.fonts.load(FONT).catch(() => {})]);
+warmSprites(BLAST_POOLS);
 
 const renderer = createRenderer(canvas);
 let state = null;
