@@ -129,7 +129,7 @@ an elite comes apart when it dies. Fodder dies by the break of its torso; what i
 | Plasma | cannon, gunners | a molten hole with runs of metal, glows blue and cools to black | a band melts out of the part | an elite dissolves from the top down, fodder halfway: the rest is its wreck |
 | Crush | mauls, rubble, flights into walls | a dent that bends the outline | snaps at the dent | three pieces |
 | Fire | flamer, burning ground | blisters, soot and embers, licking upward | a molten band | burns and comes apart |
-| Claws | fodder, blades | parallel gashes | a ragged tear | two pieces |
+| Claws | blades | parallel gashes | a ragged tear | two pieces |
 | Laser | range only | a cut that glows from white to red and stays black | wherever the beam has passed | two halves |
 | Bullets | drones | small black holes with a bright rim | a ragged tear | two pieces |
 
@@ -172,13 +172,13 @@ player's mech is steered by hand, without a neural link, so the virus cannot tak
 
 Small frames in mass, made of three parts: the arms (one part: one sprite, mirrored for left and right), the legs (one
 part) and the torso with the head grown into it. The head can be split off as a fourth part. They head for the hangar
-and break through the building cells in their path, so they cause collapses themselves.
+and break through the building cells in their path, so they cause collapses themselves. Fodder never harms the player's
+mech: it walks past it. Only elites and bosses fight the mech.
 
 | Lost part | State |
 | --- | --- |
-| Arms | can only ram |
-| Legs | a stationary turret |
-| Head (when it is a part of its own) | fires blind: its accuracy drops |
+| Arms | walks on, but gnaws no more |
+| Legs | stays where it is and runs down within 5 s |
 
 These states are loss of function, like a broken slot of the player's mech: fodder does not change its plan because of
 them. The visible damage comes from the same damage engine as on the player's mech.
@@ -219,9 +219,8 @@ marks of anyone else.
 
 ### State of the build
 
-Fodder has its three parts and leaves wrecks. Simpler than the table above for now: it has no gun, so without legs it
-stays where it is, strikes only what it can reach and runs down within 5 s, so that it never holds a place in the horde
-for good; without arms it walks on and attacks nothing, it does not ram.
+Fodder has its three parts and leaves wrecks. Without legs it gnaws only at the wall right in front of it, and it runs
+down so that it never holds a place in the horde for good.
 Elites come apart without a wreck and keep their old colors. Nothing of the player's side
 leaves a wreck yet, but its count exists (`countWrecks` in `src/sim/wrecks.js`). The boss is a later phase.
 
@@ -265,9 +264,8 @@ and scaled up by a whole number. One building cell is a 32 px tile.
   limit of 24, what happens to a wreck when the roof under it falls, and what is left of an enemy that plasma dissolves.
   Placeholders in the build: they stay, both sides share the limit, the pieces fall with the roof, and plasma leaves the
   lower half.
-- Fodder: HP of its parts, the weapon it fires, what it does without both arms and legs, and whether the head is split
-  off as a fourth part. Placeholders in the build: torso 30, arms 20, legs 20, so that one direct hit takes a part; no
-  weapon; without legs it runs down by itself; the head belongs to the torso.
+- Fodder: HP of its parts and whether the head is split off as a fourth part. Placeholders in the build: torso 30,
+  arms 20, legs 20, so that one direct hit takes a part; the head belongs to the torso.
 - Block: which part it belongs to and what it costs.
 - How parts are rendered. The graphic style of the mechs is not settled, so two options are compared in playtests,
   the current one included:

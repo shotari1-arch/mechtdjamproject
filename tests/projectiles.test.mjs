@@ -62,9 +62,6 @@ for (const kind in PROJECTILES) {
   spawnElite(s, s.mech.x + 80);
   const hit = run(s, 200).find(e => e.type === 'MECH_HIT');
   check('a maul crushes', hit.by === 'crush' && hit.dx === -1);
-  s.enemies.length = 0; s.events.length = 0;
-  spawnFodder(s, s.mech.x + 20);
-  check('a husk claws', run(s, 60).find(e => e.type === 'MECH_HIT').by === 'claw');
   breakSlot(s, 'rightArm', { by: 'plasma', dx: 1, dy: 0 });
   check('a broken part tells what broke it', s.events.find(e => e.type === 'PART_BROKEN').by === 'plasma');
 }

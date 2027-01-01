@@ -72,8 +72,8 @@ const totalHp = s => Object.values(s.mech.slots).reduce((sum, slot) => sum + slo
   const s = sandbox();
   spawnFodder(s, s.mech.x + 20);
   const before = totalHp(s);
-  run(s, 1);
-  check('touching fodder damages the mech', totalHp(s) === before - ENEMIES.fodder.contactDamage);
+  const events = run(s, 240);
+  check('fodder never harms the mech, not even standing in it', totalHp(s) === before && count(events, 'MECH_HIT') === 0);
 }
 
 // --- Elite ---

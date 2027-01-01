@@ -78,16 +78,14 @@ for (const [id, from, height] of [['legs', 'front', 7], ['arms', 'front', 22], [
   spawnProjectile(s, 'rocket', e.x - 60, GROUND - 38, 0);
   check('a shot at its old height flies over it', count(run(s, 8), 'PART_HIT') === 0);
   const before = total(s.mech);
-  placeMech(s, e.x - 20); run(s, 5);
-  check('its arms still strike whoever is close', total(s.mech) === before - F.contactDamage);
+  placeMech(s, e.x - 20); run(s, 60);
+  check('it leaves a mech beside it alone', total(s.mech) === before);
 }
 {
   const { s, e } = field(1000, [block(30, 2, 3)]), cells = solidCells(s), hp = () => [...s.grid.hp].reduce((a, b) => a + b, 0), before = hp();
   lose(s, e, 'arms');
   const events = run(s, 400);
   check('without arms it walks up to the wall but leaves it alone', Math.abs(e.x - (32 * 28 + e.w / 2)) < 2 && solidCells(s) === cells && hp() === before && count(events, 'GNAW') === 0);
-  placeMech(s, e.x); const hits = count(run(s, 120), 'MECH_HIT');
-  check('and no longer strikes the mech', hits === 0);
 }
 {
   const { s, e } = field(30 * 28 + 56 + 15, [block(30, 2, 3)]);
