@@ -7,6 +7,7 @@ import incendiary from '../../data/figures/incendiary.js';
 import grasshopper from '../../data/figures/grasshopper.js';
 import carrier from '../../data/figures/carrier.js';
 import jump from '../../data/figures/jump.js';
+import weapons, { PIECES } from '../../data/figures/weapons.js';
 import { FODDER_FIGURE } from '../../data/fodderFigure.js';
 import { WEAPON_FIGURES } from '../../data/weaponFigures.js';
 import { PART_SPRITES } from '../../data/partSprites.js';
@@ -33,18 +34,25 @@ function unpack(raw, at, w, h, rows) {
   return data;
 }
 
+// A painted picture of w x h texels, its left top corner at (x, y) from the joint.
+function painted(x, y, w, h, data, seed, across) {
+  const W = w / TEXELS, H = h / TEXELS;
+  return { axis: 'forward', w, h, scale: TEXELS, edge: Math.max(W, H), area: W * H * 0.6, size: Math.max(32, Math.ceil((Math.hypot(W, H) + 4) / 2) * 2), turns: 2 * BUCKETS, u: x + W / 2, v: -y - H / 2, data, seed, ...(across === undefined ? {} : { across }) };
+}
+
 export async function loadPartImages() {
-  const { size, parts, packed } = PART_SPRITES, raw = await inflate(packed), ids = Object.keys(FIGURES), figures = await Promise.all(ids.map(id => inflate(FIGURES[id])));
+  const { size, parts, packed } = PART_SPRITES, raw = await inflate(packed), ids = Object.keys(FIGURES), [pieces, ...figures] = await Promise.all([weapons, ...ids.map(id => FIGURES[id])].map(inflate));
   Object.entries(parts).forEach(([id, [axis, edge, u, v]], k) => {
     IMAGES[id] = { axis, w: size, h: size, scale: size / edge, edge, area: edge * edge, size: CELL_SIZE, turns: BUCKETS, u, v, data: unpack(raw, k * 4 * size * size, size, size, false), seed: k };
   });
   Object.entries(FODDER_FIGURE.images).forEach(([id, shapes], k) => { IMAGES[id] = shapeImage(shapes, 50 + k); });
   Object.entries(WEAPON_FIGURES.images).forEach(([id, shapes], k) => { IMAGES[id] = shapeImage(shapes, 60 + k); });
+  let from = 0;
+  Object.entries(PIECES).forEach(([id, [x, y, w, h]], k) => { IMAGES[id] = painted(x, y, w, h, unpack(pieces, from, w, h, true), 80 + k); from += w * h * 4; });
   ids.forEach((rig, r) => { // painted machines: turned away from the pose they were painted in
     let at = 0;
     Object.entries(RIGS[rig].parts).forEach(([key, [, , x, y, w, h, dx, dy]], k) => {
-      const W = w / TEXELS, H = h / TEXELS;
-      IMAGES[rig + '/' + key] = { axis: 'forward', w, h, scale: TEXELS, edge: Math.max(W, H), area: W * H * 0.6, size: Math.max(32, Math.ceil((Math.hypot(W, H) + 4) / 2) * 2), turns: 2 * BUCKETS, u: x + W / 2, v: -y - H / 2, data: unpack(figures[r], at, w, h, true), seed: 100 + r * 20 + k, across: dx === undefined ? 0 : Math.atan2(-dy, dx) + Math.PI / 2 };
+      IMAGES[rig + '/' + key] = painted(x, y, w, h, unpack(figures[r], at, w, h, true), 100 + r * 20 + k, dx === undefined ? 0 : Math.atan2(-dy, dx) + Math.PI / 2);
       at += w * h * 4;
     });
   });

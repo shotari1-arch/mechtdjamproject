@@ -152,6 +152,11 @@ Each machine has its own skeleton (`src/data/rigs.js`): the joints and the place
 to that, each with its own weight and way to hold the weapon. The walk is its own, too (`src/data/gaits.js`): how low it sits,
 how hard it steps, how far the trunk turns and the arms swing.
 
+Weapons are painted pieces as well (`src/data/figures/weapons.js`, where they sit: `src/data/weaponFigures.js`). A machine made for
+a weapon carries it in its arm: barrels that turn inside the drum, a nozzle at the end of the forearm, a shaft inside the fist. An
+arm from another machine wears the weapon over its hand. `tests/weapon-figures.test.mjs` checks that every weapon is painted
+and joined to its arm. On every machine white and blue are plates, dark gray is frame and joints, bare metal is a tool.
+
 No machine is stiff: the trunk follows the aim and throws itself into a dash, every shot and every blow rocks it, and near an
 enemy it crouches ready to jump (`src/render/pixel/gait.js`).
 

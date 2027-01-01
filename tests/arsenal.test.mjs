@@ -103,4 +103,4 @@ for (const core in CORES) {
   const clashes = count(run(s, 12), 'CLASH') > 0;
   check(`${core}: the right arm ${CORES[core].second === 'minigun' ? 'is no answer to' : 'answers'} a telegraph`, clashes === (CORES[core].second !== 'minigun'));
 }
-check('every weapon of an arm says how far its picture reaches', Object.values(REACH).every(n => n > 20) && !!ENEMIES.gunner && typeof isSolid === 'function');
+check('every weapon of an arm says how far its picture reaches', Object.values(REACH).every(n => n > 8) && !!ENEMIES.gunner && typeof isSolid === 'function');

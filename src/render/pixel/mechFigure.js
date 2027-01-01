@@ -1,7 +1,7 @@
 // render/pixel/mechFigure.js - the player's mech: which pictures it is made of, where they are, and how they are drawn.
 import { PAINTS } from '../../data/paints.js';
 import { RIGS } from '../../data/rigs.js';
-import { SPUN, figureOf, rightFigureOf } from '../../data/weaponFigures.js';
+import { SPUN, figureOf } from '../../data/weaponFigures.js';
 import { airborne } from '../../sim/body/status.js';
 import { groupRamps } from './materials.js';
 import { RAMPS, SCALE, clamp } from './palette.js';
@@ -13,15 +13,15 @@ const LIMB = /^(arm|leg)[01]$/;
 
 // Every part of a build in drawing order: { id: of its picture, group, key: group:part }. leftArm, rightArm: the ids of the weapons.
 export function partList({ legs, torso, arms }, leftArm = 'arm-cannon', rightArm = 'shoulder-launcher') {
-  const from = { arm: arms, leg: legs }, list = [], done = new Set(), [behind, front] = figureOf(leftArm, arms), other = rightFigureOf(rightArm, arms);
+  const from = { arm: arms, leg: legs }, list = [], done = new Set(), [behind, front] = figureOf(leftArm, arms), other = figureOf(rightArm, arms).flat();
   const add = (rig, key) => list.push({ id: rig + '/' + key, group: key.split(':')[0], key }), hold = (ids, group = 'arm0') => { for (const id of ids) list.push({ id, group, key: group + ':' + id }); };
   const put = (rig, key) => {
     if (key === 'arm0:hand-pike' && leftArm !== 'pike') return;
     if (key === 'arm0:forearm' && !done.has('pike')) hold(behind);
-    if (key === 'arm1:forearm') hold(other, 'arm1');
     if (key === 'arm0:hand-pike') { hold(behind); done.add('pike'); }
     add(rig, key);
     if (key === 'arm0:forearm') hold(front);
+    if (key === 'arm1:forearm') hold(other, 'arm1');
   };
   if (rightArm === 'shoulder-launcher') list.push({ id: 'launcher', group: 'launcher', key: 'launcher:launcher' });
   for (const key of Object.keys(RIGS[torso].parts)) {
@@ -38,7 +38,8 @@ export function placeParts({ list, motion }, V, body, side) {
   return list.map(q => {
     let p = at[q.key];
     if (q.id === 'launcher') p = launcherAt(at['torso:torso'], motion.fit.chest, body.drive.hatch, side);
-    else if (!p) { const hand = at[q.group + ':hand'], back = q.id.startsWith('barrel') ? (q.group === 'arm1' ? 0 : kick) : 0; p = { x: hand.x - side * Math.cos(hand.a) * back, y: hand.y + Math.sin(hand.a) * back, a: hand.a }; }
+    else if (!p) { const hand = at[q.group + ':hand'], back = q.id !== 'hand-minigun' ? 0 : q.group === 'arm1' ? motion.kick1 * 5 : kick; // barrels slide back into their drum
+      p = { x: hand.x - side * Math.cos(hand.a) * back, y: hand.y + Math.sin(hand.a) * back, a: hand.a }; }
     return { q, side, x: p.x, y: p.y, angle: p.a };
   });
 }
@@ -48,7 +49,7 @@ const hidden = (q, body) => q.id === 'launcher' && body.drive.hatch < 0.06;
 
 function glowPower(q, body, drive) {
   if (!drive) return 0.2 + 0.2 * Math.sin(body.time * 22);
-  if (q.id.startsWith('cannon') || q.id.startsWith('barrel')) return clamp(1 - drive.cannonCd / drive.cannonReload, 0.2, 1);
+  if (q.id === 'hand-vortex') return clamp(1 - drive.cannonCd / drive.cannonReload, 0.2, 1);
   const low = q.id === 'hand-saber' ? 0.6 : 0; // the blade flickers, but never goes dark
   return drive.overheat > 0 ? Math.max(low, 0.5 + 0.5 * Math.sin(body.time * 30)) : 1;
 }

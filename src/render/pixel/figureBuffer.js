@@ -80,7 +80,7 @@ export class FigureBuffer {
           const f = (nx * lx + ny * ly + nz * l.z) / dist;
           if (f <= 0) continue;
           const s = f * fade * fade * l.power * (o.far ? 0.8 : 1);
-          v += s * (0.35 + 0.65 * tone);
+          v += crisp ? s * tone * (1 - 0.8 * Math.min(1, v)) : s * (0.35 + 0.65 * tone); // a lamp does not wash out the painted detail
           if (s > warm) { warm = s; kind = l.kind; }
         }
         const step = crisp ? v * 4 + 0.5 + (threshold - 0.5) * 0.35 : v * 6.7 + threshold * 0.56 + 0.10, n = crisp ? CRISP[step < 0 ? 0 : step > 4 ? 4 : step | 0] : step < 0 ? 0 : step > 7 ? 7 : step | 0;

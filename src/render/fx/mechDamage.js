@@ -51,7 +51,7 @@ export function workArm({ motion }, e, mass) {
   if (e.arm == null && !e.from && e.type !== 'BEAM') return;
   motion.shot = Math.min(motion.shot, 0.12);
   jolt(motion.gait, 1 - Math.exp(-(e.type === 'BEAM' ? 1800 : PROJECTILES[e.kind].momentum + 330) / mass / 42)); // it is thrown back by what it fires
-  if (e.arm !== 0) { motion.act = 1; motion.way = e.from || 'core'; if (motion.twin) motion.kick1 = 1; }
+  if (e.arm !== 0) { motion.act = 1; motion.way = e.from || 'core'; if (motion.twin || motion.lends) motion.kick1 = 1; }
 }
 // Lights the shield of the slot where the blow came from; the wave runs on over every other shield that is up. left: 0 = it
 // bursts. Returns the place in body units.
