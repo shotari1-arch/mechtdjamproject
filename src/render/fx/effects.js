@@ -29,7 +29,7 @@ export function createEffects(state, tileKind, picture = null, bake = null) {
   const world = createMechWorld(state), rubble = new Rubble(WORLD_UNITS, world.solid);
   const fx = {
     time: 0, rest: 0, world, rubble, tileKind, picture, bake, clouds: new Clouds(), particles: new Particles(), shake: new Shake(),
-    flashes: [], cuts: [], fires: [], burstLamps: [], ghosts: [], gibs: [], enemyFlash: new WeakMap(),
+    flashes: [], cuts: [], fires: [], burstLamps: [], ghosts: [], gibs: [], enemyFlash: new WeakMap(), enemyPush: new WeakMap(), // enemy -> [px] how far a hit has thrown its picture
     enemyShields: new WeakMap(), // elite -> { part: see drawShield in pixel/shields.js }
     fodder: new Map(), wreckPieces: new Map(), // see fodderDamage.js
     groundAt: x => -rubble.heightAt(x),
@@ -73,9 +73,9 @@ function cellDust(fx, x, y, power) {
 
 const HANDLERS = {
   ...SKILL_EVENTS,
-  SHOT(fx, e, x, y) {
+  SHOT(fx, e, x, y, state) {
     if (e.arm != null) [x, y] = muzzleOf(fx.figure, x, y, e.arm);
-    workArm(fx.figure, e);
+    workArm(fx.figure, e, state.mech.body.kit.mass);
     if (launchLook(fx, e, x, y)) return;
     const c = Math.cos(e.angle), s = Math.sin(e.angle), { by, guided, visual } = PROJECTILES[e.kind], cold = isCold(by);
     if (visual.flash) flash(fx, x, y, visual.flash, visual.light === ICE ? ICE : 1);
@@ -85,7 +85,7 @@ const HANDLERS = {
     if (cold) { for (let i = 0; i < 5; i++) fx.clouds.add(PLASMA, x, y, c * (60 + i * 90), s * (60 + i * 90), 6 - i * 0.8, 20, 0.22, 0.9); return; }
     for (let i = 0; i < 6; i++) fx.clouds.add(SMOKE, x, y, c * (80 + i * 60), s * (80 + i * 60) - 10, 7 + i, 50, 0.6, 0.4);
   },
-  BEAM(fx, e, x, y) { workArm(fx.figure, e); flash(fx, x, y, 130, ICE); fx.particles.add({ kind: 'ring', x, y, r: 90, grow: -300, life: 0.26, cold: true }); fx.shake.add(0.2); },
+  BEAM(fx, e, x, y, state) { workArm(fx.figure, e, state.mech.body.kit.mass); flash(fx, x, y, 130, ICE); fx.particles.add({ kind: 'ring', x, y, r: 90, grow: -300, life: 0.26, cold: true }); fx.shake.add(0.2); },
   BLAST(fx, e, x, y) { const p = PROJECTILES[e.kind]; fx.rubble.blast(x, y, p.blast, p.force); IMPACTS[p.visual.effect](fx, x, y, e.vx, e.vy, p.blast); },
   EXPLOSION(fx, e, x, y) { const R = BLAST.radius / UNIT; fx.rubble.blast(x, y, R, PROJECTILES.shell.force); IMPACTS.shell(fx, x, y, 0, 1, R); },
   CELL_BREAK(fx, e, x, y) {
@@ -135,7 +135,7 @@ const HANDLERS = {
   PART_HIT(fx, e, x, y) {
     const fodder = e.enemy.kind === 'fodder';
     if (e.layer === 'shield') { if (e.left > 0) { lightEnemy(fx, e, x, y, e.left); shieldLight(fx, [x, y], false); } return; }
-    fx.enemyFlash.set(e.enemy, HIT_FLASH);
+    fx.enemyFlash.set(e.enemy, HIT_FLASH); fx.enemyPush.set(e.enemy, clamp((fx.enemyPush.get(e.enemy) || 0) + Math.sign(e.dx) * (1.2 + Math.min(5, (e.amount || 0) / 9)), -7, 7));
     if (fodder) hitFodder(fx, e); else if (e.left > 0) { spark(fx, x, y, -e.dx, -e.dy - 0.5, 8, 420, 2.4); fx.clouds.add(SMOKE, x, y, 0, -20, 5, 26, 0.5, 0.35); }
   },
   SHIELD_BROKEN(fx, e, x, y, state) {
@@ -219,6 +219,7 @@ function step(fx, state, h) {
   fx.gibs = ageGibs(fx.gibs, h);
   for (const e of state.enemies) {
     fx.enemyFlash.set(e, Math.max(0, (fx.enemyFlash.get(e) || 0) - h));
+    fx.enemyPush.set(e, (fx.enemyPush.get(e) || 0) * 0.8);
     const shields = fx.enemyShields.get(e), r = fx.clouds.rng;
     for (const k in shields) { const s = shields[k]; s.t += h; s.x = (unitX(e.x) + s.ox) * SCALE; s.y = (unitY(e.y) + s.oy) * SCALE; if (s.t > (s.left > 0 ? SHIELD.time : SHIELD.burst)) delete shields[k]; }
     if (e.burn && r() < 0.5) fx.clouds.add(isCold(e.burn.by) ? PLASMA : FIRE, unitX(e.x + (r() - 0.5) * e.w), unitY(e.y - r() * e.h), 0, -50 - r() * 50, 3 + r() * 3, -3, 0.35, 0.9);

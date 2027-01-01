@@ -9,7 +9,7 @@ export const ZOOMS = 4;
 export const defaultZoom = viewH => clamp(Math.round(viewH / 430), 1, ZOOMS);
 
 export function createCamera(body) {
-  return { x: body.pose.mid.x * SCALE + 100, y: null, kx: 0, ky: 0, w: 640, h: 360, scale: 1, zoom: 1, zoomTimer: 0 };
+  return { x: body.pose.mid.x * SCALE + 100, y: null, kx: 0, ky: 0, punch: 0, w: 640, h: 360, scale: 1, zoom: 1, zoomTimer: 0 };
 }
 // View in CSS pixels; scale = CSS pixels per game pixel.
 export function resizeCamera(cam, viewW, viewH, scale) {
@@ -19,15 +19,16 @@ export function resizeCamera(cam, viewW, viewH, scale) {
 export const restMargin = cam => Math.min(116 / cam.scale + 14, cam.h * 0.26);
 // kx, ky: top left corner of the frame. The street stays near the bottom edge; the frame only rises with the mech.
 export function updateCamera(cam, state, events, shake, dt) {
-  const body = state.mech.body, a = body.pose.mid, { w, h } = cam;
+  const body = state.mech.body, a = body.pose.mid, { drive } = body, { w, h } = cam;
   let elite = null, d = Infinity;
   for (const e of state.enemies) if (e.kind === 'elite' && Math.abs(pxX(e.x) - a.x * SCALE) < d) { elite = e; d = Math.abs(pxX(e.x) - a.x * SCALE); }
   const together = elite ? 1 - clamp((d - w * 0.62) / (w * 0.25), 0, 1) : 0, margin = restMargin(cam);
-  const cx = lerp(a.x * SCALE + body.facing * w * 0.14, elite ? (a.x * SCALE + pxX(elite.x)) / 2 : 0, together), cy = Math.min(-(h / 2 - margin), a.y * SCALE + h * 0.10);
+  const cx = lerp(a.x * SCALE + body.facing * w * 0.1 + clamp((drive.target ? drive.target.x - a.x : 0) * SCALE * 0.12, -w * 0.07, w * 0.07), elite ? (a.x * SCALE + pxX(elite.x)) / 2 : 0, together), cy = Math.min(-(h / 2 - margin), a.y * SCALE + h * 0.10);
   if (cam.y === null) cam.y = cy;
-  cam.x += (cx - cam.x) * (1 - Math.exp(-4 * dt)); cam.y += (cy - cam.y) * (1 - Math.exp(-(cy < cam.y ? 6 : 7) * dt));
+  cam.x += (cx - cam.x) * (1 - Math.exp(-5.5 * dt)); cam.y += (cy - cam.y) * (1 - Math.exp(-(cy < cam.y ? 6 : 7) * dt));
   cam.x = w >= WORLD_PX ? WORLD_PX / 2 : clamp(cam.x, w / 2, WORLD_PX - w / 2);
-  cam.kx = Math.round(cam.x - w / 2 + shake.x * 0.5); cam.ky = Math.round(cam.y - h / 2 + shake.y * 0.5);
+  for (const e of events) if (e.type === 'HIT_ENEMY' && e.blade) cam.punch = Math.sign(e.dx) * (e.heavy ? 11 : 4); // it goes along with the blow
+  cam.kx = Math.round(cam.x - w / 2 + cam.punch + shake.x * 0.5); cam.punch *= Math.exp(-11 * dt); cam.ky = Math.round(cam.y - h / 2 + shake.y * 0.5);
   for (const e of events) if (e.type === 'CLASH') cam.zoomTimer = CLASH.zoomTime;
   cam.zoom += ((cam.zoomTimer > 0 ? CLASH.zoom : 1) - cam.zoom) * Math.min(1, dt * 9);
   cam.zoomTimer -= dt;

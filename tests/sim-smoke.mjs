@@ -141,6 +141,7 @@ await import('./body.test.mjs');
 await import('./gait.test.mjs');
 await import('./feel.test.mjs');
 await import('./combo.test.mjs');
+await import('./life.test.mjs');
 await import('./projectiles.test.mjs');
 await import('./gunner.test.mjs');
 await import('./fodder.test.mjs');

@@ -60,7 +60,7 @@ const smooth = t => t * t * (3 - 2 * t), walking = body => clamp(Math.abs(body.m
 export function stepMotion(m, body, h) {
   const { fit } = m, { feet, drive: d } = body, side = body.facing >= 0 ? 1 : -1, ease = r => 1 - Math.exp(-r * h), air = body.phaseName === 'air', speed = walking(body);
   const heavy = clamp(body.kit.massRatio - 0.75, 0, 0.7), loads = feet.map(f => (f.state === 'plant' ? f.load : 0)), sum = loads[0] + loads[1];
-  m.t += h; stepGait(m.gait, body, fit.style, h);
+  m.t += h; stepGait(m.gait, body, fit.style, h, m.alert);
   if (!d.swing.power) m.lead = (feet[0].x - feet[1].x) * side >= 0 ? 0 : 1; // the foot ahead is the one that lunges
   const over = sum > 0.05 && !air ? (loads[0] * fit.legs[0].ankle[0] + loads[1] * fit.legs[1].ankle[0]) / sum : 0;
   m.sway += (over * speed * (0.1 + 0.17 * heavy) - m.sway) * ease(9);
@@ -91,7 +91,7 @@ const hipTurn = (m, i) => m.gait.turn * (i ? -0.5 : 0.5);
 // The hips and the ankles of the figure, before the hips give way.
 function footing(m, V, body, side) {
   const { fit, gait } = m, { rest, style } = fit, wreck = body.base === 'wreck', seated = !body.legs[0] && !body.legs[1];
-  const pelvis = { x: V.pelvis.x * SCALE + side * m.sway, y: wreck ? V.pelvis.y * SCALE : V.pelvis.y * SCALE - rest.pelvis - fit.floor };
+  const pelvis = { x: V.pelvis.x * SCALE + side * (m.sway - (wreck ? 0 : gait.back * 0.5)), y: wreck ? V.pelvis.y * SCALE : V.pelvis.y * SCALE - rest.pelvis - fit.floor };
   if (!wreck && !seated) pelvis.y += gait.down + body.drive.swing.sink;
   if (wreck || seated) pelvis.y = Math.min(pelvis.y, body.groundY * SCALE - 15); // the hips are thicker than the joint
   const { wide } = body.drive.swing, ankles = fit.legs.map((l, i) => ({ x: V['ankle' + i].x * SCALE + side * ((i === m.lead ? wide : -wide * 0.6) + lerp(l.hip[0], l.ankle[0], m.stance[i]) - rest.foot[i]), y: V['ankle' + i].y * SCALE - rest.ankle + l.ankle[1] - fit.floor - (wreck ? 0 : footLift(gait, body.feet[i], style)) }));
@@ -108,7 +108,7 @@ function footing(m, V, body, side) {
 export function poseRig(m, V, body, side) {
   const { fit, at, gait } = m, { rest, torso } = fit, pike = m.pike && fit.pike, d = body.drive, wreck = body.base === 'wreck';
   const ang = (p, q) => Math.atan2(-(V[q].y - V[p].y), side * (V[q].x - V[p].x)), set = (k, p, a) => { at[k] = { x: p.x, y: p.y, a }; }, hang = (k, a) => set(k, pointOf(trunk, torso.parts[k], side), a);
-  const { pelvis: P, ankles } = footing(m, V, body, side), spine = wrap(ang('pelvis', 'chest') - rest.spine) + (wreck ? 0 : gait.pitch - d.swing.lean + (m.way === 'core' ? 0.11 * m.act : m.way === 'shoulder' ? -0.1 * m.act : 0)); // it braces against what it fires
+  const { pelvis: P, ankles } = footing(m, V, body, side), spine = wrap(ang('pelvis', 'chest') - rest.spine) + (wreck ? 0 : gait.pitch - d.swing.lean - d.aimAngle * 0.17 * m.ready + (m.way === 'core' ? 0.11 * m.act : m.way === 'shoulder' ? 0.05 * m.act : 0)); // it braces against what it fires
   if (!wreck) P.y += m.drop;
   const trunk = { ...P, a: spine }, aim = -((d.aimAngle || 0) + d.swing.angle) + m.reload * RELOAD_TILT;
   set('torso:torso', P, spine); set('torso:hips', P, spine * 0.4); set('pack:pack', P, spine + Math.sin(m.t * 2.1) * 0.006 - gait.dropV * 0.0006); // a load rocks behind the trunk

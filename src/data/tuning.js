@@ -11,6 +11,9 @@ export const CLASH = {
   roofImpactVy: 320,       // slowest landing on a roof that counts as an impact
 };
 
+// The world stands still for a moment when an elite loses a part or its life [s]; a clash and the blows of a combo have their own.
+export const IMPACT = { part: 0.05, kill: 0.1 };
+
 export const BLAST = { delay: 0.08, cellDamage: 90, enemyDamage: 45, radius: 56 };
 
 // The shields of the mech come back once a part has been left alone: a weakened one after `delay`, a broken one after `reboot` [s].

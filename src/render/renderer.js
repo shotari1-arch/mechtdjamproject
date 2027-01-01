@@ -135,8 +135,11 @@ export function createRenderer(canvas) {
     veil = overPicture(veil);
     for (const e of state.enemies) {
       const o = { flash: (fx.enemyFlash.get(e) || 0) > 0, lights: lightsNear(L, pxX(e.x), pxY(e.y - e.h / 2), ENEMY_LIGHTS) };
+      const push = Math.round(fx.enemyPush.get(e) || 0); // it jerks under every hit
+      if (push) { g.translate(push, 0); glow.translate(push, 0); }
       if (e.kind === 'fodder') drawFodder(g, glow, e, fx.time, { ...o, damage: (fx.fodder.get(e) || {}).damage }, x0, x1);
       else drawEnemy(g, glow, e, fx.time, { ...o, shields: fx.enemyShields.get(e), veil }, x0, x1);
+      if (push) { g.translate(-push, 0); glow.translate(-push, 0); }
     }
     drawPieces([...fx.fodder.values()].map(f => f.damage), { ramps: rampsOf('fodder') }, L, glow); drawGibs(g, glow, fx.gibs, x0, x1);
     drawMech(state, L, glow, alpha); drawDrones(state, L, glow); drawCuts(g, fx.cuts, WEAPON_FIGURES.trail);

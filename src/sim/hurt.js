@@ -2,6 +2,7 @@
 // wound: { by, dx, dy, x, y } - the kind of damage (data/damage.js), its direction and the place of the hit. The last
 // one decides how the enemy dies. Only the part at (x, y) is hit, or `wound.part`: its shield, then its armor (wear() in
 // parts.js). The armor of the vital part is the health of its owner, any other part costs what it does.
+import { IMPACT } from '../data/tuning.js';
 import { partAt, reached, vitalOf, wear } from './parts.js';
 
 const SHIELDED = { shield: true, breach: true };
@@ -17,6 +18,7 @@ export function hurtEnemy(state, e, amount, { by, dx = 0, dy = 0, x = e.x, y = e
 
 function comeOff(state, e, p, event) {
   if (!p.pair || e.parts.find(q => q.id === p.pair).broken) { e.sunk += p.sinks; e.h -= p.sinks; }
+  if (e.kind === 'elite') state.hitStop = Math.max(state.hitStop, IMPACT.part);
   state.events.push({ type: 'PART_LOST', ...event });
 }
 

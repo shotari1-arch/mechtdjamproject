@@ -5,6 +5,8 @@ import { DAMAGE, SHIELD } from '../../data/damage.js';
 import { partList, placeParts } from '../pixel/mechFigure.js';
 import { createMotion, remountMotion, stepMotion } from '../pixel/rigPose.js';
 import { SCALE } from '../pixel/palette.js';
+import { jolt } from '../pixel/gait.js';
+import { PROJECTILES } from '../../data/projectiles.js';
 import { DUST, SMOKE } from './clouds.js';
 import { PartDamage } from './partDamage.js';
 
@@ -45,9 +47,10 @@ function spotOf(figure, body, slot, dx, dy) {
   return { placed, part, x, y };
 }
 // The arms answer what they fire. e: SHOT or BEAM of the mech; the shots of elites and drones have no arm and no source.
-export function workArm({ motion }, e) {
+export function workArm({ motion }, e, mass) {
   if (e.arm == null && !e.from && e.type !== 'BEAM') return;
   motion.shot = Math.min(motion.shot, 0.12);
+  jolt(motion.gait, 1 - Math.exp(-(e.type === 'BEAM' ? 1800 : PROJECTILES[e.kind].momentum + 330) / mass / 42)); // it is thrown back by what it fires
   if (e.arm !== 0) { motion.act = 1; motion.way = e.from || 'core'; if (motion.twin) motion.kick1 = 1; }
 }
 // Lights the shield of the slot where the blow came from; the wave runs on over every other shield that is up. left: 0 = it
@@ -62,6 +65,7 @@ function light(figure, { body, slots }, slot, left, dx, dy) {
 // e: MECH_HIT or SHIELD_BROKEN. A shield lights up, bare armor takes a mark. Returns where it landed, in body units.
 export function hitSlot(fx, e, state) {
   const { figure } = fx, { body } = state.mech;
+  jolt(figure.motion.gait, -Math.sign(e.dx || -body.facing) * body.facing * Math.min(1, 0.25 + (e.amount || 20) / 50)); // the blow goes through the whole machine
   if (e.type === 'SHIELD_BROKEN') return light(figure, state.mech, e.slot, 0, e.dx, e.dy);
   if (e.layer === 'shield') return e.left > 0 ? light(figure, state.mech, e.slot, e.left, e.dx, e.dy) : null;
   const at = spotOf(figure, body, e.slot, e.dx, e.dy);
