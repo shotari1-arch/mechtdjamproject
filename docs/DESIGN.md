@@ -90,7 +90,8 @@ an enemy dies. To try all of them: C, then "Damage range".
 - A severed piece falls with everything it carries. The stump stays and sparks. Broken legs, booster and torso are only
   marked, they still carry the mech; a broken torso costs the head, the arms and the launcher.
 - An elite has one shield around its whole body: its HP. Husks have none.
-- The look of a shield is `SHIELD.style`: ripple, hex, arcs, dome or grid (`src/render/pixel/shields.js`). Blue while it
+- A hit sends a wave over the shield (`SHIELD.style` = ripple; hex, arcs, dome and grid are the alternatives in
+  `src/render/pixel/shields.js`). Blue while it
   is strong, orange below 35%.
 - Marks, pieces and shields are visual only. HP and loss of function stay in the simulation.
 
