@@ -186,5 +186,6 @@ await import('./gait.test.mjs');
 await import('./surface.test.mjs');
 await import('./landing.test.mjs');
 await import('./camera.test.mjs');
+await import('./loop.test.mjs');
 
 console.log(`smoke ok (${counter.passed} checks)`);

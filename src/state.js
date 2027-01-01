@@ -17,7 +17,20 @@ export function createInput() {
   };
 }
 
-export function createState() {
+const HELD = ['left', 'right', 'up', 'down', 'fireL', 'fireR'];
+const PRESSED = ['jumpPressed', 'dashPressed', 'restartPressed'];
+
+// Focus loss: key-up events will not arrive, so let go of everything.
+export function releaseHeldInput(input) {
+  for (const k of HELD) input[k] = false;
+  for (const k of PRESSED) input[k] = false;
+}
+
+// A restart passes the previous input: held keys and the mouse carry over, presses do not.
+export function createState(previousInput = null) {
+  const input = Object.assign(createInput(), previousInput);
+  for (const k of PRESSED) input[k] = false;
+
   return {
     phase: PHASES.TITLE,
     time: 0,
@@ -26,7 +39,7 @@ export function createState() {
     defeat: false,
     kills: 0,
     camera: { x: 0, y: 0, lift: 0, zoom: 1, zoomTarget: 1, shake: 0, zoomTimer: 0 },
-    input: createInput(),
+    input,
     mech: null,        // created by sim/mech.js spawnMech()
     grid: null,        // created by sim/buildings.js buildStreet()
     enemies: [],

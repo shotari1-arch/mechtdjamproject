@@ -1,22 +1,20 @@
-// main.js - main loop (rAF + FIXED_DT), input (keyboard + mouse), bridge to the UI.
+// main.js - main loop (rAF around loop.js), input (keyboard + mouse), bridge to the UI.
 // Contract: sim/ never touches DOM or Canvas; render/ and ui/ only read state and state.events.
-import { createState, PHASES } from './state.js';
-import { buildStreet, updateBuildings } from './sim/buildings.js';
-import { spawnMech, updateMech, SLOT_KEYS } from './sim/mech.js';
-import { spawnInitial, updateEnemies } from './sim/enemies.js';
-import { initProjectiles, updateCombat } from './sim/combat.js';
+import { createState, releaseHeldInput, PHASES } from './state.js';
+import { MAX_DT, advance } from './loop.js';
+import { buildStreet } from './sim/buildings.js';
+import { spawnMech, SLOT_KEYS } from './sim/mech.js';
+import { spawnInitial } from './sim/enemies.js';
+import { initProjectiles } from './sim/combat.js';
 import { createRenderer } from './render/renderer.js';
 import { unlockAudio, handleAudioEvent } from './render/audio.js';
-
-export const FIXED_DT = 1 / 60;
-export const MAX_DT = 0.05;
 
 const canvas = document.getElementById('game');
 const renderer = createRenderer(canvas);
 
 let state = null;
 function setup() {
-  state = createState();
+  state = createState(state ? state.input : null); // a restart keeps held keys and the mouse
   buildStreet(state);
   spawnMech(state);
   initProjectiles(state);
@@ -63,10 +61,7 @@ window.addEventListener('mouseup', (e) => {
   if (e.button === 2) state.input.fireR = false;
 });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
-window.addEventListener('blur', () => {
-  state.input.fireL = false;
-  state.input.fireR = false;
-});
+window.addEventListener('blur', () => releaseHeldInput(state.input));
 
 // --- HUD: slot bars + kill counter, updated only when values change. ---
 const hudFills = {};
@@ -100,15 +95,7 @@ function updateHUD() {
   }
 }
 
-// --- Fixed-step loop. Hit-stop freezes the sim but not rendering. ---
-function step(dt) {
-  state.time += dt;
-  updateMech(state, dt);
-  updateEnemies(state, dt);
-  updateCombat(state, dt);
-  updateBuildings(state, dt);
-}
-
+// --- Main loop. Hit-stop freezes the sim but not rendering. ---
 let last = performance.now();
 let acc = 0;
 function frame(now) {
@@ -126,19 +113,7 @@ function frame(now) {
     const w = renderer.screenToWorld(state.input.mouseX, state.input.mouseY);
     state.input.mouseWorldX = w.x;
     state.input.mouseWorldY = w.y;
-    acc += rdt;
-    let steps = 0;
-    while (acc >= FIXED_DT && steps < 5) {
-      step(FIXED_DT);
-      acc -= FIXED_DT;
-      steps++;
-    }
-    if (steps === 5) acc = 0;
-    // Edge-triggered inputs are consumed by the first step that ran.
-    if (steps > 0) {
-      state.input.jumpPressed = false;
-      state.input.dashPressed = false;
-    }
+    acc = advance(state, acc + rdt);
   }
 
   for (const ev of state.events) handleAudioEvent(ev);

@@ -1,12 +1,12 @@
 // tests/helpers.mjs - shared assertions and headless sandbox setup for the smoke suites.
 import { createState, PHASES } from '../src/state.js';
+import { FIXED_DT, stepSim } from '../src/loop.js';
 import { SANDBOX } from '../src/data/waves.js';
-import { buildStreet, createGrid, updateBuildings } from '../src/sim/buildings.js';
-import { spawnMech, updateMech } from '../src/sim/mech.js';
-import { initProjectiles, updateCombat } from '../src/sim/combat.js';
-import { updateEnemies } from '../src/sim/enemies.js';
+import { buildStreet, createGrid } from '../src/sim/buildings.js';
+import { spawnMech } from '../src/sim/mech.js';
+import { initProjectiles } from '../src/sim/combat.js';
 
-export const DT = 1 / 60;
+export const DT = FIXED_DT;
 export const counter = { passed: 0 };
 export function check(name, cond) {
   if (!cond) throw new Error('FAILED: ' + name);
@@ -31,13 +31,9 @@ export function sandbox(layout = []) {
   return s;
 }
 
-// One fixed step in the main-loop order; returns the events it produced.
+// One fixed step; returns the events it produced.
 export function step(s) {
-  updateMech(s, DT);
-  updateEnemies(s, DT);
-  updateCombat(s, DT);
-  updateBuildings(s, DT);
-  s.input.jumpPressed = s.input.dashPressed = false;
+  stepSim(s, DT);
   return s.events.splice(0);
 }
 

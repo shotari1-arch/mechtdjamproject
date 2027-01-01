@@ -1,0 +1,30 @@
+// loop.js - the fixed-step simulation loop. No DOM: main.js feeds it real time.
+import { updateMech } from './sim/mech.js';
+import { updateEnemies } from './sim/enemies.js';
+import { updateCombat } from './sim/combat.js';
+import { updateBuildings } from './sim/buildings.js';
+
+export const FIXED_DT = 1 / 60;
+export const MAX_DT = 0.05;
+
+export function stepSim(state, dt) {
+  state.time += dt;
+  updateMech(state, dt);
+  updateEnemies(state, dt);
+  updateCombat(state, dt);
+  updateBuildings(state, dt);
+  // Edge-triggered inputs are consumed by the first step that sees them.
+  state.input.jumpPressed = false;
+  state.input.dashPressed = false;
+}
+
+// Runs every whole step that fits in `acc` seconds and returns the unspent time.
+// A clash starts its hit-stop on the spot: the rest of the frame is dropped.
+export function advance(state, acc) {
+  while (acc >= FIXED_DT) {
+    stepSim(state, FIXED_DT);
+    acc -= FIXED_DT;
+    if (state.hitStop > 0) return 0;
+  }
+  return acc;
+}

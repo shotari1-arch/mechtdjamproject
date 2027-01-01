@@ -12,6 +12,7 @@ const HEAVY_LAND_VY = 760;
 const HEAVY_LAND_DAMAGE = 45;
 const SKID_FACTOR = 1.35; // above this multiple of the walk speed the feet slide
 const FALL_CAP = 1450;
+const DASH_BUFFER = 0.14; // a dash pressed this long before it is possible still fires
 
 // --- One mass number from the parts steers gait, dash, recoil and landing. ---
 // Tuned anchors: gait 1.05 / 0.86 / 0.60 strides/s and dash cooldown 0.63-0.88 s
@@ -60,7 +61,7 @@ export function spawnMech(state) {
     facing: 1, aim: 0, grounded: true, boosting: false,
     energy: partById('ion-booster').stats.energy,
     overheated: false, moveLock: 0,
-    dashTimer: 0, dashCd: 0, dashDirX: 1, dashDirY: 0,
+    dashTimer: 0, dashCd: 0, dashBuffer: 0, dashDirX: 1, dashDirY: 0,
     landTimer: 0, gaitPhase: 0, skidding: false,
     mass, massClass, gaitHz: gaitHzForMass(mass),
     slots,
@@ -136,8 +137,10 @@ export function updateMech(state, dt) {
 
   // Dash: Shift or Space, toward the aim direction, booster-dependent.
   // The dash vector is the aim vector, so a dash is also a quick turn.
-  if (input.dashPressed && !booster.broken && !mech.overheated && mech.dashCd <= 0 && mech.energy >= boostStats.dashCost) {
+  if (input.dashPressed) mech.dashBuffer = DASH_BUFFER;
+  if (mech.dashBuffer > 0 && !state.defeat && !booster.broken && !mech.overheated && mech.dashCd <= 0 && mech.energy >= boostStats.dashCost) {
     spendEnergy(state, mech, boostStats.dashCost);
+    mech.dashBuffer = 0;
     mech.dashTimer = boostStats.dashTime;
     mech.dashCd = dashCooldownForMass(mech.mass);
     const len = Math.hypot(Math.cos(mech.aim), Math.sin(mech.aim)) || 1;
@@ -145,6 +148,8 @@ export function updateMech(state, dt) {
     mech.dashDirY = Math.sin(mech.aim) / len;
     state.events.push({ type: 'DASH', x: mech.x, y: mech.y - mech.h / 2 });
   }
+
+  if (mech.dashBuffer > 0) mech.dashBuffer -= dt;
 
   const speedMul = legs.broken ? 0.35 : 1;
   if (mech.dashTimer > 0) {
