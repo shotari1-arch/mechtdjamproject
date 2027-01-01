@@ -1,8 +1,9 @@
 // render/mechRig.js - analytic 2-bone IK (law of cosines, no iterative solvers).
 // Input: hip point, foot target, L1, L2, bendDir (1 heavy/human, -1 avian).
-// Feet come from render/gait.js; landing: hip impulse on a damped spring + HEAVY_LAND event.
+// Feet come from render/gait.js; landing: LAND events kick a damped spring under the hip.
 // Broken legs: lower hip and a limp (the right step is shortened by 50%). Parts are drawn from data (silhouette + color, no text labels).
 
+import { LAND_BEND } from '../sim/mech.js';
 import { createGait, updateGait } from './gait.js';
 
 export function solveKnee(hip, foot, L1, L2, bendDir) {
@@ -23,6 +24,27 @@ export function solveKnee(hip, foot, L1, L2, bendDir) {
 
 export function createRig() {
   return { gait: createGait(), springOff: 0, springVel: 0 };
+}
+
+// Hip drop after a landing: an underdamped spring, kicked so that its first swing
+// peaks at the bend the mass class calls for (LAND_BEND, a fraction of mech height).
+const SPRING_K = 170, SPRING_C = 13;
+const OMEGA = Math.sqrt(SPRING_K), ZETA = SPRING_C / (2 * OMEGA);
+const KICK_PER_PX = OMEGA * Math.exp(ZETA / Math.sqrt(1 - ZETA * ZETA) * Math.acos(ZETA));
+const FULL_BEND_VY = 1100; // landing speed that uses the whole bend
+
+export function updateLandingSpring(rig, mech, events, dt) {
+  for (const ev of events) {
+    if (ev.type !== 'LAND') continue;
+    const k = Math.min(1, ev.vy / FULL_BEND_VY);
+    rig.springVel += LAND_BEND[mech.massClass] * mech.h * k * k * KICK_PER_PX;
+  }
+  // Short substeps keep the depth of the bend independent of the frame rate.
+  const n = Math.ceil(dt / 0.002), h = dt / n;
+  for (let i = 0; i < n; i++) {
+    rig.springVel += (-SPRING_K * rig.springOff - SPRING_C * rig.springVel) * h;
+    rig.springOff += rig.springVel * h;
+  }
 }
 
 function limb(ctx, ax, ay, bx, by, cx, cy, color, width) {
@@ -46,18 +68,7 @@ export function drawMech(ctx, rig, state, events, dt, groundAt) {
   const L1 = vis.upperLen, L2 = vis.lowerLen;
   const hipH = legsBroken ? 42 : 52;
 
-  // Landing spring: LAND events kick a damped spring under the hip.
-  // Kick strength follows the mass-class hip bend (0.17 / 0.20 / 0.24 H by class).
-  const bendK = (mech.landBend || 0.20) / 0.20;
-  for (const ev of events) {
-    if (ev.type === 'LAND') rig.springVel += Math.min(ev.vy, 1000) * 0.014 * bendK;
-    if (ev.type === 'HEAVY_LAND') rig.springVel += 9 * bendK;
-  }
-  const acc = -170 * rig.springOff - 13 * rig.springVel;
-  rig.springVel += acc * dt;
-  rig.springOff += rig.springVel * dt;
-  if (rig.springOff > 16) rig.springOff = 16;
-
+  updateLandingSpring(rig, mech, events, dt);
   updateGait(rig.gait, mech, dt, groundAt);
   const [footL, footR] = rig.gait.feet;
   const hip = { x: mech.x, y: mech.y - hipH + rig.gait.hipDrop + rig.springOff };

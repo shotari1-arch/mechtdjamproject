@@ -17,7 +17,7 @@ const FALL_CAP = 1450;
 // Tuned anchors: gait 1.05 / 0.86 / 0.60 strides/s and dash cooldown 0.63-0.88 s
 // for light / medium / heavy builds.
 const GAIT_ANCHORS = [[40, 1.05], [59, 0.86], [80, 0.60]];
-const LAND_BEND = { light: 0.17, medium: 0.20, heavy: 0.24 }; // hip bend, fraction of H
+export const LAND_BEND = { light: 0.17, medium: 0.20, heavy: 0.24 }; // hip bend, fraction of H
 const LAND_LOCK = { light: 0.10, medium: 0.16, heavy: 0.22 };
 
 export function gaitHzForMass(mass) {
@@ -62,7 +62,7 @@ export function spawnMech(state) {
     overheated: false, moveLock: 0,
     dashTimer: 0, dashCd: 0, dashDirX: 1, dashDirY: 0,
     landTimer: 0, gaitPhase: 0, skidding: false,
-    mass, massClass, gaitHz: gaitHzForMass(mass), landBend: LAND_BEND[massClass],
+    mass, massClass, gaitHz: gaitHzForMass(mass),
     slots,
   };
   state.defeat = false;
