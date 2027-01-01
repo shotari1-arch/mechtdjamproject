@@ -27,7 +27,7 @@ export function assembleKit(spec) {
       compress: [1.95 / m ** .3, .58], hitSpine: [2.3 / m ** .2, .5],
     },
     walk: .86 * legs.walk / m ** .35, accel: 3.0 / m, brake: 3.4 / m ** .7,       // [H/s], [H/s^2]
-    thrust: thrusters.thrust / mass * GRAVITY, climb: thrusters.climb,
+    thrust: thrusters.thrust / mass * GRAVITY, climb: thrusters.climb, climbCost: thrusters.climbCost,
     dashSpeed: thrusters.dash / mass, dashTime: .24 + .10 * m, dashRamp: .045 * m, dashCd: .38 + .34 * m,
     jump: .30 * legs.jump, turnRate: 1.7 / m ** .55, turnRateFast: 4.4 / m ** .35,
   };

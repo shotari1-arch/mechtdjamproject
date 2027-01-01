@@ -2,8 +2,8 @@
 import { damageMechSlot } from '../src/sim/mech.js';
 import { check, count, placeMech, run, sandbox } from './helpers.mjs';
 
-function airborne(height = 400, press = {}) {
-  const s = sandbox();
+function airborne(height = 400, press = {}, preset = 'medium') {
+  const s = sandbox([], preset);
   placeMech(s, 340, height);
   Object.assign(s.input, press);
   return s;
@@ -61,4 +61,8 @@ for (const [name, press] of [['a second press', { hoverPressed: true }], ['W', {
   const v = fly.mech.vx;
   run(fly, 8);
   check('without input the mech glides', fly.mech.vx < v && fly.mech.vx > v * 0.4);
+}
+{ // Haul thrusters lift twice the mass of a light build: they pay less energy for it.
+  const climb = preset => { const s = airborne(300, { up: true }, preset); run(s, 60); return (s.grid.groundY - s.mech.y - 300) / (100 - s.mech.energy); };
+  check('a heavy build climbs as far on its energy as a medium one', climb('heavy') > climb('medium') * 0.95);
 }

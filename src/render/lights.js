@@ -10,7 +10,7 @@ export function collectLights(state, fx, city, lamps, paint, x0, x1) {
   const L = [], seen = (x, r) => x > x0 - r && x < x1 + r, body = state.mech.body;
   for (const b of fx.flashes) { const u = 1 - b.t / 0.22, r = b.r * SCALE; L.push({ x: b.x * SCALE, y: b.y * SCALE, z: 34, r: r * 2.3, power: 1.05 * u, kind: 1, pool: r * 2.2 }); }
   for (const p of state.projectiles) {
-    if (p.active) L.push({ x: pxX(p.x), y: pxY(p.y), z: 20, r: p.kind === 'cannon' ? 120 : 62, power: 0.6, kind: p.kind === 'rifle' ? 2 : 1, pool: p.kind === 'cannon' ? 76 : 40 });
+    if (p.active) L.push({ x: pxX(p.x), y: pxY(p.y), z: 20, r: p.kind === 'cannon' ? 120 : 62, power: 0.6, kind: 1, pool: p.kind === 'cannon' ? 76 : 40 });
   }
   for (const o of fx.fires) {
     const x = o.x * SCALE, f = 0.85 + 0.15 * noise(fx.time * 12 | 0, o.x);

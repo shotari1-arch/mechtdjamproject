@@ -26,13 +26,11 @@ export function drawClouds(g, o, x0, x1, layer) {
   }
 }
 
-const PLAIN = { rifle: ['#2f86c4', '#84e1ed'], maul: ['#c64f21', '#f2be4c'] };
 export function drawProjectiles(g, projectiles, glow) {
   for (const p of projectiles) {
     if (!p.active) continue;
     const n = Math.hypot(p.vx, p.vy) || 1, dx = p.vx / n, dy = p.vy / n, x = pxX(p.x), y = pxY(p.y), ray = (a, b, w, c) => line(g, x - dx * a, y - dy * a, x - dx * b, y - dy * b, w, css(c));
     if (p.kind === 'cannon') { ray(64, 34, 1, '#c64f21'); ray(40, 0, 2, '#e68f35'); ray(22, 0, 3, '#f2be4c'); ray(9, 0, 2, '#fffaeb'); continue; }
-    if (PLAIN[p.kind]) { ray(18, 6, 1, PLAIN[p.kind][0]); ray(8, 0, p.kind === 'maul' ? 4 : 2, PLAIN[p.kind][1]); continue; }
     const f = 5 + noise(p.t * 60, p.index) * 6;
     ray(6 + f, 6, 1, '#e46b26'); ray(9, 5, 3, '#f2be4c');
     if (glow) continue;

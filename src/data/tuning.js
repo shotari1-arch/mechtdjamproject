@@ -5,7 +5,8 @@ export const CLASH = {
   hitStop: 0.30,
   zoom: 1.18, zoomTime: 0.4,
   attackWindow: 0.15,      // early attack frames still count as clashable
-  dashRange: 135, dashKnockback: 680, defaultKnockback: 640,
+  dashRange: 135, launchRange: 200, // a dash or a rocket launch this close to the elite answers the telegraph
+  dashKnockback: 680, defaultKnockback: 640,
   launchVy: -430, launchTime: 0.6,
   roofImpactVy: 320,       // slowest landing on a roof that counts as an impact
 };

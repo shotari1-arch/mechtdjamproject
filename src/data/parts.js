@@ -2,9 +2,7 @@
 // Part schema: { id, name, slot: 'arm'|'legs'|'torso'|'booster', cost, tier, maxHp,
 //   frame?: key into LEGS / TORSOS / THRUSTERS of data/kits.js (mass, bones and handling live there),
 //   weapon?: { archetype, canClash, clashBonusKnockback, ... } }
-// Weapon archetypes 'cannon' and 'rockets' take their ballistics from data/kits.js; 'rifle' and 'maul' are
-// plain projectiles: { damage, buildingDamageMult, cooldown, momentum, range, projectileSpeed }, speeds and
-// range in street pixels, momentum in tonnes * body units / s (velocity change = momentum / mech mass).
+// Weapon archetypes 'cannon' and 'rockets' take their ballistics from data/kits.js.
 // Armor follows the mass of a part: maxHp of the legs, torsos and boosters grows with it.
 // 'arm' weapons fit both leftArm and rightArm.
 // A corruption is a modifier attached to a part when it drops from an elite (deterministic cost, never a random malfunction):
@@ -17,20 +15,6 @@ export const PARTS = [
   {
     id: 'shoulder-launcher', name: 'Shoulder Launcher', slot: 'arm', cost: 0, tier: 1, maxHp: 60,
     weapon: { archetype: 'rockets', canClash: true, clashBonusKnockback: 720 },
-  },
-  {
-    id: 'pulse-rifle', name: 'Pulse Rifle', slot: 'arm', cost: 0, tier: 1, maxHp: 45,
-    weapon: {
-      archetype: 'rifle', damage: 12, buildingDamageMult: 0.6, cooldown: 0.13,
-      momentum: 1500, range: 810, projectileSpeed: 900, canClash: false, clashBonusKnockback: 0,
-    },
-  },
-  {
-    id: 'clash-maul', name: 'Clash Maul', slot: 'arm', cost: 0, tier: 1, maxHp: 60,
-    weapon: {
-      archetype: 'maul', damage: 34, buildingDamageMult: 1.6, cooldown: 0.55,
-      momentum: 6000, range: 160, projectileSpeed: 520, canClash: true, clashBonusKnockback: 720,
-    },
   },
   { id: 'reverse-legs', name: 'Reverse-Joint Legs', slot: 'legs', frame: 'reverse', cost: 0, tier: 1, maxHp: 52 },
   { id: 'biped-legs', name: 'Biped Legs', slot: 'legs', frame: 'biped', cost: 0, tier: 1, maxHp: 70 },

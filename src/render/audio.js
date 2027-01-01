@@ -61,10 +61,8 @@ export function handleAudioEvent(ev) {
   if (!actx) return;
   switch (ev.type) {
     case 'SHOT':
-      if (ev.kind === 'maul') { tone(170, 55, 0.16, 'sawtooth', 0.13); noise(0.1, 'lowpass', 900, 200, 0.1); }
-      else if (ev.kind === 'cannon') { tone(150, 38, 0.28, 'sawtooth', 0.2); noise(0.3, 'lowpass', 2200, 120, 0.28); }
-      else if (ev.kind === 'rocket') noise(0.16, 'bandpass', 700, 2100, 0.08);
-      else tone(880, 210, 0.07, 'square', 0.07);
+      if (ev.kind === 'cannon') { tone(150, 38, 0.28, 'sawtooth', 0.2); noise(0.3, 'lowpass', 2200, 120, 0.28); }
+      else noise(0.16, 'bandpass', 700, 2100, 0.08);
       break;
     case 'BLAST':
       if (ev.kind === 'cannon') { noise(0.45, 'lowpass', 700, 60, 0.26); tone(95, 34, 0.35, 'sine', 0.2); }
@@ -73,7 +71,6 @@ export function handleAudioEvent(ev) {
     case 'RAM': noise(0.2, 'lowpass', 700, 100, 0.2); tone(110, 45, 0.18, 'square', 0.1); break;
     case 'TAKEOFF': noise(0.22, 'bandpass', 300, 900, 0.07); break;
     case 'HIT_ENEMY': noise(0.05, 'highpass', 1800, 0, 0.05); break;
-    case 'HIT_CELL': noise(0.05, 'lowpass', 900, 300, 0.06); break;
     case 'FOOTSTEP': noise(0.04, 'lowpass', 480, 0, 0.035); break;
     case 'LAND':
       noise(0.08 + 0.2 * ev.force, 'lowpass', 300, 80, 0.09 + 0.12 * ev.force);

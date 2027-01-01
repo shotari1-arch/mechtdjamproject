@@ -1,5 +1,6 @@
 // tests/clash.test.mjs - the clash window, its triggers and the launch impact (DESIGN.md section 9).
 import { ENEMIES } from '../src/data/enemies.js';
+import { CLASH } from '../src/data/tuning.js';
 import { SANDBOX } from '../src/data/waves.js';
 import { CELL, isSolid } from '../src/sim/buildings.js';
 import { triggerClash } from '../src/sim/clash.js';
@@ -33,12 +34,27 @@ for (const [name, state, stateT, clashes] of [
   s.input.dashPressed = true;
   check(`a dash ${name} ${clashes ? 'clashes' : 'does not clash'}`, count(step(s), 'CLASH') === clashes);
 }
+for (const [react, clashes] of [[0, 1], [0.15, 1], [0.3, 1], [0.8, 0]]) { // the answer is the launch: no rocket has to arrive in time
+  const s = duel('telegraph');
+  const events = run(s, 70, i => { if (i === Math.round(react * 60)) s.input.fireRPressed = true; });
+  check(`launching rockets ${react} s into a telegraph ${clashes ? 'clashes' : 'is too late'}`, count(events, 'CLASH') === clashes);
+}
 {
   const s = duel('telegraph');
-  s.enemies[0].x += 30;
-  Object.assign(s.input, { mouseWorldX: s.enemies[0].x, mouseWorldY: s.enemies[0].y - 40, fireRPressed: true });
-  const hold = () => { if (s.enemies[0] && s.enemies[0].state === 'telegraph') s.enemies[0].stateT = 0; };
-  check('a canClash weapon clashes', count(run(s, 110, hold), 'CLASH') === 1);
+  s.enemies[0].x = s.mech.x + CLASH.launchRange + 40;
+  s.input.fireRPressed = true;
+  check('a far elite is not clashed by a launch', count(run(s, 3), 'CLASH') === 0);
+}
+{
+  const s = duel('telegraph');
+  s.input.fireR = true;
+  check('a trigger that was held all along does not answer a telegraph', count(run(s, 20), 'CLASH') === 0);
+}
+{
+  const s = duel('telegraph');
+  s.mech.body.drive.rocketCd = 2;
+  s.input.fireR = s.input.fireRPressed = true;
+  check('a launcher that reloads cannot clash', count(run(s, 20), 'CLASH') === 0);
 }
 {
   const s = duel('telegraph');
@@ -94,4 +110,27 @@ for (const [side, col, dir] of [['right', 40, 1], ['left', 20, -1]]) {
 { // The wall is more than 0.6 s of flight away: the launch is over before contact.
   const r = launch([block(70, 6, 8)], 900, ground, 1);
   check('no impact after the 0.6 s launch window', count(r.events, 'IMPACT') === 0 && r.destroyed === 0);
+}
+
+// --- Parts are armor, and the last clash finishes the elite ---
+{
+  const s = sandbox([block(40, 6, 8)]);
+  placeMech(s, 64);
+  spawnElite(s, 900);
+  const e = s.enemies[0];
+  for (let i = 0; i < 3; i++) triggerClash(s, e, 1, 720);
+  check('three clashes strip every part and leave the elite alive', e.parts.every(p => p.broken) && e.hp > 0);
+  Object.assign(e, { x: 900, y: ground, hp: 999 });
+  triggerClash(s, e, 1, 720);
+  const events = run(s, 60);
+  check('a clash without parts left finishes it on impact', count(events, 'IMPACT') === 1 && count(events, 'DEATH') === 1 && s.kills === 1);
+}
+{
+  const s = sandbox();
+  placeMech(s, 64);
+  spawnElite(s, 900);
+  const e = s.enemies[0];
+  e.parts.forEach(p => { p.broken = true; });
+  triggerClash(s, e, 1, 720);
+  check('or when it comes down in the open', count(run(s, 90), 'DEATH') === 1);
 }

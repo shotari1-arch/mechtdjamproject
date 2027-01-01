@@ -78,17 +78,21 @@ and settle as visual rubble (no collision with settled debris). Full algorithm: 
   figures). They head for the hangar and gnaw through building cells in their path - they cause
   collapses themselves.
 - Elites (3 archetypes): zombie-machine hybrids. They hunt the mech, climb and jump, and fight in
-  melee clashes. Their machine parts are loot.
+  melee clashes. Their machine parts are loot and armor: each intact part lowers the weapon damage that
+  gets through (`armor` in `src/data/enemies.js`), so a clash is the fast way to kill one. Falling rubble
+  ignores the armor.
 - Boss (wave 12): phases driven by its destroyed parts; killing it drops a signature part.
   The boss gets its own spec section before implementation (open point, section 12).
 
 ## 9. Clash (the iconic mechanic)
 
 An elite enters TELEGRAPH for 0.45 s (bright cross flash on its weapon, rising audio cue). If the
-player dashes or attacks with a canClash weapon inside the telegraph/early attack window: hit-stop
+player dashes at it or launches a canClash weapon close by inside the telegraph/early attack window
+(a fresh press; a held trigger does not count): hit-stop
 0.30 s, camera zoom 1.18 for 0.4 s, the elite loses 1 random machine part and is launched with heavy
 knockback; if it hits a building within 0.6 s it destroys a 2x2 cell area, triggering a support
-recompute - the ceiling comes down on the horde. No weapon-class tables: one mechanic, readable
+recompute - the ceiling comes down on the horde. A clash with an elite that has no parts left finishes it
+at the end of the flight. No weapon-class tables: one mechanic, readable
 in a trailer.
 
 ## 10. Waves and acts

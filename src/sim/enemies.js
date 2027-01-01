@@ -177,11 +177,12 @@ function updateElite(state, e, dt) {
       const { col, row } = impactArea(state.grid, e, res);
       state.events.push({ type: 'IMPACT', x: e.x, y: e.y - e.h / 2 });
       destroyArea2x2(state, col, row);
-      e.hp -= d.launchedImpactDamage;
+      e.hp -= e.doomed ? e.hp : d.launchedImpactDamage;
       e.launchedTimer = 0;
       e.state = 'recover'; e.stateT = 0;
       e.vx = 0;
     } else if (e.launchedTimer <= 0 && res.grounded) {
+      if (e.doomed) e.hp = 0;
       e.state = 'hunt'; e.stateT = 0; e.cooldown = d.cooldownTime;
     }
     return;

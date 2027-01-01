@@ -66,7 +66,7 @@ function fly(body, h) {
   body.phaseT += h;
   stepCompression(body, h, 0.19);
   const c = thrust(body);
-  if (c > 0 && !d.dash) spend(body, ENERGY.climb * c / limit * h);
+  if (c > 0 && !d.dash) spend(body, ENERGY.climb * body.kit.climbCost * c / limit * h);
   d.thrust = Math.max(d.thrust, c / limit);
   body.vy += (c - GRAVITY - (body.orders.down ? HANDLING.fastFall * GRAVITY : 0)) * h;
   body.vy = Math.max(body.vy, -HANDLING.fallCap);

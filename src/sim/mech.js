@@ -10,8 +10,9 @@ import { SANDBOX } from '../data/waves.js';
 import { applyKit, createBody, stepBody } from './body/body.js';
 import { dash, setHover } from './body/flight.js';
 import { applyHit, freeze, knockDown } from './body/hits.js';
-import { airborne, muzzle, operational } from './body/status.js';
-import { fireCannon, fireRockets, recoil } from './body/weapons.js';
+import { airborne } from './body/status.js';
+import { fireCannon, fireRockets } from './body/weapons.js';
+import { launchClash } from './clash.js';
 import { createMechWorld, toBodyX, toBodyY, toStreetX, toStreetY } from './mechWorld.js';
 import { rocketTarget, spawnProjectile } from './projectiles.js';
 
@@ -19,7 +20,7 @@ export const SLOT_KEYS = ['leftArm', 'rightArm', 'legs', 'torso', 'booster'];
 const TRIGGERS = [['rightArm', 'fireL'], ['leftArm', 'fireR']]; // slot, input
 
 function makeSlot(part) {
-  return { part, hp: part.maxHp, maxHp: part.maxHp, broken: false, cd: 0, buffer: 0 };
+  return { part, hp: part.maxHp, maxHp: part.maxHp, broken: false, buffer: 0 };
 }
 
 export function spawnMech(state, frame = PRESETS.medium) {
@@ -96,27 +97,15 @@ export function damageMechSlot(state, slotKey, dmg, impulse = null) {
   freeze(body, 0.045);
 }
 
-// Plain weapons fire along the barrel; the cannon and the launcher belong to the body.
-function firePlain(state, mech, slot) {
-  const body = mech.body, weapon = slot.part.weapon;
-  if (slot.cd > 0 || !operational(body) || Math.abs(body.turn) < 0.75 || body.drive.aimWeight < 0.8) return false;
-  const tip = muzzle(body), x = toStreetX(tip.x), y = toStreetY(state, tip.y), angle = Math.atan2(tip.dy, tip.dx);
-  slot.cd = weapon.cooldown;
-  recoil(body, -tip.dx, -tip.dy, weapon.momentum, 1);
-  spawnProjectile(state, weapon.archetype, x, y, angle, weapon);
-  state.events.push({ type: 'SHOT', x, y, angle, kind: weapon.archetype });
-  return true;
-}
-
 function triggerWeapons(state, mech, input, dt) {
   for (const [key, trigger] of TRIGGERS) {
     const slot = mech.slots[key];
-    slot.cd = Math.max(0, slot.cd - dt);
     slot.buffer = input[trigger + 'Pressed'] ? FIRE_BUFFER : slot.buffer - dt; // a short click is not lost
     if (slot.broken || !(input[trigger] || slot.buffer > 0)) continue;
-    const kind = slot.part.weapon.archetype;
-    const fired = kind === 'cannon' ? fireCannon(mech.body) : kind === 'rockets' ? fireRockets(mech.body) : firePlain(state, mech, slot);
-    if (fired) slot.buffer = 0;
+    const weapon = slot.part.weapon;
+    if (!(weapon.archetype === 'cannon' ? fireCannon : fireRockets)(mech.body)) continue;
+    if (slot.buffer > 0) launchClash(state, weapon); // a fresh press: holding the trigger is no answer
+    slot.buffer = 0;
   }
 }
 

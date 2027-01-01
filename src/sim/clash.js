@@ -1,6 +1,7 @@
 // sim/clash.js - the clash (DESIGN.md section 9): an elite enters TELEGRAPH (0.45 s); a dash or a canClash
-// weapon hit inside the window triggers hit-stop and a CLASH event (the camera zooms on it), the elite loses
-// one random machine part and is launched; hitting a building destroys a 2x2 cell area (sim/enemies.js).
+// weapon launched close by (or hitting) inside the window triggers hit-stop and a CLASH event (the camera zooms
+// on it), the elite loses one random machine part and is launched; hitting a building destroys a 2x2 cell area
+// (sim/enemies.js). An elite without parts left does not survive the flight.
 import { ENEMIES } from '../data/enemies.js';
 import { CLASH } from '../data/tuning.js';
 
@@ -18,7 +19,7 @@ export function triggerClash(state, elite, dirX, knockback) {
     lost.broken = true;
     elite.hp -= ENEMIES.mauler.clashPartDamage;
     state.events.push({ type: 'PART_LOST', x: elite.x, y: elite.y - elite.h / 2, part: lost.id });
-  }
+  } else elite.doomed = true;
   elite.state = 'launched';
   elite.stateT = 0;
   elite.launchedTimer = CLASH.launchTime;
@@ -27,15 +28,22 @@ export function triggerClash(state, elite, dirX, knockback) {
   state.events.push({ type: 'CLASH', x: elite.x, y: elite.y - elite.h / 2 });
 }
 
-// Dashing through a telegraphing elite also triggers the clash.
-export function updateDashClash(state) {
+// Clashes every elite in its window within `range` of the mech, away from the mech.
+function clashAround(state, range, knockback) {
   const mech = state.mech;
-  if (!mech || state.defeat || !mech.dashing) return;
   for (const e of state.enemies) {
     if (e.hp <= 0 || !eliteInClashWindow(e)) continue;
     const dx = e.x - mech.x, dy = (e.y - e.h / 2) - (mech.y - mech.h / 2);
-    if (dx * dx + dy * dy <= CLASH.dashRange * CLASH.dashRange) {
-      triggerClash(state, e, Math.sign(dx) || mech.facing, CLASH.dashKnockback);
-    }
+    if (dx * dx + dy * dy <= range * range) triggerClash(state, e, Math.sign(dx) || mech.facing, knockback);
   }
+}
+
+// Dashing through a telegraphing elite also triggers the clash.
+export function updateDashClash(state) {
+  if (state.mech && !state.defeat && state.mech.dashing) clashAround(state, CLASH.dashRange, CLASH.dashKnockback);
+}
+
+// So does launching a canClash weapon: its first blast meets the elite, the rockets follow.
+export function launchClash(state, weapon) {
+  if (weapon.canClash) clashAround(state, CLASH.launchRange, weapon.clashBonusKnockback);
 }

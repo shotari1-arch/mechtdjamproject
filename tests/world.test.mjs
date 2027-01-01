@@ -1,9 +1,13 @@
 // tests/world.test.mjs - explosions, falling debris and enemy behavior.
 import { ENEMIES } from '../src/data/enemies.js';
 import { SANDBOX } from '../src/data/waves.js';
-import { CELL, MAT_EXPLOSIVE, damageCell, debrisDamage, isSolid } from '../src/sim/buildings.js';
-import { spawnElite, spawnFodder } from '../src/sim/enemies.js';
-import { block, check, count, placeMech, run, sandbox } from './helpers.mjs';
+import { createState } from '../src/state.js';
+import { PRESETS } from '../src/data/kits.js';
+import { spawnMech } from '../src/sim/mech.js';
+import { initProjectiles } from '../src/sim/projectiles.js';
+import { CELL, MAT_EXPLOSIVE, buildStreet, damageCell, debrisDamage, isSolid } from '../src/sim/buildings.js';
+import { spawnElite, spawnFodder, spawnInitial } from '../src/sim/enemies.js';
+import { block, check, count, placeMech, run, sandbox, solidCells, step } from './helpers.mjs';
 
 const totalHp = s => Object.values(s.mech.slots).reduce((sum, slot) => sum + slot.hp, 0);
 
@@ -87,4 +91,14 @@ const totalHp = s => Object.values(s.mech.slots).reduce((sum, slot) => sum + slo
   placeMech(s, 500);
   spawnElite(s, 900);
   check('an elite climbs a low building to reach the mech', count(run(s, 300), 'TELEGRAPH') > 0);
+}
+
+// --- The street as cover ---
+{ // Nobody fights: fodder may open the first buildings, but the cover outlasts the first two minutes.
+  const s = createState();
+  buildStreet(s); spawnMech(s, PRESETS.medium); initProjectiles(s); spawnInitial(s);
+  s.director.eliteTimer = 1e9;
+  const before = solidCells(s);
+  for (let i = 0; i < 120 * 60; i++) { step(s); for (const k in s.mech.slots) s.mech.slots[k].hp = 999; }
+  check('an undefended street keeps a third of its cells for two minutes', solidCells(s) > before / 3 && solidCells(s) < before);
 }

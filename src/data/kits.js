@@ -24,11 +24,11 @@ export const ARMS = {
   standard: { name: 'Standard', mass: 10, bulk: 1.08, bones: { upperArm: .150, foreArm: .160 } },
   heavy: { name: 'Heavy', mass: 15, bulk: 1.42, bones: { upperArm: .152, foreArm: .165 } },
 };
-// thrust: [t * g], climb: top ascent speed, dash: impulse divided by the mass.
+// thrust: [t * g], climb: top ascent speed, climbCost: multiplies ENERGY.climb, dash: impulse divided by the mass.
 export const THRUSTERS = {
-  jump: { name: 'Jump', mass: 4, thrust: 112, climb: 470, dash: 60000, bulk: .85 },
-  standard: { name: 'Standard', mass: 6, thrust: 128, climb: 410, dash: 67000, bulk: 1.05 },
-  haul: { name: 'Haul', mass: 9, thrust: 160, climb: 340, dash: 78000, bulk: 1.35 },
+  jump: { name: 'Jump', mass: 4, thrust: 112, climb: 470, climbCost: 1, dash: 60000, bulk: .85 },
+  standard: { name: 'Standard', mass: 6, thrust: 128, climb: 410, climbCost: 1, dash: 67000, bulk: 1.05 },
+  haul: { name: 'Haul', mass: 9, thrust: 160, climb: 340, climbCost: 0.65, dash: 78000, bulk: 1.35 },
 };
 // momentum: of the shell and its gases; the mech's velocity change is momentum / mass.
 // speed, launchSpeed, blast (radius) and force (push on debris) use body units, damage is before the
@@ -37,7 +37,8 @@ export const CANNON = { name: 'Arm cannon', mass: 8, momentum: 11500, reload: 1.
 export const LAUNCHER = {
   name: 'Shoulder launcher', mass: 5, momentum: 1500, salvo: 6, interval: 0.085, openTime: 0.22, reload: 4.2,
   launchSpeed: 430, speed: 820, accel: 900, damage: 78, blast: 62, force: 150,
-  guideAfter: 0.30, turnRate: 4.2, sag: 0.3, life: 4.5, // [s], [rad/s] toward the target, [rad/s] without one, [s]
+  guideAfter: 0.30, sag: 0.3, life: 4.5,                // [s], [rad/s] without a target, [s]
+  turnRate: 4.2, turnRateMax: 16, closeTurn: 2.6,       // [rad/s] far and near; near = closeTurn * speed / distance
   lockRange: 230, spread: [13, 11],                     // an enemy this close to the cursor is tracked; offsets per rocket
 };
 // What a blast does: share of the damage for a direct hit and for a near miss (fading to zero at
