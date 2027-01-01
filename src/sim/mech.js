@@ -10,7 +10,7 @@ import { moveAndCollide, damageCell, colAtX } from './buildings.js';
 export const SLOT_KEYS = ['leftArm', 'rightArm', 'legs', 'torso', 'booster'];
 const HEAVY_LAND_VY = 760;
 const HEAVY_LAND_DAMAGE = 45;
-const FOOTSTEP_STRIDE = 55;
+const SKID_FACTOR = 1.35; // above this multiple of the walk speed the feet slide
 const FALL_CAP = 1450;
 
 // --- One mass number from the parts steers gait, dash, recoil and landing. ---
@@ -61,7 +61,7 @@ export function spawnMech(state) {
     energy: partById('ion-booster').stats.energy,
     overheated: false, moveLock: 0,
     dashTimer: 0, dashCd: 0, dashDirX: 1, dashDirY: 0,
-    landTimer: 0, strideAcc: 0,
+    landTimer: 0, gaitPhase: 0, skidding: false,
     mass, massClass, gaitHz: gaitHzForMass(mass), landBend: LAND_BEND[massClass],
     slots,
   };
@@ -174,7 +174,7 @@ export function updateMech(state, dt) {
   }
   if (mech.grounded) mech.energy = Math.min(boostStats.energy, mech.energy + boostStats.regen * dt);
 
-  const wasGrounded = mech.grounded;
+  const wasGrounded = mech.grounded, fromX = mech.x;
   const res = moveAndCollide(state, mech, dt);
   mech.grounded = res.grounded;
   if (res.grounded && !wasGrounded) {
@@ -191,16 +191,15 @@ export function updateMech(state, dt) {
     }
   }
 
-  // Footstep audio/VFX cadence while moving on the ground; stride length
-  // follows the mass-driven gait rate (heavier build = longer, slower strides).
-  const strideLen = FOOTSTEP_STRIDE * (0.86 / mech.gaitHz);
-  if (mech.grounded && Math.abs(mech.vx) > 20) {
-    mech.strideAcc += Math.abs(mech.vx) * dt;
-    if (mech.strideAcc >= strideLen) {
-      mech.strideAcc -= strideLen;
+  // Walk cycle: the phase (0..1) advances with the distance covered, signed by
+  // direction. The left foot lands at phase 0, the right foot at phase 0.5.
+  const walkSpeed = legStats.speed * speedMul;
+  mech.skidding = mech.grounded && Math.abs(mech.vx) > walkSpeed * SKID_FACTOR;
+  if (mech.grounded && !mech.skidding) {
+    const before = Math.floor(mech.gaitPhase * 2);
+    mech.gaitPhase = (mech.gaitPhase + (mech.x - fromX) / legStats.strideLength + 1) % 1;
+    if (Math.abs(mech.vx) > 20 && Math.floor(mech.gaitPhase * 2) !== before) {
       state.events.push({ type: 'FOOTSTEP', x: mech.x, y: mech.y });
     }
-  } else {
-    mech.strideAcc = 0;
   }
 }

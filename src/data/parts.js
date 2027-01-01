@@ -26,7 +26,7 @@ export const PARTS = [
   },
   {
     id: 'servo-legs', name: 'Servo Legs', slot: 'legs', cost: 0, tier: 1, maxHp: 70, mass: 14,
-    stats: { speed: 265, jumpVel: 800, accel: 2600 },
+    stats: { speed: 265, jumpVel: 800, accel: 2600, strideLength: 84 },
     visual: { body: '#6e7f92', accent: '#57f7ff', upperLen: 30, lowerLen: 30 },
   },
   {

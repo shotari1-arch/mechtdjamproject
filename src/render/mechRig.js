@@ -1,7 +1,9 @@
 // render/mechRig.js - analytic 2-bone IK (law of cosines, no iterative solvers).
 // Input: hip point, foot target, L1, L2, bendDir (1 heavy/human, -1 avian).
-// Procedural step ellipse driven by mech.vx; landing: hip impulse on a damped spring + HEAVY_LAND event.
-// Broken legs: lower hip, one leg's step shortened by 50%. Parts are drawn from data (silhouette + color, no text labels).
+// Feet come from render/gait.js; landing: hip impulse on a damped spring + HEAVY_LAND event.
+// Broken legs: lower hip and a limp (the right step is shortened by 50%). Parts are drawn from data (silhouette + color, no text labels).
+
+import { createGait, updateGait } from './gait.js';
 
 export function solveKnee(hip, foot, L1, L2, bendDir) {
   let dx = foot.x - hip.x, dy = foot.y - hip.y;
@@ -20,31 +22,7 @@ export function solveKnee(hip, foot, L1, L2, bendDir) {
 }
 
 export function createRig() {
-  return {
-    footL: { x: 0, y: 0, stepT: 1, fromX: 0, fromY: 0, toX: 0, toY: 0 },
-    footR: { x: 0, y: 0, stepT: 1, fromX: 0, fromY: 0, toX: 0, toY: 0 },
-    springOff: 0, springVel: 0, init: false,
-  };
-}
-
-const STEP_LEN = 30;
-const STEP_TIME = 0.15; // at the medium-build gait rate (0.86 strides/s)
-
-function updateFoot(foot, plantX, plantY, dt, stepScale, stepTime, stepArc) {
-  const dx = plantX - foot.x, dy = plantY - foot.y;
-  if (foot.stepT >= 1 && Math.hypot(dx, dy) > STEP_LEN * stepScale) {
-    foot.stepT = 0;
-    foot.fromX = foot.x; foot.fromY = foot.y;
-    foot.toX = plantX; foot.toY = plantY;
-  }
-  if (foot.stepT < 1) {
-    foot.stepT = Math.min(1, foot.stepT + dt / stepTime);
-    const t = foot.stepT;
-    foot.x = foot.fromX + (foot.toX - foot.fromX) * t;
-    foot.y = foot.fromY + (foot.toY - foot.fromY) * t - Math.sin(t * Math.PI) * stepArc;
-  } else {
-    foot.x = plantX; foot.y = plantY;
-  }
+  return { gait: createGait(), springOff: 0, springVel: 0 };
 }
 
 function limb(ctx, ax, ay, bx, by, cx, cy, color, width) {
@@ -80,37 +58,12 @@ export function drawMech(ctx, rig, state, events, dt, groundAt) {
   rig.springOff += rig.springVel * dt;
   if (rig.springOff > 16) rig.springOff = 16;
 
-  const hip = { x: mech.x, y: mech.y - hipH + rig.springOff };
-  if (!rig.init) {
-    rig.footL.x = mech.x - 12; rig.footL.y = mech.y;
-    rig.footR.x = mech.x + 12; rig.footR.y = mech.y;
-    rig.init = true;
-  }
-
-  // Foot plants: lead with velocity; in the air, tuck under the hip.
-  const lead = mech.vx * 0.24;
-  let plantL, plantR;
-  if (mech.grounded) {
-    const lx = mech.x - 11 + lead, rx = mech.x + 13 + lead;
-    plantL = { x: lx, y: groundAt(lx) };
-    plantR = { x: rx, y: groundAt(rx) };
-  } else {
-    plantL = { x: mech.x - 13 + lead * 0.4, y: hip.y + hipH - 8 };
-    plantR = { x: mech.x + 15 + lead * 0.4, y: hip.y + hipH - 16 };
-  }
-  // Gait rate comes from the mech's mass (sim/mech.js gaitHzForMass):
-  // heavier builds step slower and lower, light builds quicker and higher.
-  const gait = mech.gaitHz || 0.86;
-  const stepTime = STEP_TIME * (0.86 / gait);
-  const stepArc = 11 * (gait / 0.86);
-  // Broken legs: the right leg's step is shortened by 50% (the limp).
-  updateFoot(rig.footL, plantL.x, plantL.y, dt, 1, stepTime, stepArc);
-  updateFoot(rig.footR, plantR.x, plantR.y, dt, legsBroken ? 0.5 : 1, stepTime, stepArc);
-  if (!mech.grounded) { rig.footL.x = plantL.x; rig.footL.y = plantL.y; rig.footR.x = plantR.x; rig.footR.y = plantR.y; }
-
+  updateGait(rig.gait, mech, dt, groundAt);
+  const [footL, footR] = rig.gait.feet;
+  const hip = { x: mech.x, y: mech.y - hipH + rig.gait.hipDrop + rig.springOff };
   const bend = mech.facing; // knees bend toward the facing direction
-  const kneeL = solveKnee(hip, rig.footL, L1, L2, bend);
-  const kneeR = solveKnee(hip, rig.footR, L1, L2, bend);
+  const kneeL = solveKnee(hip, footL, L1, L2, bend);
+  const kneeR = solveKnee(hip, footR, L1, L2, bend);
 
   // Back leg darker, front leg lighter.
   limb(ctx, hip.x, hip.y, kneeR.x, kneeR.y, kneeR.footX, kneeR.footY, '#4c5a6a', 7);
