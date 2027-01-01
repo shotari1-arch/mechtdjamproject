@@ -59,7 +59,7 @@ export function spawnMech(state) {
     x: SANDBOX.mechStartX, y: SANDBOX.groundY, vx: 0, vy: 0, w: 40, h: 92,
     facing: 1, aim: 0, grounded: true, boosting: false,
     energy: partById('ion-booster').stats.energy,
-    overheated: false, moveLock: 0,
+    overheated: false, moveLock: 0, landLock: 0,
     dashTimer: 0, dashCd: 0, dashBuffer: 0, dashDirX: 1, dashDirY: 0,
     landTimer: 0, gaitPhase: 0, skidding: false,
     slots,
@@ -137,7 +137,8 @@ export function updateMech(state, dt) {
   // Dash: Shift or Space, toward the aim direction, booster-dependent.
   // The dash vector is the aim vector, so a dash is also a quick turn.
   if (input.dashPressed) mech.dashBuffer = MOVEMENT.dashBuffer;
-  if (mech.dashBuffer > 0 && !state.defeat && !booster.broken && !mech.overheated && mech.dashCd <= 0 && mech.energy >= boostStats.dashCost) {
+  const absorbing = mech.moveLock > mech.landLock * (1 - LANDING.dashAfter);
+  if (mech.dashBuffer > 0 && !state.defeat && !absorbing && !booster.broken && !mech.overheated && mech.dashCd <= 0 && mech.energy >= boostStats.dashCost) {
     spendEnergy(state, mech, boostStats.dashCost);
     mech.dashBuffer = 0;
     mech.dashTimer = boostStats.dashTime;
@@ -185,7 +186,9 @@ export function updateMech(state, dt) {
     mech.landTimer = 0.28;
     state.events.push({ type: 'LAND', x: mech.x, y: mech.y, vy: res.landedVy });
     if (res.landedVy > LANDING.heavyVy) {
-      mech.moveLock = LANDING.lock[mech.massClass];
+      const force = (res.landedVy - LANDING.heavyVy) / (MOVEMENT.fallCap - LANDING.heavyVy);
+      const share = LANDING.lockFloor + (1 - LANDING.lockFloor) * Math.min(1, force);
+      mech.moveLock = mech.landLock = LANDING.lock[mech.massClass] * share;
       state.events.push({ type: 'HEAVY_LAND', x: mech.x, y: mech.y, vy: res.landedVy });
       // Heavy landing damages the cells under the mech's feet (DESIGN.md section 4).
       if (res.groundRow >= 0) {

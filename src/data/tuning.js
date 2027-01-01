@@ -18,9 +18,11 @@ export const MOVEMENT = {
 };
 
 export const LANDING = {
-  heavyVy: 760,
+  heavyVy: 900,            // above any plain jump (about 800) on level ground
   heavyCellDamage: 45,
-  lock: { light: 0.10, medium: 0.16, heavy: 0.22 }, // seconds without drive
+  lock: { light: 0.50, medium: 0.59, heavy: 0.74 }, // seconds without drive at full fall speed
+  lockFloor: 0.4,          // share of that lock at the heavyVy threshold
+  dashAfter: 0.5,          // share of the lock that must pass before a dash is possible
   bend: { light: 0.17, medium: 0.20, heavy: 0.24 }, // hip drop, fraction of mech height
   fullBendVy: 1100,        // landing speed that uses the whole bend
 };
