@@ -1,6 +1,6 @@
 # Design Document - mechtdjamproject
 
-Status: v2, 2027-01-01 (enemies are virus-reanimated mechs, see section 8). Game built for Asmongold's AI Game Jam (build window 2027-01-01 to 2027-01-28).
+Status: v2, 2027-01-01 (enemies are virus-reanimated mechs, see section 8; parts are painted offline, see section 11). Game built for Asmongold's AI Game Jam (build window 2027-01-01 to 2027-01-28).
 Architecture contract: see `AGENTS.md`. This document is the game design; `AGENTS.md` is the tech contract.
 
 ## 1. Pitch
@@ -209,6 +209,22 @@ and scaled up by a whole number. One building cell is a 32 px tile.
   a bloom pass adds the glow. Smoke dissolves through dithered frames, never through transparency.
 - Sparks, explosions and rubble carry the impact. No fine detail on parts; text only on signs and in the HUD.
 
+### Rendering decision: parts are painted offline
+
+Only the way the base image of a part is made changes. Parts are not drawn from shapes at runtime. An offline generator,
+a separate tooling step, takes the definition of a part (geometry and palette), paints the part once and saves it as a
+PNG. The game loads the PNGs into the same part buffers as before. This applies to the parts of the player's mech and of
+the enemies alike. The generator is not part of starting the game, which still has no build step.
+
+What stays:
+
+- the rig: parts are placed and turned by the skeleton,
+- the part buffers,
+- the destruction system: a hit presses its mark into the buffer of the part at the place of the hit, and parts come off.
+
+Not built yet. In the current build the part images of the player's mech are packed in `src/data/partSprites.js`, and
+enemies are still drawn from capsules every frame (`src/render/enemyPoses.js`, `src/render/pixel/shapeCell.js`).
+
 ## 12. Open points (decide before the relevant phase)
 
 - Boss spec (needed by day 8-14 phase): how wrecks turn into limbs, weapons and HP, what the two wreck counts change,
@@ -219,6 +235,8 @@ and scaled up by a whole number. One building cell is a 32 px tile.
   off as a fourth part.
 - Elites: one shield around the body, as now, or one per part like the player's mech; how the machine parts and the armor
   of the mauler and the gunner map to a full set of parts.
+- Part PNGs: what they store. The part buffers hold normals, material and tone, because parts are lit every frame and
+  the paint is chosen at runtime. A finished color picture would give up both, unless the maps are saved with it.
 - Whether the itch.io build ships as one bundled file (esbuild on day 27) or as a folder upload.
 
 ## 13. Implementation order (scope guard)
@@ -228,7 +246,7 @@ and scaled up by a whole number. One building cell is a 32 px tile.
   recording of this sandbox looks strong on its own.
 - Days 3-7: the loop and 12 waves - base, economy, waves, garageUI, 3 acts, pylon drops.
 - Days 8-14: content and the boss - full 15 parts, 4 corruptions, 3 elite archetypes, boss.
-- Separate phases of their own, not scheduled yet: fodder as small mech frames, the class variants of the player's mech
+- Separate phases of their own, not scheduled yet: the offline part generator and loading its PNGs, fodder as small mech frames, the class variants of the player's mech
   in blue and white, wrecks.
 - Days 15-22: playtest and balance - full 35-minute runs, economy tuning, first-10-seconds clarity.
 - Days 23-28: juice, bugfix, trailer (60 s, at least 30 s unedited gameplay), itch.io submission.
