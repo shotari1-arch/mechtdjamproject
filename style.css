@@ -61,7 +61,7 @@ button[aria-pressed=true] kbd { color: #802318; }
 .picking :is(.panel, #help, #toolbar, #touch) { display: none !important; }
 
 /* Workshop */
-#bench { display: none; position: fixed; inset: auto 0 max(14px, env(safe-area-inset-bottom)) 0; margin: 0 auto; width: fit-content; max-width: calc(100vw - 24px); grid-template-columns: repeat(5, auto); gap: 8px 18px; padding: 0 12px; }
+#bench { display: none; position: fixed; inset: auto 0 max(14px, env(safe-area-inset-bottom)) 0; margin: 0 auto; width: fit-content; max-width: calc(100vw - 24px); gap: 6px; padding: 0 12px; }
 #bench div { display: grid; grid-template-columns: repeat(3, auto); gap: 5px; align-content: start; }
 #bench span { color: var(--quiet); grid-column: 1 / -1; }
 #bench button { font-size: 17px; padding: 4px 8px; min-height: 30px; }

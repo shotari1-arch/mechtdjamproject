@@ -15,12 +15,14 @@ export function createCamera(body) {
 export function resizeCamera(cam, viewW, viewH, scale) {
   cam.viewW = viewW; cam.viewH = viewH; cam.scale = scale; cam.w = Math.ceil(viewW / scale); cam.h = Math.ceil(viewH / scale);
 }
+// Rows below the street while the mech stands on it.
+export const restMargin = cam => Math.min(116 / cam.scale + 14, cam.h * 0.26);
 // kx, ky: top left corner of the frame. The street stays near the bottom edge; the frame only rises with the mech.
 export function updateCamera(cam, state, events, shake, dt) {
   const body = state.mech.body, a = body.pose.mid, { w, h } = cam;
   let elite = null, d = Infinity;
   for (const e of state.enemies) if (e.kind === 'elite' && Math.abs(pxX(e.x) - a.x * SCALE) < d) { elite = e; d = Math.abs(pxX(e.x) - a.x * SCALE); }
-  const together = elite ? 1 - clamp((d - w * 0.62) / (w * 0.25), 0, 1) : 0, margin = Math.min(116 / cam.scale + 14, h * 0.26);
+  const together = elite ? 1 - clamp((d - w * 0.62) / (w * 0.25), 0, 1) : 0, margin = restMargin(cam);
   const cx = lerp(a.x * SCALE + body.facing * w * 0.14, elite ? (a.x * SCALE + pxX(elite.x)) / 2 : 0, together), cy = Math.min(-(h / 2 - margin), a.y * SCALE + h * 0.10);
   if (cam.y === null) cam.y = cy;
   cam.x += (cx - cam.x) * (1 - Math.exp(-4 * dt)); cam.y += (cy - cam.y) * (1 - Math.exp(-(cy < cam.y ? 6 : 7) * dt));

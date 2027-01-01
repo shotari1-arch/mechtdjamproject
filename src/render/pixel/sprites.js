@@ -1,6 +1,6 @@
 // render/pixel/sprites.js - effect sprites, each baked once: clouds, light pools, rubble. warmSprites() bakes
 // the large ones before the game starts, so that the first explosion does not stall the picture.
-import { INK, RAMPS, TAU, bake, clamp, color, dither, noise, smoothNoise } from './palette.js';
+import { INK, RAMPS, TAU, bake, clamp, dither, noise, raw, rgb, smoothNoise } from './palette.js';
 
 const memo = (cache, key, make) => { let k = cache.get(key); if (!k) cache.set(key, k = make()); return k; };
 
@@ -39,13 +39,13 @@ export function warmSprites(blastPools) {
 
 // A piece of rubble: a polygon with a bright top edge and an outline. Kinds follow the tiles of a building.
 const RUBBLE = {
-  1: ['#4d4b57', '#6f6f77', '#8e8777'], 2: ['#7b5b54', '#8e8777', '#b8bb9b'], 3: ['#1b3d53', '#2c5c6b', '#68849f'],
-  4: ['#58432f', '#7b5b54', '#a47476'], 5: ['#5f1c15', '#a14e2f', '#d57c60'],
+  1: ['#33232a', '#5a3d3a', '#8b6a58'], 2: ['#28333b', '#46545c', '#788587'], 3: ['#141d29', '#22384a', '#647783'],
+  4: ['#283634', '#465853', '#7f8f7f'], 5: ['#3a2319', '#6b402b', '#a8744f'],
 }, rubble = new Map();
 export function rubbleSprite(kind, radius, angle, grain) {
   const r = clamp(Math.round(radius), 1, 12), bucket = ((Math.round(angle / TAU * 12) % 12) + 12) % 12, q = grain & 3;
   return memo(rubble, kind * 1e5 + r * 1e3 + bucket * 10 + q, () => {
-    const c = Math.cos(bucket / 12 * TAU), s = Math.sin(bucket / 12 * TAU), R = RUBBLE[kind].map(color);
+    const c = Math.cos(bucket / 12 * TAU), s = Math.sin(bucket / 12 * TAU), R = RUBBLE[kind].map(hex => raw(...rgb(hex)));
     const inside = (a, b) => {
       const x = ((a - r - 1) * c + (b - r - 1) * s) / r, y = (-(a - r - 1) * s + (b - r - 1) * c) / r;
       return Math.max(Math.abs(x) * (0.95 + q * 0.08), Math.abs(y) * (1.2 + (3 - q) * 0.16), Math.abs(x + y) * 0.74, Math.abs(x - y) * (0.62 + q * 0.1)) <= 0.98;

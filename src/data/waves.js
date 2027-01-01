@@ -14,14 +14,14 @@ export const SANDBOX = {
 };
 
 // Street layout: rectangles of cells. col/row are grid coords (row 0 = ground row),
-// style: 0 concrete, 1 corrugated panels, 2 brick; bay: pillar spacing in cells. Both are looks only.
+// style: 0 brick, 1 concrete, 2 plaster, a look only.
 // explosiveCells are [dx, dy] offsets inside the rect that use the EXPLOSIVE material.
 export const SANDBOX_LAYOUT = [
-  { col: 16, row: 0, w: 5, h: 6, hp: 60, style: 0, bay: 3, explosiveCells: [[2, 5]] },
-  { col: 25, row: 0, w: 6, h: 9, hp: 60, style: 1, bay: 5, explosiveCells: [[0, 8], [5, 8], [3, 4]] },
-  { col: 36, row: 0, w: 5, h: 5, hp: 60, style: 2, bay: 2, explosiveCells: [[2, 2]] },
-  { col: 45, row: 0, w: 7, h: 11, hp: 60, style: 0, bay: 3, explosiveCells: [[3, 6], [1, 10], [5, 10]] },
-  { col: 57, row: 0, w: 5, h: 7, hp: 60, style: 2, bay: 2, explosiveCells: [[2, 3]] },
-  { col: 67, row: 0, w: 6, h: 4, hp: 60, style: 1, bay: 5, explosiveCells: [] },
-  { col: 79, row: 0, w: 5, h: 8, hp: 60, style: 0, bay: 2, explosiveCells: [[2, 7], [2, 4]] },
+  { col: 16, row: 0, w: 5, h: 6, hp: 60, style: 1, explosiveCells: [[2, 5]] },
+  { col: 25, row: 0, w: 6, h: 9, hp: 60, style: 2, explosiveCells: [[0, 8], [5, 8], [3, 4]] },
+  { col: 36, row: 0, w: 5, h: 5, hp: 60, style: 0, explosiveCells: [[2, 2]] },
+  { col: 45, row: 0, w: 7, h: 11, hp: 60, style: 1, explosiveCells: [[3, 6], [1, 10], [5, 10]] },
+  { col: 57, row: 0, w: 5, h: 7, hp: 60, style: 0, explosiveCells: [[2, 3]] },
+  { col: 67, row: 0, w: 6, h: 4, hp: 60, style: 2, explosiveCells: [] },
+  { col: 79, row: 0, w: 5, h: 8, hp: 60, style: 1, explosiveCells: [[2, 7], [2, 4]] },
 ];

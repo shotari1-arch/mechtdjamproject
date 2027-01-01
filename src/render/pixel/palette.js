@@ -48,15 +48,15 @@ export const raw = (r, g, b) => (0xff000000 | Math.round(clamp(b, 0, 255)) << 16
 export const color = hex => abgr(...rgb(hex)); // pixel value of the closest palette color
 const cssCache = {};
 export const css = hex => cssCache[hex] || (cssCache[hex] = '#' + PALETTE[nearest(...rgb(hex))].toString(16).padStart(6, '0'));
-export const ramp = (...hex) => Uint32Array.from(hex, color);
+export const ramp = (...hex) => Uint32Array.from(hex, color), exact = (...hex) => Uint32Array.from(hex, e => raw(...rgb(e))); // exact: not matched to the palette
 
 // Effect ramps, darkest first.
 export const RAMPS = {
   fire: ramp('#7a2416', '#c64f21', '#ff8b2e', '#ffd76a', '#fffaeb'),
   ice: ramp('#1d3f6b', '#2f86c4', '#3fcbe4', '#84e1ed', '#ffffff'),
   ember: ramp('#802318', '#be2e1c', '#e46b26', '#f2be4c', '#fffaeb'),
-  dust: ramp('#272b38', '#4d4b57', '#6f6f77', '#8e8777', '#b8bb9b'),
-  smoke: ramp('#192219', '#231415', '#4d4b57', '#56658a', '#8e8777'),
+  dust: exact('#1e282d', '#3a464d', '#5d6c70', '#838d8a', '#b0b4a8'),
+  smoke: exact('#0e131b', '#1a2027', '#343e46', '#56646a', '#808b8a'),
 };
 
 // --- Ordered dithering and hash noise ---

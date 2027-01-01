@@ -5,14 +5,14 @@ import { line, ring, text } from './pixel/draw.js';
 import { FigureBuffer, view } from './pixel/figureBuffer.js';
 import { groupRamps } from './pixel/materials.js';
 import { partList, placeParts } from './pixel/mechFigure.js';
-import { IMAGES } from './pixel/partImages.js';
+import { partCell } from './pixel/partImages.js';
 import { createMotion, stepMotion } from './pixel/rigPose.js';
 import { SCALE, clamp, css, lerp } from './pixel/palette.js';
 import { layer } from './scene/layers.js';
 import { bloom } from './scene/lighting.js';
 import { createDamageRange } from './damageRange.js';
 
-const STEP = 1 / 60, R = Math.round, GAP = 10, PAD = 6;
+const STEP = 1 / 60, R = Math.round, GAP = 8, PAD = 4;
 const LABELS = { head: 'head', torso: 'chest', pack: 'back', launcher: 'rockets', arm0: 'left arm', arm1: 'right arm', leg0: 'left leg', leg1: 'right leg' };
 const SIDES = [['head', 'launcher', 'torso', 'pack', 'arm1'], ['arm0', 'leg0', 'leg1']]; // left and right of the mech
 const SKELETON = [['pelvis', 'mid'], ['mid', 'chest'], ['neck', 'head'], ['hand0', 'tip'],
@@ -31,20 +31,19 @@ export function createWorkshop(look) {
     frame = next; held = leftArm; list = partList(next, leftArm); motion = createMotion(next, leftArm); boxes = {};
     const rest = createBody({ kit: next, world: FLAT });
     for (const p of placeParts({ list, motion: createMotion(next, leftArm) }, rest.pose, rest, 1)) { // the limbs as they hang on the mech
-      const im = IMAGES[p.q.id], c = Math.cos(p.angle), z = Math.sin(p.angle), W = im.w / im.scale / 2, H = im.h / im.scale / 2, w = Math.abs(c) * W + Math.abs(z) * H, h = Math.abs(z) * W + Math.abs(c) * H;
-      const x = p.x + im.u * c - im.v * z, y = p.y - im.u * z - im.v * c, b = boxes[p.q.group] || (boxes[p.q.group] = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9, parts: [] });
-      b.x0 = Math.min(b.x0, x - w); b.x1 = Math.max(b.x1, x + w); b.y0 = Math.min(b.y0, y - h); b.y1 = Math.max(b.y1, y + h); b.parts.push(p);
+      const c = partCell(p.q.id, p.angle, 1), x = p.x + c.dx - c.size / 2, y = p.y + c.dy - c.size / 2, b = boxes[p.q.group] || (boxes[p.q.group] = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9, parts: [] });
+      b.x0 = Math.min(b.x0, x + c.x0); b.x1 = Math.max(b.x1, x + c.x1 + 1); b.y0 = Math.min(b.y0, y + c.y0); b.y1 = Math.max(b.y1, y + c.y1 + 1); b.parts.push(p);
     }
   }
   // Cells in two blocks beside the mech; in a narrow window in rows above it.
   function layout(cam) {
-    const { w: bw, h: bh, scale } = cam, cells = [], narrow = bw < 560, floor = bh - (narrow ? 70 : 150 / scale + 14), width = narrow ? bw - 16 : (bw - 200) / 2 - 12;
+    const { w: bw, h: bh, scale } = cam, cells = [], narrow = bw < 560, floor = bh - (narrow ? 70 : 236 / scale + 6), width = narrow ? bw - 16 : (bw - 176) / 2 - 12;
     for (const side of narrow ? [0] : [0, 1]) {
-      let x = 0, y = narrow ? 96 : 14, tall = 0;
+      let x = 0, y = narrow ? 96 : 18, tall = 0;
       for (const group of narrow ? SIDES.flat() : SIDES[side]) {
         const b = boxes[group];
         if (!b) continue;
-        const w = Math.ceil(b.x1 - b.x0) + PAD * 2, h = Math.ceil(b.y1 - b.y0) + PAD * 2;
+        const w = Math.max(text(LABELS[group], '#c8b069', false).width, Math.ceil(b.x1 - b.x0) + PAD * 2), h = Math.ceil(b.y1 - b.y0) + PAD * 2;
         if (x && x + w > width) { x = 0; y += tall + GAP + 8; tall = 0; }
         cells.push({ group, b, x: R((side ? bw - 12 - width : 12) + x), y: R(y), w, h });
         x += w + GAP; tall = Math.max(tall, h);
@@ -63,7 +62,7 @@ export function createWorkshop(look) {
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = css('#111523'); g.fillRect(0, 0, bw, bh); g.fillStyle = css('#272b38');
     for (let y = my % 16; y < bh; y += 16) for (let x = mx % 16; x < bw; x += 16) g.fillRect(x, y, 1, 1);
     if (w.testing) { // the damage range takes the place of the cells
-      const m = w.mouse, y = bh - Math.max(40, R(190 / cam.scale));
+      const m = w.mouse, y = bh - Math.max(40, R(250 / cam.scale));
       g.fillStyle = css('#2c5c6b'); g.fillRect(0, y, bw, 2); g.fillStyle = '#07080f'; g.fillRect(0, y + 2, bw, 3);
       w.range.aim = m ? { x: m.x / cam.scale - mx, y: m.y / cam.scale - y } : null;
       w.range.draw(g, cam, state, dt, mx, y);

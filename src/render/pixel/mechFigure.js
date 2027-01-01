@@ -49,7 +49,8 @@ const hidden = (q, body) => q.id === 'launcher' && body.drive.hatch < 0.06;
 function glowPower(q, body, drive) {
   if (!drive) return 0.2 + 0.2 * Math.sin(body.time * 22);
   if (q.id.startsWith('cannon') || q.id.startsWith('barrel')) return clamp(1 - drive.cannonCd / drive.cannonReload, 0.2, 1);
-  return drive.overheat > 0 ? 0.5 + 0.5 * Math.sin(body.time * 30) : 1;
+  const low = q.id === 'hand-saber' ? 0.6 : 0; // the blade flickers, but never goes dark
+  return drive.overheat > 0 ? Math.max(low, 0.5 + 0.5 * Math.sin(body.time * 30)) : 1;
 }
 
 // Draws the mech into the buffer and places the buffer around it.
@@ -65,7 +66,7 @@ export function drawMechFigure(buffer, V, body, o) {
     if (pod && missing.has(key)) return;
     const p = pointOf(base, [x - px, y - py], side), turn = pod ? pointOf({ x: 0, y: 0, a: base.a }, [dx, dy], side) : { x: drive.plumeX + side * dx, y: drive.plumeY * 0.9 + 0.1 };
     buffer.flame(p.x, p.y, turn.x, turn.y, 50 * drive.power * k, 5.4 * k, colors, t + i);
-    lights.push({ x: p.x + turn.x * 12, y: p.y + 14, z: 12, r: 92, power: drive.power / length, kind: 2 });
+    lights.push({ x: p.x + turn.x * 12, y: p.y + 14, z: -6, r: 80, power: drive.power / length, kind: 2 });
   });
   if (drive && airborne(body) && drive.power > 0.1) for (const i of [0, 1]) { // calf jets
     const shin = at[`leg${i}:shin`], limb = fit.legs[i].shin, p = pointOf(shin, [limb[0] * 0.7 - 9, limb[1] * 0.7], side);

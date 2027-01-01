@@ -4,7 +4,7 @@ import { lightPool } from '../pixel/sprites.js';
 import { HALO_MARGIN, windowHalo } from './city.js';
 import { layer } from './layers.js';
 
-const AMBIENT = '#7d88ba'; // cool night: all the light walls get away from any source
+const AMBIENT = '#9aa2a8'; // cloudy night: all the light walls get away from any source
 
 // Multiplies the world layer by ambient + light pools + lit windows, then draws it. lights: [{ x, y, pool, kind, power }]
 export function lightWorld(g, world, w, h, kx, ky, lights, buildings, glow) {

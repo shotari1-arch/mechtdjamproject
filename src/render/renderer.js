@@ -3,7 +3,7 @@
 import { DEFAULT_PAINTS, PAINTS } from '../data/paints.js';
 import { groundAt } from '../sim/body/ground.js';
 import { viewPose } from '../sim/body/body.js';
-import { createCamera, defaultZoom, resizeCamera, screenToWorld, updateCamera, ZOOMS } from './camera.js';
+import { createCamera, defaultZoom, resizeCamera, restMargin, screenToWorld, updateCamera, ZOOMS } from './camera.js';
 import { drawEnemy, drawEnemyMarks, enemyPicture, rampsOf } from './enemyFigures.js';
 import { drawFodder, wreckPicture } from './fodderFigure.js';
 import { createEffects, updateEffects } from './fx/effects.js';
@@ -21,8 +21,8 @@ import { layer } from './scene/layers.js';
 import { bloom, lightWorld } from './scene/lighting.js';
 import { WEAPON_FIGURES } from '../data/weaponFigures.js';
 import { drawClouds, drawCuts, drawFires, drawFlashes, drawGibs, drawParticles, drawProjectiles, drawShards } from './scene/movers.js';
-import { drawBackdrop, drawSunGlow } from './scene/sky.js';
-import { createStamps, drawStreet } from './scene/street.js';
+import { drawBackdrop, drawBackdropGlow, drawFront } from './scene/sky.js';
+import { createStamps, drawStreet, drawWet } from './scene/street.js';
 import { pxX, pxY } from './space.js';
 import { createMagnifier } from './magnifier.js';
 import { createWorkshop, drawSkeleton } from './workshopView.js';
@@ -107,11 +107,11 @@ export function createRenderer(canvas) {
     const { kx, ky, w, h } = cam, x0 = kx - 40, x1 = kx + w + 40, L = collectLights(state, fx, city, lamps, look.paints.chest, kx, kx + w), toWorld = q => q.setTransform(1, 0, 0, 1, -kx, -ky), toScreen = q => q.setTransform(1, 0, 0, 1, 0, 0);
     frames++;
     toScreen(g);
-    const horizon = h - Math.min(116 / cam.scale + 8, h * 0.24) - Math.min(0, ky + h - 74) * 0.12 | 0;
-    drawBackdrop(g, w, h, kx, ky + h, horizon);
+    const floor = -ky, rest = h - Math.min(restMargin(cam), h); // row of the street now, and while the mech stands
+    drawBackdrop(g, w, h, kx, floor, rest, fx.time);
     // glow: everything that shines. world: walls and street, multiplied by the light map.
     const glow = layer('glow', w, h), world = layer('world', w, h);
-    drawSunGlow(glow, w, kx, ky + h, horizon);
+    drawBackdropGlow(glow, w, kx, floor, rest);
     toWorld(world); toWorld(glow);
     drawCity(world, city, x0, x1);
     const signs = layer('signs', w, h); toWorld(signs);
@@ -140,9 +140,10 @@ export function createRenderer(canvas) {
     drawFires(g, fx.fires, fx.time, x0, x1, false); drawShards(g, fx.rubble, x0, x1); drawProjectiles(g, state.projectiles, false);
     drawClouds(g, fx.clouds, x0, x1, 1); drawClouds(g, fx.clouds, x0, x1, 2); drawParticles(g, fx.particles.list, false); drawFlashes(g, fx.flashes);
     if (shielded) g.drawImage(veil.commit(), kx, ky); // over the explosion that hit it, or nobody sees the shield
+    toScreen(g); drawWet(g, w, h, kx, floor); toWorld(g);
     for (const e of state.enemies) drawEnemyMarks(g, glow, e, fx.time, x0, x1);
     drawFires(glow, fx.fires, fx.time, x0, x1, true); drawCuts(glow, fx.cuts, WEAPON_FIGURES.trail); drawProjectiles(glow, state.projectiles, true); drawClouds(glow, fx.clouds, x0, x1, 2); drawParticles(glow, fx.particles.list, true); drawFlashes(glow, fx.flashes); if (shielded) glow.drawImage(veil.commitGlow(), kx, ky);
-    toScreen(g); bloom(g, glow, w, h);
+    toScreen(g); bloom(g, glow, w, h); drawFront(g, w, h, kx);
     if (look.skeleton) drawSkeleton(g, pose, kx, ky);
     drawArrow(g, cam, state); drawCrosshair(g, cam, state, fx.time);
   }

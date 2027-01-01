@@ -5,7 +5,7 @@ import { partById } from '../data/parts.js';
 import { DAMAGE } from '../data/damage.js';
 import { PAINTED, PAINTS } from '../data/paints.js';
 
-const GROUPS = [['legs', 'Legs', LEGS], ['torso', 'Torso and head', TORSOS], ['arms', 'Arms', ARMS], ['thrusters', 'Thrusters', THRUSTERS]];
+const GROUPS = [['legs', 'Legs', LEGS], ['torso', 'Torso', TORSOS], ['arms', 'Arms', ARMS], ['thrusters', 'Thrusters', THRUSTERS]];
 const MODES = ['picture', 'normals', 'materials'], WEAR = [0, 0.45, 0.9];
 
 // Returns { toggle, setFrame, refresh }. Opening the workshop pauses the game.
@@ -19,21 +19,15 @@ export function createWorkshopUi(renderer, getState, run) {
   };
   const frame = () => getState().input.frame || getState().mech.frame;
   const setFrame = next => { getState().input.frame = next; refresh(); };
-  for (const [key, title, options] of GROUPS) {
-    const box = document.createElement('div'), head = document.createElement('span');
-    head.textContent = title; box.append(head); root.append(box);
-    for (const id in options) {
-      buttons.push([button(box, options[id].name, () => setFrame({ ...frame(), [key]: id, name: 'Custom' })), () => frame()[key] === id]);
-    }
+  const row = name => { const box = document.createElement('div'); box.className = name; root.append(box); return box; };
+  const machines = row('actions'), sets = row('actions'), labels = [], KEYS = GROUPS.map(g => g[0]);
+  for (const id in FRAMES) buttons.push([button(machines, FRAMES[id].name, () => setFrame(FRAMES[id])), () => KEYS.every(k => frame()[k] === FRAMES[id][k])]);
+  for (const [key, title, options] of GROUPS) { // a click takes the next set
+    const all = Object.keys(options), next = () => all[(all.indexOf(frame()[key]) + 1) % all.length];
+    labels.push([button(sets, '', () => setFrame({ ...frame(), [key]: next(), name: 'Custom' })), () => `${title}: ${options[frame()[key]].name}`]);
   }
-  const whole = document.createElement('div'), wholeHead = document.createElement('span');
-  wholeHead.textContent = 'Whole machine'; whole.append(wholeHead); root.append(whole);
-  for (const id in FRAMES) buttons.push([button(whole, FRAMES[id].name, () => setFrame(FRAMES[id])), () => ['legs', 'torso', 'arms', 'thrusters'].every(k => frame()[k] === FRAMES[id][k])]);
-  const arm = document.createElement('div'), label = document.createElement('span');
-  label.textContent = 'Left arm'; arm.append(label); root.append(arm);
   const mech = () => getState().mech, own = () => CORES[mech().gear.core].weapon;
-  const coreWeapon = button(arm, '', () => run.mount(own()));
-  buttons.push([coreWeapon, () => mech().leftArm !== 'arm-cannon'], [button(arm, partById('arm-cannon').name, () => run.mount('arm-cannon')), () => mech().leftArm === 'arm-cannon']);
+  labels.push([button(sets, '', () => run.mount(mech().leftArm === 'arm-cannon' ? own() : 'arm-cannon')), () => `Left arm: ${partById(mech().leftArm).name}`]);
   const paints = document.createElement('div');
   paints.className = 'paints'; root.append(paints);
   for (const part in PAINTED) {
@@ -62,7 +56,8 @@ export function createWorkshopUi(renderer, getState, run) {
   button(weapons, 'Repair', view.range.reset);
 
   function refresh() {
-    coreWeapon.textContent = partById(own()).name; core.textContent = `Core: ${CORES[mech().gear.core].name} (new run)`;
+    for (const [b, text] of labels) b.textContent = text();
+    core.textContent = `Core: ${CORES[mech().gear.core].name} (new run)`;
     for (const [b, on] of buttons) b.setAttribute('aria-pressed', on());
     build.textContent = view.assembled ? 'Take apart' : 'Assemble'; walk.textContent = view.walking ? 'Stop' : 'Walk';
     wear.textContent = `Wear ${Math.round(view.wear * 100)}%`; mode.textContent = `View: ${MODES[view.mode]}`;
