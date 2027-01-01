@@ -30,7 +30,7 @@ Target full-run length: 34-38 minutes (waves scale from ~1.5 min to ~4 min).
 ## 4. Controls (decided)
 
 - A / D: walk. W, arrow up or Space: jump, then climb on the thrusters while held. S: drop faster. Mouse: aim.
-- Left mouse (J): the weapon of the left arm. Right mouse (K): a salvo of guided rockets. A short press is buffered for 0.15 s.
+- Left mouse (J): the weapon of the left arm. Right mouse (K): the weapon of the right arm. A short press is buffered for 0.15 s.
 - V or the middle mouse button: the active skill of the Core (head).
 - X: loads the arm cannon with shells or plasma (see Projectiles in section 5).
 - Shift, F or a side mouse button: dash in the movement direction, or in the facing direction when no movement key is held (clash window tool, needs a leg).
@@ -73,31 +73,50 @@ only on new parts, base upgrades and hangar HP - never on basic part repairs.
 
 ### Cores
 
-The Core is the identity of the mech: a passive, the weapon of the left arm, an active skill (head) and an automatic skill
+The Core is the identity of the mech: a passive, a weapon for each arm, an active skill (head) and an automatic skill
 (chest). All of it is data (`src/data/cores.js`): a passive and an automatic skill are rules, an event of the fight and an
 effect. A new Core that uses known triggers and effects needs no code. An automatic skill fires on its event, never because
 time has passed.
 
-| Core | Left arm | Passive | Active | Automatic, and its trigger |
-| --- | --- | --- | --- | --- |
-| Duelist | saber | three blade hits in a row ready a riposte: the next hit is stronger, and so is a clash | a lunge with a cut | the shield of any part breaks: a pulse throws close enemies back |
-| Gunslinger | revolver | a kill or three hits on one part: faster fire and reload for 3.5 s | the whole chamber at the target | a part is lost: one shot at the nearest enemy |
-| Turbine | rotary cannon | movement and kills charge the energy faster | overdrive: faster fire and energy for 4.5 s | the shield of a leg breaks: a burst of speed for 2 s |
-| Incendiary | flamer | enemies on fire burn on, and dying they can light their neighbors | a fuel burst all around | the shield of the chest breaks: a burning trail for 4 s |
-| Grasshopper | pike | cheaper dashes, a kill makes the next one ready | a long leap in the direction of movement | a hit of 22 damage or more on a leg: a hop away |
-| Drone Carrier | drone pod | two more drones, and each inherits part of the damage of the arms | all drones on one target | a drone is destroyed: a replacement after 1.5 s |
-| Jump | jet gauntlets | a dash leaves a wake that hurts | a second dash in the air, the landing strikes the ground | a landing at 260 units per second or faster: a shock wave |
+| Core | Left arm | Right arm | Passive | Active | Automatic, and its trigger |
+| --- | --- | --- | --- | --- | --- |
+| Duelist | saber | feather blades | three blade hits in a row ready a riposte: the next hit is stronger, and so is a clash | a lunge with a cut | the shield of any part breaks: a pulse throws close enemies back |
+| Gunslinger | minigun | minigun | a kill or six hits in a row on one part: faster fire and reload for 3.5 s | a storm of 44 rounds from both guns | a part is lost: one shot at the nearest enemy |
+| Turbine | vortex cannon | core beam | movement and kills charge the energy faster | overdrive: faster fire and energy for 4.5 s | the shield of a leg breaks: a burst of speed for 2 s |
+| Incendiary | flamer | fuel mortar | enemies on fire burn on, and dying they can light their neighbors | a fuel burst all around | the shield of the chest breaks: a burning trail for 4 s |
+| Grasshopper | pike | javelins | cheaper dashes, a kill makes the next one ready | a long leap in the direction of movement | a hit of 22 damage or more on a leg: a hop away |
+| Drone Carrier | drone pod | rocket launcher | two more drones, and each inherits part of the damage of the arms | all drones on one target | a drone is destroyed: a replacement after 1.5 s |
+| Jump | jet gauntlets | scatter blast | a dash leaves a wake that hurts | a second dash in the air, the landing strikes the ground | a landing at 260 units per second or faster: a shock wave |
 
 - The rule of the spare drone: it costs 20 energy when the drone is lost. Without that energy there is no replacement.
 - Skills that move the mech (lunge, leap, hop, slam) need at least one leg.
-- The right arm keeps the rocket launcher for every Core. The arm cannon can replace the weapon of the Core in the workshop.
+- The arm cannon can replace the weapon of the left arm in the workshop. The right arm always keeps the weapon of the Core.
+
+### Weapons
+
+Each arm has its own ammunition, reload and trigger (`src/sim/arsenal.js`, values in `src/data/parts.js`). Every weapon of the
+right arm except the minigun can clash on a fresh press.
+
+| Weapon | How it is used |
+| --- | --- |
+| Saber, pike, jet gauntlets | three ways to strike: wide cuts, a long thrust, fast short blows |
+| Feather blades | five blades from the back at once, in a fan |
+| Minigun | the barrels run up for 0.3 s, then 80 rounds as fast as they turn, then a reload of 1.9 s |
+| Vortex cannon | a ring of air that goes through a crowd, hits everyone once and throws them back |
+| Core beam | 1.2 s of light from the chest: it goes through enemies, follows the aim slowly and burns into walls |
+| Flamer | a short stream of fire |
+| Fuel mortar | three canisters in an arc to the cursor; each leaves burning ground |
+| Javelins | two long throws that go through a whole row |
+| Drone pod | releases drones |
+| Rocket launcher | six guided rockets |
+| Scatter blast | nine pellets that kill at arm's length and reach no farther; the recoil throws the mech back |
 
 ### Machines
 
 | Core | Mass | Silhouette |
 | --- | --- | --- |
 | Duelist | 54 t | a cloak of blades around a thin frame, the saber held low |
-| Gunslinger | 69 t | a low body between two long revolvers |
+| Gunslinger | 69 t | a low body between two miniguns |
 | Turbine | 97 t | a ball of a torso around the intake |
 | Incendiary | 78 t | two fuel tanks that tower over the shoulders, a shield on the free arm |
 | Grasshopper | 56 t | a hunched back on long legs, a pike longer than the machine |
@@ -109,7 +128,8 @@ Acceptance rule of the owner: the seven machines must be told apart by their sil
 
 Each machine has its own skeleton (`src/data/rigs.js`): the joints and the place of every painted part. The simulation in
 `src/sim/body/` decides where the feet, the hips and the weapon go; `src/render/pixel/rigPose.js` fits the painted skeleton
-to that, each with its own weight, gait and way to hold the weapon.
+to that, each with its own weight and way to hold the weapon. The walk is its own, too (`src/data/gaits.js`): how low it sits,
+how hard it steps, how far the trunk turns and the arms swing.
 
 ### Paint
 
@@ -130,7 +150,13 @@ Flight and impact only read this table; every hit event carries the kind, the di
 | Shell (arm cannon) | shell | heavy and slow to reload, a wide blast: walls and crowds |
 | Rocket (launcher) | blast | a guided salvo of six, can clash |
 | Plasma (arm cannon) | plasma | ignores 40% of an elite's armor and burns for 2.5 s; hardly any blast |
-| Round (revolver, rotary cannon) | shell | light and fast, hardly any blast; the burst round of the rotary cannon is weaker |
+| Tracer (minigun) | bullet | fast and weak, in great numbers |
+| Feather (feather blades) | claws | medium range |
+| Vortex (vortex cannon) | crush | wide, goes through everyone, shoves |
+| Canister (fuel mortar) | incendiary | falls in an arc, leaves burning ground |
+| Javelin (javelins) | claws | very fast, goes through everyone |
+| Pellet (scatter blast) | bullet | strong, gone after a few meters |
+| Round (elites, Last word of the Gunslinger) | shell | light and fast, hardly any blast |
 | Flame (flamer) | incendiary | short range, sets on fire |
 | Dart (drones) | bullet | light |
 | Slug (gunner's arm) | shell | slow enough to step aside, takes 17 from a shield |
@@ -149,11 +175,11 @@ an elite comes apart when it dies. Fodder dies by the break of its torso; what i
 | Shell | cannon, gunners | a wide crater, bent metal, soot and cracks | torn into about three pieces | torn apart, thrown along the shot |
 | Blast | rockets, explosive cells | soot, embers and cracks, also on the neighbors | shattered, nothing stays on the joint | eight charred pieces in all directions |
 | Plasma | cannon, gunners | a molten hole with runs of metal, glows blue and cools to black | a band melts out of the part | an elite dissolves from the top down, fodder halfway: the rest is its wreck |
-| Crush | mauls, rubble, flights into walls | a dent that bends the outline | snaps at the dent | three pieces |
-| Fire | flamer, burning ground | blisters, soot and embers, licking upward | a molten band | burns and comes apart |
-| Claws | blades | parallel gashes | a ragged tear | two pieces |
-| Laser | range only | a cut that glows from white to red and stays black | wherever the beam has passed | two halves |
-| Bullets | drones | small black holes with a bright rim | a ragged tear | two pieces |
+| Crush | mauls, the vortex, rubble, flights into walls | a dent that bends the outline | snaps at the dent | three pieces |
+| Fire | flamer, fuel mortar, burning ground | blisters, soot and embers, licking upward | a molten band | burns and comes apart |
+| Claws | blades, feathers, javelins | parallel gashes | a ragged tear | two pieces |
+| Laser | core beam | a cut that glows from white to red and stays black | wherever the beam has passed | two halves |
+| Bullets | minigun, scatter blast, drones | small black holes with a bright rim | a ragged tear | two pieces |
 
 - The damage of a part is a map in the part's own frame, so it turns with the limb and is lit like the rest.
 - A severed piece falls with everything it carries. The stump stays and sparks. This holds
@@ -161,6 +187,8 @@ an elite comes apart when it dies. Fodder dies by the break of its torso; what i
 - Fodder has no shields: the first hit reaches the part.
 - The shield is drawn over smoke and explosions, so that the answer of the part stays visible.
 - A hit sends a wave over the shield (`src/render/pixel/shields.js`): blue while it is strong, orange below 35%.
+- The shield of the mech is always visible as a bright shell. After 5 s without a hit it fills up again; a broken one needs 14 s
+  to come back (`RECHARGE` in `src/data/tuning.js`). A lost part has no shield to restore.
 - Marks, pieces and shields are visual only. HP and loss of function stay in the simulation.
 
 ## 6. Hangar defense - 3 fixed slots
