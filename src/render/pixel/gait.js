@@ -20,9 +20,9 @@ export function stepGait(g, body, style, h) {
   });
   if (g.side && g.side !== side) { g.dropV += 1.5 * TAU * style.spring[0]; g.tiltV += 1.6; } // it throws its weight around
   g.side = side;
-  const push = clamp((v - g.lastV) / h, -6, 6) * side; g.lastV = v; // it leans into a start and rocks when it stops
+  const push = drive.commit ? 0 : clamp((v - g.lastV) / h, -6, 6) * side; g.lastV = v; // it leans into a start and rocks when it stops
   [g.drop, g.dropV] = pull(g.drop, g.dropV, 0, style.spring, h);
-  [g.tilt, g.tiltV] = pull(g.tilt, g.tiltV, grounded && !drive.dash ? -style.lean * clamp(v * side, -0.5, 1) - push * 0.035 : 0, [1.9, 0.45], h);
+  [g.tilt, g.tiltV] = pull(g.tilt, g.tiltV, grounded && !drive.dash ? -style.lean * clamp(v * side, -0.5, 1) * (1 - drive.swing.power) - push * 0.035 : 0, [1.9, 0.45], h);
   const a = TAU * g.phase, still = grounded ? 1 - g.walk : 0, breath = Math.sin(g.t * 1.9), stride = Math.cos(a) * g.walk * g.way;
   g.down = g.walk * (style.crouch + style.bob * Math.cos(2 * a - 0.7)) + g.drop + still * (0.9 + 0.9 * breath);
   g.pitch = clamp(g.tilt, -0.55, 0.45) - g.walk * style.nod * Math.cos(2 * a - 1.5) - g.drop * 0.006 + still * 0.012 * breath;

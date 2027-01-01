@@ -6,7 +6,7 @@
 import { BODY_HEIGHT, ENERGY } from '../../data/kits.js';
 import { BODY_STEP, HIT_GRAPH, JOINTS } from '../../data/rig.js';
 import { CHANNELS, VEC } from './channels.js';
-import { stepDrive } from './drive.js';
+import { noBlow, stepDrive } from './drive.js';
 import { gaitAt, stepFeet } from './feet.js';
 import { stepJump } from './flight.js';
 import { airFeet, fromContact, homeX } from './foot.js';
@@ -62,7 +62,7 @@ function createDrive(feetY) {
     feetY, thrust: 0, plumeX: 0, plumeY: 0, power: 0, slide: 0, landing: null,
     leanSpring: follower([2.6, .62, .2]), legDrag: follower([2.0, .5, 0]), reachOut: follower([2.4, .7, 0]),
     target: null, aimWeight: 0, aimServo: new Servo(), aimAngle: 0, kick: 0, kickV: 0,
-    swing: { angle: 0, reach: 0 }, cannonCd: 0, cannonReload: 1, rocketCd: 0, salvo: 0, salvoT: 0, hatch: 0,
+    swing: { ...noBlow }, commit: null, cannonCd: 0, cannonReload: 1, rocketCd: 0, salvo: 0, salvoT: 0, hatch: 0,
   };
 }
 

@@ -7,6 +7,9 @@ import { clamp } from './math.js';
 import { face } from './root.js';
 import { airborne, operational } from './status.js';
 
+// What a blow adds to the arm and to the trunk (sim/melee.js): nothing. arm: which fist, see data/combos.js; power: 0..1 of the blow.
+export const noBlow = { angle: 0, reach: 0, lean: 0, twist: 0, sink: 0, wide: 0, power: 0, arm: 0 };
+
 export const legShare = body => (body.legs[0] + body.legs[1]) / 2;
 export const energyMax = body => ENERGY.max * legShare(body);
 // A lost leg takes its half of the pool along, and what was in it.
@@ -50,7 +53,8 @@ export function stepDrive(body, h) {
   if (d.dash && (d.dash.t += h) > (d.dash.time || kit.dashTime)) d.dash = null;
   if (!d.dash && d.dashCd < kit.dashCd * 0.4) body.springs.turn.set(kit.turnRate, 1, 0);
   if (d.landing && (d.landing.t += h) > d.landing.dur) d.landing = null;
-  if (d.target) { if (Math.abs(d.target.x - body.x) > HANDLING.turnDeadZone * body.H) face(body, d.target.x - body.x); }
+  if (d.commit); // in the middle of a blow it does not turn
+  else if (d.target) { if (Math.abs(d.target.x - body.x) > HANDLING.turnDeadZone * body.H) face(body, d.target.x - body.x); }
   else face(body, orders.move);
   const speed = kit.walk * legs * body.gain.speed;
   body.moveTarget = clamp(orders.move, -1, 1) * (airborne(body) ? HANDLING.airSpeed : 1) * speed * body.H;

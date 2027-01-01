@@ -27,8 +27,8 @@ export const WEAPON_FIGURES = {
     'barrel-jet-gauntlets': [[2, 0, 11, 0, 8.6, 8, 4, 160], [12, -5.5, 16, -5.5, 3, 2.6, 7], [13, 0, 17, 0, 3, 2.6, 7], [12, 5.5, 16, 5.5, 3, 2.6, 7], [0, -8, 7, -8, 2.2, 1.8, 1]],
     drone: [[-7, 0, 6, 0, 4.6, 4.4, 0], [-9, -4, 7, -5, 1.5, 1.5, 2, 130], [-10, -6, -5, -6, 1.4, 1.4, 4, 210], [4, -6, 9, -6, 1.4, 1.4, 4, 210], [4, 3, 12, 4, 1.5, 1.3, 4, 150], [5, -1, 7, -1, 2.1, 2, 5], [-6, 4, -3, 7, 1.3, 0.8, 3, 130]],
   },
-  // spare: seconds a cut stays in the air. cut: its colors from the edge inward.
-  trail: { time: 0.1, cut: ['#ffffff', '#84e1ed', '#2f86c4'], riposte: ['#ffffff', '#ffd76a', '#e46b26'] },
+  // spare: seconds a cut stays in the air. long: how far from the hand it reaches; a pike: as far as its point. cut: its colors from the edge inward.
+  trail: { time: 0.17, long: { saber: 84, fists: 46 }, cut: ['#ffffff', '#84e1ed', '#2f86c4'], riposte: ['#ffffff', '#ffd76a', '#e46b26'] },
 };
 // The pictures of barrels that turn, in order.
 export const SPUN = { 'hand-minigun': ['hand-minigun', 'hand-minigun1', 'hand-minigun2', 'hand-minigun3'] };

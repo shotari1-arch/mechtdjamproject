@@ -90,7 +90,15 @@ export function handleAudioEvent(ev) {
       break;
     case 'RAM': noise(0.2, 'lowpass', 700, 100, 0.2); tone(110, 45, 0.18, 'square', 0.1); break;
     case 'TAKEOFF': noise(0.22, 'bandpass', 300, 900, 0.07); break;
-    case 'HIT_ENEMY': noise(0.05, 'highpass', 1800, 0, 0.05); break;
+    case 'SWING': // air, lower and longer the heavier the blow
+      if (ev.by === 'crush') noise(0.1, 'bandpass', 380, 1300, 0.12); else { noise(ev.heavy ? 0.3 : 0.15, 'bandpass', ev.heavy ? 500 : 900, ev.heavy ? 2600 : 3400, ev.heavy ? 0.16 : 0.1); tone(ev.heavy ? 220 : 420, ev.heavy ? 620 : 900, 0.12, 'sine', 0.03); }
+      break;
+    case 'QUAKE': noise(0.32, 'lowpass', 420, 60, 0.26); tone(84, 32, 0.3, 'sine', 0.22); break;
+    case 'HIT_ENEMY':
+      if (!ev.blade) { noise(0.05, 'highpass', 1800, 0, 0.05); break; }
+      noise(ev.heavy ? 0.26 : 0.12, 'lowpass', ev.heavy ? 2600 : 3200, 160, ev.heavy ? 0.34 : 0.2); tone(ev.heavy ? 150 : 210, 46, ev.heavy ? 0.26 : 0.12, 'square', ev.heavy ? 0.2 : 0.11);
+      if (ev.by === 'claw') tone(1750, 1180, 0.16, 'triangle', 0.07);
+      break;
     case 'FOOTSTEP': noise(0.04, 'lowpass', 480, 0, 0.035); break;
     case 'LAND':
       noise(0.08 + 0.2 * ev.force, 'lowpass', 300, 80, 0.09 + 0.12 * ev.force);

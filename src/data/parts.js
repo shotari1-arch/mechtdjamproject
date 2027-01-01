@@ -8,8 +8,8 @@
 //   gun     fires a round of data/projectiles.js. interval [s], default: the reload of the round; magazine shots, then
 //           reload [s]; spread [rad]; kick: of the arm. spin [s]: barrels that have to run up, they fire from `catches` (0..1) on
 //   rockets the salvo of the shoulder launcher (LAUNCHER in data/kits.js)
-//   melee   one swing takes `time`, the next may start after `interval`. arc [rad]: how far it cuts, 0: a thrust. reach: the
-//           length of the blade from the hand [street px]. from, to: the share of the swing in which it cuts
+//   melee   combo: its three blows, key of COMBOS in data/combos.js. reach: the length of the blade from the hand, girth: how far beside it
+//           it still hits [street px]
 //   drones  a press releases a drone, up to `limit`
 //   volley  `shots` of its round, `gap` [s] apart or all at once, spread over `fan` [rad], then reload [s]. lob: in an arc to
 //           the cursor: fast [px/s] sets how long it takes, between least and most [s], gap [px] between the impacts
@@ -27,17 +27,17 @@ export const PARTS = [
     weapon: { archetype: 'rockets', rounds: ['rocket'], canClash: true, clashBonusKnockback: 720 },
   },
   // The weapons of the Cores (data/cores.js): one for the left arm and one for the right.
-  { id: 'saber', name: 'Saber', slot: 'weapon', cost: 0, tier: 1, weapon: { archetype: 'melee', damage: 62, by: 'claw', time: 0.34, interval: 0.4, arc: 1.25, reach: 76, from: 0.22, to: 0.62, cells: 40, canClash: true, clashBonusKnockback: 720 } },
+  { id: 'saber', name: 'Saber', slot: 'weapon', cost: 0, tier: 1, weapon: { archetype: 'melee', combo: 'saber', damage: 46, by: 'claw', reach: 84, girth: 4, cells: 40, canClash: true, clashBonusKnockback: 720 } },
   { id: 'feather-blades', name: 'Feather Blades', slot: 'weapon', cost: 0, tier: 1, weapon: { archetype: 'volley', rounds: ['feather'], from: 'back', shots: 5, fan: 0.5, reload: 2.4, canClash: true, clashBonusKnockback: 720 } },
   { id: 'minigun', name: 'Minigun', slot: 'weapon', cost: 0, tier: 1, weapon: { archetype: 'gun', rounds: ['tracer'], interval: 0.05, magazine: 80, reload: 1.9, spin: 0.3, catches: 0.35, spread: 0.028, kick: 1.5, canClash: false, clashBonusKnockback: 0 } },
   { id: 'vortex-cannon', name: 'Vortex Cannon', slot: 'weapon', cost: 0, tier: 1, weapon: { archetype: 'gun', rounds: ['vortex'], interval: 0.55, kick: 8, canClash: false, clashBonusKnockback: 0 } },
   { id: 'core-beam', name: 'Core Beam', slot: 'weapon', cost: 0, tier: 1, weapon: { archetype: 'beam', from: 'core', reload: 4.5, beam: { time: 1.2, tick: 0.05, turn: 1.5, range: 560, width: 9, damage: 13, cells: 14, by: 'laser', momentum: 260 }, canClash: true, clashBonusKnockback: 720 } },
   { id: 'flamer', name: 'Flamer', slot: 'weapon', cost: 0, tier: 1, weapon: { archetype: 'gun', rounds: ['flame'], interval: 0.06, spread: 0.12, kick: 0.6, canClash: false, clashBonusKnockback: 0 } },
   { id: 'fuel-mortar', name: 'Fuel Mortar', slot: 'weapon', cost: 0, tier: 1, weapon: { archetype: 'volley', rounds: ['canister'], from: 'shoulder', shots: 3, gap: 0.14, lob: { fast: 430, least: 0.6, most: 1.15, gap: 46 }, reload: 3.6, canClash: true, clashBonusKnockback: 720 } },
-  { id: 'pike', name: 'Pike', slot: 'weapon', cost: 0, tier: 1, weapon: { archetype: 'melee', damage: 92, by: 'claw', time: 0.42, interval: 0.66, arc: 0, reach: 128, from: 0.3, to: 0.66, cells: 55, canClash: true, clashBonusKnockback: 760 } },
+  { id: 'pike', name: 'Pike', slot: 'weapon', cost: 0, tier: 1, weapon: { archetype: 'melee', combo: 'pike', damage: 58, by: 'claw', reach: 132, girth: 12, cells: 50, canClash: true, clashBonusKnockback: 760 } },
   { id: 'javelins', name: 'Javelins', slot: 'weapon', cost: 0, tier: 1, weapon: { archetype: 'volley', rounds: ['javelin'], from: 'hand', shots: 2, gap: 0.16, fan: 0.05, reload: 2.6, canClash: true, clashBonusKnockback: 760 } },
   { id: 'drone-pod', name: 'Drone Pod', slot: 'weapon', cost: 0, tier: 1, weapon: { archetype: 'drones', interval: 0.5, limit: 2, drone: { hp: 14, round: 'dart', power: 15, interval: 0.5, range: 260, speed: 300 }, canClash: false, clashBonusKnockback: 0 } },
-  { id: 'jet-gauntlets', name: 'Jet Gauntlets', slot: 'weapon', cost: 0, tier: 1, weapon: { archetype: 'melee', damage: 30, by: 'crush', time: 0.17, interval: 0.18, arc: 0, reach: 34, from: 0.2, to: 0.8, cells: 24, canClash: true, clashBonusKnockback: 660 } },
+  { id: 'jet-gauntlets', name: 'Jet Gauntlets', slot: 'weapon', cost: 0, tier: 1, weapon: { archetype: 'melee', combo: 'fists', damage: 32, by: 'crush', reach: 40, girth: 14, cells: 24, canClash: true, clashBonusKnockback: 660 } },
   { id: 'scatter-blast', name: 'Scatter Blast', slot: 'weapon', cost: 0, tier: 1, weapon: { archetype: 'volley', rounds: ['pellet'], from: 'hand', shots: 9, fan: 0.6, reload: 1.5, canClash: true, clashBonusKnockback: 700 } },
   // The parts of the machines, by weight.
   { id: 'jump-arms', name: 'Jump Arms', slot: 'arms', frame: 'jump', cost: 0, tier: 1, shield: 42, hp: 18 },

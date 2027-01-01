@@ -5,6 +5,7 @@ import { FIRE_BUFFER, LAUNCHER, UNIT } from '../data/kits.js';
 import { partById } from '../data/parts.js';
 import { PROJECTILES } from '../data/projectiles.js';
 import { hitFoe } from './actors.js';
+import { noBlow } from './body/drive.js';
 import { muzzle } from './body/status.js';
 import { armReady, armUp, fireCannon, fireRockets, recoil } from './body/weapons.js';
 import { colAtX, damageCell, isSolid, rowAtY } from './buildings.js';
@@ -21,7 +22,7 @@ export function mountWeapon(mech, id, key = 'leftArm') {
   const { weapon } = partById(id), { rounds = [], magazine = Infinity } = weapon;
   mech[key] = id;
   Object.assign(mech.slots[key], { weapon, round: rounds[0], left: magazine, reload: 0, cd: 0, spin: 0, salvo: null });
-  if (key === 'leftArm') { mech.swing = null; Object.assign(mech.body.drive.swing, { angle: 0, reach: 0 }); } else mech.beam = null;
+  if (key === 'leftArm') { mech.swing = null; Object.assign(mech.body.drive.swing, noBlow); mech.body.drive.commit = null; } else mech.beam = null;
 }
 
 // 0..1: how close an arm is to its next use, for the gauges.

@@ -18,7 +18,7 @@ export function gaitAt(body, v) {
 export function stepFeet(body, h) {
   const d = body.drive, H = body.H;
   const sliding = (body.base === 'ground' || body.phaseName === 'land')
-    && (d.dash || Math.abs(body.moveV) > HANDLING.slideAbove * body.kit.walk * H);
+    && (d.dash || !d.commit && Math.abs(body.moveV) > HANDLING.slideAbove * body.kit.walk * H);
   d.slide += ((sliding ? 1 : 0) - d.slide) * (1 - Math.exp(-(sliding ? 18 : 9) * h));
   if (sliding) { slideFeet(body, h); return; }
   const gait = body.gait = gaitAt(body, Math.abs(body.moveV + body.pushV) / H);

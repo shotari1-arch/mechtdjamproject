@@ -12,7 +12,7 @@ export function stepRoot(body, h) {
   const d = body.drive, air = airborne(body);
   if (air && body.pushV) { body.moveV += body.pushV; body.pushV = 0; } // no friction to eat a shove
   let goal = body.moveTarget, jerk = body.tuning.jerk;
-  if (d.dash) { goal = d.dash.v; jerk = HANDLING.dashJerk; }
+  if (d.dash) { goal = d.dash.v; jerk = HANDLING.dashJerk; } else if (d.commit) { goal = d.commit.v; jerk = HANDLING.dashJerk; }
   else if (d.landing && d.landing.force > LANDING.plantForce && !air) goal = 0;
   move(body, goal, jerk, h);
   followFeet(body, h);
@@ -76,6 +76,7 @@ export function accelLimit(body, want) {
   const kit = body.kit, H = body.H, d = body.drive, m = kit.massRatio;
   const speedingUp = Math.abs(want) > Math.abs(body.moveV) && want * body.moveV >= 0;
   if (d.dash) return d.dash.a;
+  if (d.commit) return HANDLING.stepAccel * H;
   if (airborne(body)) return want ? (speedingUp ? HANDLING.airAccel / m : HANDLING.airBrake / m) * H : HANDLING.airGlide * H;
   if (Math.abs(body.moveV) > HANDLING.skidAbove * kit.walk * H) return HANDLING.skidBrake * H / m ** 0.35;
   return (speedingUp ? kit.accel : kit.brake) * H;

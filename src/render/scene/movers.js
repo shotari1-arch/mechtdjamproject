@@ -36,17 +36,24 @@ export function drawParticles(g, list, glow) {
   }
 }
 
-// The path of a blade: bright at its edge, newest part widest.
+// The path of a blade, a crescent that is widest and brightest where the blade is now. A thrust leaves a spear of light.
 export function drawCuts(g, cuts, { time, cut, riposte }) {
-  for (let i = 1; i < cuts.length; i++) {
-    const a = cuts[i - 1], b = cuts[i], k = 1 - b.t / time, colors = b.hot ? riposte : cut;
-    if (a.swing !== b.swing) continue;
-    for (const [near, far, c] of [[0.1, 0.8, colors[2]], [0.55, 0.94, colors[1]], [0.88, 1, colors[0]]]) {
-      const inner = lerp(far, near, k), at = (q, u) => [lerp(q.x0, q.x1, u) * SCALE, lerp(q.y0, q.y1, u) * SCALE], p = [at(a, inner), at(a, far), at(b, far), at(b, inner)].map(([x, y]) => [R(x), R(y)]);
-      const n = Math.max(1, Math.ceil(Math.hypot(p[2][0] - p[1][0], p[2][1] - p[1][1]) / 1.5));
-      for (let j = 0; j <= n; j++) line(g, lerp(p[0][0], p[3][0], j / n), lerp(p[0][1], p[3][1], j / n), lerp(p[1][0], p[2][0], j / n), lerp(p[1][1], p[2][1], j / n), 2, css(c));
+  const last = cuts.at(-1);
+  cuts.forEach((b, i) => {
+    const a = cuts[i - 1], k = 1 - b.t / time, colors = b.hot ? riposte : cut, spot = (q, far) => [(q.x + Math.cos(q.a) * far) * SCALE, (q.y + Math.sin(q.a) * far) * SCALE];
+    if (!b.sweeps) {
+      if (b !== last) return;
+      const from = cuts.find(q => q.swing === b.swing), dx = Math.cos(b.a), dy = Math.sin(b.a), [x1, y1] = spot(b, b.far), [x0, y0] = spot(from, b.near), w = (b.heavy ? 11 : 7) * k;
+      for (const [size, c] of [[1, colors[2]], [0.6, colors[1]], [0.25, colors[0]]]) for (let n = -w * size; n <= w * size; n++) { const u = 1 - Math.abs(n) / (w * size + 1); line(g, lerp(x1, x0, 0.15 + 0.7 * u * k) - dy * n, lerp(y1, y0, 0.15 + 0.7 * u * k) + dx * n, lerp(x0, x1, 0.55 + 0.5 * u) - dy * n, lerp(y0, y1, 0.55 + 0.5 * u) + dx * n, 1, css(c)); }
+      return;
     }
-  }
+    if (!a || a.swing !== b.swing) return;
+    const turn = Math.atan2(Math.sin(b.a - a.a), Math.cos(b.a - a.a)), n = Math.max(1, Math.ceil(Math.abs(turn) * b.far * SCALE / 1.5)), deep = (b.heavy ? 0.62 : 0.42) * k;
+    for (let j = 0; j <= n; j++) {
+      const u = j / n, q = { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), a: a.a + turn * u }, at = r => spot(q, lerp(b.far, b.near, r * deep));
+      for (const [r0, r1, c] of [[0.35, 1, colors[2]], [0.1, 0.62, colors[1]], [0, 0.26, colors[0]]]) line(g, ...at(r0), ...at(r1), 2, css(c));
+    }
+  });
 }
 
 export function drawFlashes(g, flashes) {

@@ -110,7 +110,21 @@ const HANDLERS = {
   FOOTSTEP(fx, e) { fx.shake.add(0.018 * e.weight); },
   DUST(fx, e, x, y) { fx.particles.dust(x, y, e.power, e.dir, BODY_HEIGHT); },
   RAM(fx, e, x, y) { fx.shake.add(0.12); spark(fx, x, y, -e.dir, -0.4, 7, 380); },
-  HIT_ENEMY(fx, e, x, y) { spark(fx, x, y, -e.dx, -e.dy - 0.6, 5, 380, 2, isCold(e.by)); },
+  QUAKE(fx, e, x, y) { // a heavy blow ends in the ground
+    const r = fx.clouds.rng;
+    fx.shake.add(0.2); fx.particles.add({ kind: 'wave', x, y: y - 3, r: 16, grow: 420, life: 0.26 });
+    for (let i = 0; i < 9; i++) { const s = i % 2 ? 1 : -1; fx.clouds.add(DUST, x + s * r() * 30, y - 6, s * (80 + r() * 220), -30 - r() * 90, 9, 44, 0.5 + r() * 0.5, 0.36); }
+    spark(fx, x, y - 4, 0, -1, 10, 480, 2.4);
+  },
+  HIT_ENEMY(fx, e, x, y) {
+    if (e.blade) { // the sparks fly where the blow goes
+      fx.shake.add(e.heavy ? 0.34 : 0.13); flash(fx, x, y, e.heavy ? 130 : 74);
+      spark(fx, x, y, e.dx, e.dy - 0.2, e.heavy ? 26 : 12, e.heavy ? 820 : 600, 1.5);
+      if (e.heavy) fx.particles.add({ kind: 'ring', x, y, r: 18, grow: 460, life: 0.22 });
+      return;
+    }
+    spark(fx, x, y, -e.dx, -e.dy - 0.6, 5, 380, 2, isCold(e.by));
+  },
   DEBRIS_HIT(fx, e, x, y) { spark(fx, x, y, 0, -1, 5, 320); cellDust(fx, x, y, 0.5); },
   GNAW(fx, e, x, y) { spark(fx, x, y, 0, -1, 2, 260); cellDust(fx, x, y, 0.3); },
   IMPACT(fx, e, x, y) { fx.shake.add(0.3); cellDust(fx, x, y, 1); cellDust(fx, x, y, 1); fx.particles.add({ kind: 'ring', x, y, r: 20, grow: 300, life: 0.2 }); },

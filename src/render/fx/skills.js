@@ -3,7 +3,8 @@
 import { UNIT } from '../../data/kits.js';
 import { PROJECTILES } from '../../data/projectiles.js';
 import { WEAPON_FIGURES } from '../../data/weaponFigures.js';
-import { bladeOf } from '../../sim/melee.js';
+import { SCALE } from '../pixel/palette.js';
+import { poseRig } from '../pixel/rigPose.js';
 import { unitX, unitY } from '../space.js';
 import { DUST, FIRE, PLASMA, SMOKE } from './clouds.js';
 import { ICE, flash, spark } from './impacts.js';
@@ -65,9 +66,11 @@ function cuts(fx, state, h) {
   const { mech } = state, s = mech.swing;
   for (const c of fx.cuts) c.t += h;
   fx.cuts = fx.cuts.filter(c => c.t < trail.time);
-  if (!s || !s.live || s.t / s.weapon.time < s.weapon.from * 0.8 || s.t / s.weapon.time > s.weapon.to) return;
-  const b = bladeOf(state, mech, s.weapon.reach), inner = s.weapon.arc ? 0.2 : 0.5; // it starts on the blade and goes on to where the blow still reaches
-  fx.cuts.push({ swing: s, t: 0, hot: s.edge > 1 || mech.gear.ready, x0: unitX(b.x0 + (b.x1 - b.x0) * inner), y0: unitY(b.y0 + (b.y1 - b.y0) * inner), x1: unitX(b.x1), y1: unitY(b.y1) });
+  if (!s || !s.live || s.t / s.blow.time < s.blow.from || s.t / s.blow.time > s.blow.to + 0.05) return;
+  const { motion } = fx.figure, { body } = mech, side = body.facing >= 0 ? 1 : -1, { arm } = body.drive.swing, at = poseRig(motion, body.pose, body, side),  sweeps = s.blow.sweep[0] !== s.blow.sweep[1];
+  const { x, y } = at[arm === 1 ? 'arm1:hand' : 'arm0:hand'], a = arm === 1 ? at['arm1:hand'].a : motion.aim; // where the picture has the hand, and where it points
+  const long = (trail.long[s.weapon.combo] || Math.hypot(motion.tip.x - x, motion.tip.y - y)) / SCALE;
+  fx.cuts.push({ swing: s, t: 0, hot: s.edge > 1 || mech.gear.ready, heavy: !!s.blow.stun, sweeps, x: x / SCALE, y: y / SCALE, a: side > 0 ? -a : Math.PI + a, near: long * (sweeps ? 0.25 : 0.1), far: long * 1.04 });
 }
 // Boosts and a readied riposte show on the mech and on elites.
 function auras(fx, state) {

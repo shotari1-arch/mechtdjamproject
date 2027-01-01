@@ -71,6 +71,7 @@ export const ENERGY = { max: 100, dash: 24, dashMin: 14.4, climb: 34, regenGroun
 export const HANDLING = {
   airSpeed: 1.75,          // the jets carry the mech faster than its legs
   airAccel: 3.4, airBrake: 4.2, airGlide: 0.9,
+  stepAccel: 40,           // [H/s^2] the step into a blow
   skidAbove: 1.35, skidBrake: 6.2, // past this multiple of the walk speed the feet slide
   slideAbove: 1.45,
   dashJerk: 0.010, dashLift: 0.8, // a dash cancels this share of gravity
