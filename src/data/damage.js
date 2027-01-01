@@ -18,6 +18,6 @@ export const DAMAGE = {
 // Plasma heat is blue instead. Both lists have the same length.
 export const HEAT = { span: 2.4, cold: ['#07080f', '#111523', '#1b3d53', '#1d3f6b', '#2f86c4', '#3fcbe4', '#84e1ed', '#ffffff'], colors: ['#07080f', '#231415', '#5f1c15', '#be2e1c', '#e46b26', '#ff8b2e', '#ffd76a', '#fffaeb'] };
 export const PIECES = { gravity: 800, bounce: 0.28, friction: 0.55, chip: 26 }; // chip: map pixels; smaller bits fly off as shards
-// The look of the energy shield. style: a key of STYLES in render/pixel/shields.js. strong, weak: colors from dim to white,
+// The look of the energy shield (render/pixel/shields.js). strong, weak: colors from dim to white,
 // weak below that share of its strength. time: a hit lights it, burst: it flies apart [s].
-export const SHIELD = { style: 'ripple', strong: ['#1d3f6b', '#2f86c4', '#3fcbe4', '#84e1ed', '#ffffff'], weak: ['#802318', '#c64f21', '#ff8b2e', '#ffd76a', '#fffaeb'], weakBelow: 0.35, time: 0.5, burst: 0.45 };
+export const SHIELD = { strong: ['#1d3f6b', '#2f86c4', '#3fcbe4', '#84e1ed', '#ffffff'], weak: ['#802318', '#c64f21', '#ff8b2e', '#ffd76a', '#fffaeb'], weakBelow: 0.35, time: 0.5, burst: 0.45 };

@@ -25,7 +25,7 @@ export function createFigure(state, fx) {
     shard: (x, y, dx, dy) => fx.particles.sparks(x * U, y * U, dx, dy - 0.6, 2, 260, 2.4),
     dust: (x, y, v) => fx.clouds.add(DUST, x * U, y * U, 0, -14, 5 + v / 60, 26, 0.6, 0.3),
   };
-  return { frame: state.mech.frame, list: partList(state.mech.frame), damage: new PartDamage(host), shields: {}, broke: {}, flash: 0, style: null, hits: 0 };
+  return { frame: state.mech.frame, list: partList(state.mech.frame), damage: new PartDamage(host), shields: {}, broke: {}, flash: 0, hits: 0 };
 }
 
 const placedNow = (figure, body) => placeParts(figure.list, body.pose, body, body.facing >= 0 ? 1 : -1);
@@ -35,7 +35,7 @@ function light(figure, body, slot, left, dx, dy) {
   const placed = placedNow(figure, body).filter(p => SLOTS[slot].mark.test(p.q.key)), p = placed[figure.hits % placed.length];
   if (!p) return null;
   const [x, y] = figure.damage.facing(p, dx, dy, 0.9), mid = body.pose.mid;
-  figure.shields[slot] = { x, y, ox: x - mid.x * SCALE, oy: y - mid.y * SCALE, t: 0, left, groups: SLOTS[slot].groups, style: figure.style, seed: ++figure.hits };
+  figure.shields[slot] = { x, y, ox: x - mid.x * SCALE, oy: y - mid.y * SCALE, t: 0, left, groups: SLOTS[slot].groups, seed: ++figure.hits };
   return [x * U, y * U];
 }
 // e: MECH_HIT. Returns where it landed, in body units.

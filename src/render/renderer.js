@@ -1,6 +1,5 @@
 // render/renderer.js - composes the frame in a small pixel buffer that CSS scales up by a whole number.
 // Only reads state and its events. Order: sky, world layer times the light map, dust behind, figures, effects, bloom, overlay.
-import { SHIELD } from '../data/damage.js';
 import { PAINTS } from '../data/paints.js';
 import { groundAt } from '../sim/body/ground.js';
 import { viewPose } from '../sim/body/body.js';
@@ -29,7 +28,7 @@ import { createWorkshop, drawSkeleton } from './workshopView.js';
 const MECH_LIGHTS = 6, ENEMY_LIGHTS = 3, WORN = 0.4; // WORN: wear of a part without its shield
 
 export function createRenderer(canvas) {
-  const g = canvas.getContext('2d', { alpha: false }), look = { paint: 'bone', skeleton: false, shield: SHIELD.style, zoom: defaultZoom(window.innerHeight) };
+  const g = canvas.getContext('2d', { alpha: false }), look = { paint: 'bone', skeleton: false, zoom: defaultZoom(window.innerHeight) };
   const figure = new FigureBuffer(272, 244), sieves = {}, pose = {}, workshop = createWorkshop(look), magnify = createMagnifier(canvas);
   let cam = null, fx = null, city = null, lamps = null, stamps = null, frames = 0, pieces = null;
 
@@ -52,7 +51,7 @@ export function createRenderer(canvas) {
     return sieves[c];
   };
 
-  const enemyShield = e => { const s = fx.enemyShield.get(e); return s && { ...s, left: Math.max(0.01, e.hp / e.maxHp), style: look.shield }; };
+  const enemyShield = e => { const s = fx.enemyShield.get(e); return s && { ...s, left: Math.max(0.01, e.hp / e.maxHp) }; };
 
   function drawMech(state, L, glow, alpha) {
     const { mech } = state, body = mech.body, V = viewPose(body, alpha, pose), x = body.pose.mid.x * SCALE, y = body.pose.mid.y * SCALE, lights = lightsNear(L, x, y, MECH_LIGHTS), wear = {};
@@ -61,7 +60,7 @@ export function createRenderer(canvas) {
       const a = V['ankle' + i], ground = groundAt(body, a.x);
       drawShadow(g, a.x * SCALE, ground * SCALE, 24 * clamp(1 - (ground - a.y) / 130, 0, 1) * body.kit.parts.legs.bulk ** 0.5);
     }
-    const f = fx.figure; f.style = look.shield;
+    const f = fx.figure;
     drawMechFigure(figure, V, body, { paint: look.paint, list: f.list, damage: f.damage, shields: f.shields, flash: f.flash > 0, wear, lights });
     const image = figure.commit();
     if (body.drive.dash && frames % 4 === 0) {

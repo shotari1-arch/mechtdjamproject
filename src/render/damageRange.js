@@ -21,7 +21,7 @@ const STEP = 1 / 60, R = Math.round, FLAT = { surface: () => 0, solid: () => nul
 const SHELL_SPEED = 900, PAUSE = { bullet: DAMAGE.bullet.interval, shell: 0.5, laser: 0, plasma: 0.5, blast: 0.7, crush: 0.6, claw: 0.35 }, MUZZLE = { x: -210, y: -96 };
 
 export function createDamageRange(look) {
-  const range = { weapon: 'bullet', fire: false, aim: null, shielded: true, style: null, draw, reset, toggleShield() { range.shielded = !range.shielded; reset(); } }; // aim: game pixels, the stand at (0, 0)
+  const range = { weapon: 'bullet', fire: false, aim: null, shielded: true, draw, reset, toggleShield() { range.shielded = !range.shielded; reset(); } }; // aim: game pixels, the stand at (0, 0)
   const particles = new Particles(400), clouds = new Clouds(260), shake = new Shake(), figure = new FigureBuffer(272, 244), pose = {}, U = 1 / SCALE;
   const host = {
     spark: (x, y, dx, dy, n, speed) => particles.sparks(x * U, y * U, dx, dy, n, speed * U, dx || dy ? 1.5 : TAU),
@@ -56,7 +56,7 @@ export function createDamageRange(look) {
     if (strength[slot] < 1e-6) strength[slot] = 0;
     const broke = !strength[slot], old = shields[slot];
     if (kind === 'laser' && old && !broke) Object.assign(old, { x, y, t: Math.min(old.t, 0.12), left: strength[slot] });
-    else shields[slot] = { x, y, t: 0, left: strength[slot], groups: SLOTS[slot].groups, style: range.style, seed: Math.random() * 99 | 0 };
+    else shields[slot] = { x, y, t: 0, left: strength[slot], groups: SLOTS[slot].groups, seed: Math.random() * 99 | 0 };
     particles.sparks(x * U, y * U, -dx, -dy - 0.3, broke ? 14 : kind === 'laser' ? 1 : 4, broke ? 520 : 320, 3, true);
     if (broke) { // the bolt is stopped by the shield: several holes at once, then the break
       flash(x, y, 70, 6); shake.add(0.22);
