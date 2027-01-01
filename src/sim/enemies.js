@@ -194,11 +194,14 @@ function updateElite(state, e, dt) {
 
   switch (e.state) {
     case 'hunt': {
-      e.vx = e.facing * d.speed;
+      // Within reach it holds its ground, and backs off when a lunge ended inside the mech.
+      const inReach = Math.abs(mech.y - e.y) < d.telegraphHeight;
+      const gap = inReach ? Math.abs(dx) : Infinity;
+      e.vx = gap > d.standoff ? e.facing * d.speed : gap < d.standoff * 0.8 ? -e.facing * d.speed : 0;
       if (e.cooldown > 0) e.cooldown -= dt;
       const res = moveAndCollide(state, e, dt);
-      if (res.hitWall && res.grounded) e.vy = -d.jumpVel; // climb/jump over obstacles
-      if (Math.abs(dx) < d.meleeRange && Math.abs(mech.y - e.y) < d.telegraphHeight && e.cooldown <= 0) {
+      if (res.hitWall && res.grounded && gap > d.standoff) e.vy = -d.jumpVel; // climb/jump over obstacles
+      if (Math.abs(dx) < d.meleeRange && inReach && e.cooldown <= 0) {
         e.state = 'telegraph'; e.stateT = 0; e.vx = 0;
         state.events.push({ type: 'TELEGRAPH', x: e.x, y: e.y - e.h, dur: d.telegraphTime });
       }

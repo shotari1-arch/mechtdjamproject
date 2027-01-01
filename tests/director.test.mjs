@@ -1,7 +1,7 @@
 // tests/director.test.mjs - the sandbox director brings elites to the player.
 import { SANDBOX } from '../src/data/waves.js';
 import { CELL, buildStreet } from '../src/sim/buildings.js';
-import { eliteDropX, spawnInitial } from '../src/sim/enemies.js';
+import { eliteDropX, spawnElite, spawnInitial } from '../src/sim/enemies.js';
 import { block, check, run, sandbox } from './helpers.mjs';
 
 // The full street with the real director, and a player who only stands there.
@@ -42,4 +42,20 @@ function idleRun(seconds) {
     const d = eliteDropX(s);
     check(`the drop stays inside the world with the mech at ${x}`, d > 30 && d < SANDBOX.worldWidth - 30);
   }
+}
+
+// --- Standing its ground ---
+{ // The mech stands right next to a tall wall, as it does at the start of a run.
+  const s = sandbox([block(15, 4, 9)]);
+  s.mech.x = 15 * CELL - 22;
+  spawnElite(s, s.mech.x - 200);
+  let airborneSteps = 0, inside = 0, longestInside = 0;
+  run(s, 240, () => {
+    const e = s.enemies[0];
+    if (e.y < SANDBOX.groundY - 1) airborneSteps++;
+    inside = Math.abs(e.x - s.mech.x) < 26 ? inside + 1 : 0;
+    longestInside = Math.max(longestInside, inside);
+  });
+  check('an elite next to the mech does not hop against the wall behind it', airborneSteps === 0);
+  check('after a lunge it backs off the mech within a second', longestInside < 60);
 }

@@ -10,7 +10,7 @@ export const ENEMIES = {
   },
   mauler: {
     id: 'mauler', name: 'Mauler', hp: 170, speed: 118, w: 52, h: 84,
-    jumpVel: 760, meleeRange: 118, meleeHeight: 110, meleeDamage: 16, meleeKnockback: 260, telegraphHeight: 100, telegraphTime: 0.45,
+    jumpVel: 760, meleeRange: 118, standoff: 70, meleeHeight: 110, meleeDamage: 16, meleeKnockback: 260, telegraphHeight: 100, telegraphTime: 0.45,
     attackTime: 0.24, attackLunge: 540, recoverTime: 0.55, cooldownTime: 1.15,
     clashPartDamage: 25, launchedImpactDamage: 30,
     // Machine parts the elite can lose to a clash (DESIGN.md section 9).
