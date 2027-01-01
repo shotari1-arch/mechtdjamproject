@@ -17,6 +17,9 @@ const hue = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, 
 
 check('the paintable parts are both arms, the head, the chest and the legs', Object.keys(PAINTED).join() === 'leftArm,rightArm,head,chest,legs');
 check('no new paints', Object.keys(PAINTS).join() === 'bone,steel,olive');
+// Large surfaces are materials 0 armor, 1 plate, 8 glass, 9 white; red or orange there reads as an enemy.
+const warm = hex => { const [r, , b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); return r > b; };
+check('the default paint has no red accents', Object.values(DEFAULT_PAINTS).every(id => [0, 1, 8, 9].every(m => !warm(PAINTS[id].colors[m]))));
 check('by default every part is blue and white', Object.keys(PAINTED).every(k => { const { colors } = PAINTS[DEFAULT_PAINTS[k]]; return hue(colors[0]) && colors[9] === '#c9d2d6'; }));
 for (const build in PRESETS) check(`every group of the ${build} build belongs to one painted part`, partList(PRESETS[build]).every(q => Object.values(PAINTED).filter(p => p.groups.includes(q.group)).length === 1));
 {
