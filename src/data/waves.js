@@ -3,7 +3,7 @@
 // Slice scope: no waves yet. This file carries the sandbox world constants and the street layout.
 export const WAVES = [];
 
-// Sandbox world: side-view street, hangar on the left, enemies enter from the right.
+// Sandbox world: side-view street, hangar on the left, fodder enters from the right, elites drop in near the mech.
 export const SANDBOX = {
   worldWidth: 2600,
   groundY: 620,

@@ -15,10 +15,10 @@ export function spawnFodder(state, x) {
   });
 }
 
-export function spawnElite(state, x) {
+export function spawnElite(state, x, y = SANDBOX.groundY) {
   const d = ENEMIES.mauler;
   state.enemies.push({
-    kind: 'elite', x, y: SANDBOX.groundY, vx: 0, vy: 0, w: d.w, h: d.h,
+    kind: 'elite', x, y, vx: 0, vy: 0, w: d.w, h: d.h,
     hp: d.hp, maxHp: d.hp, facing: -1,
     state: 'hunt', stateT: 0, cooldown: 1.2, hitDone: false,
     launchedTimer: 0, parts: d.parts.map(p => ({ id: p.id, name: p.name, hp: p.hp, broken: false })),
@@ -30,7 +30,34 @@ export function spawnInitial(state) {
   // Spawn clear of the last building (it ends at x = 2352).
   for (let i = 0; i < DIRECTOR.initialFodder; i++) spawnFodder(state, SANDBOX.spawnX - i * DIRECTOR.fodderSpacing);
   state.director.fodderTimer = DIRECTOR.fodderInterval;
-  state.director.eliteTimer = DIRECTOR.firstElite; // first elite arrives early so the clash can be tested
+  state.director.eliteTimer = DIRECTOR.firstElite; // early, so the clash can be tested
+}
+
+// Elites drop in from above near the mech: a walk down the whole street would bury
+// them under the collapses fodder causes. Picks the first offset from which the
+// elite can reach the mech without a wall it cannot jump over.
+export function eliteDropX(state) {
+  const grid = state.grid, mechX = state.mech.x;
+  const height = col => {
+    for (let r = grid.rows - 1; r >= 0; r--) if (isSolid(grid, col, r)) return r + 1;
+    return 0;
+  };
+  const margin = ENEMIES.mauler.w;
+  let fallback = null;
+  for (const offset of DIRECTOR.eliteDropOffsets) {
+    const x = mechX + offset;
+    if (x < margin || x > grid.worldWidth - margin) continue;
+    if (fallback === null) fallback = x;
+    const from = colAtX(x), to = colAtX(mechX), dir = Math.sign(to - from);
+    let reachable = true;
+    for (let c = from, h = height(from); c !== to && reachable; c += dir) {
+      const next = height(c + dir);
+      reachable = next - h <= DIRECTOR.eliteClimb;
+      h = next;
+    }
+    if (reachable) return x;
+  }
+  return fallback;
 }
 
 // Sandbox director: endless fodder trickle (capped), one elite roughly every 30 s.
@@ -50,7 +77,7 @@ function updateDirector(state, dt) {
   dir.eliteTimer -= dt;
   if (dir.eliteTimer <= 0) {
     dir.eliteTimer = DIRECTOR.eliteInterval;
-    if (!eliteAlive) spawnElite(state, SANDBOX.spawnX);
+    if (!eliteAlive) spawnElite(state, eliteDropX(state), SANDBOX.groundY - DIRECTOR.eliteDropHeight);
   }
 }
 
