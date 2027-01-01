@@ -3,9 +3,9 @@ import { ARMS, CANNON, LAUNCHER, LEGS, PRESETS, THRUSTERS, TORSOS } from '../dat
 import { CORES } from '../data/cores.js';
 import { partById } from '../data/parts.js';
 import { DAMAGE } from '../data/damage.js';
-import { PAINTS } from '../data/paints.js';
+import { PAINTED, PAINTS } from '../data/paints.js';
 
-const GROUPS = [['legs', 'Legs', LEGS], ['torso', 'Torso and head', TORSOS], ['arms', 'Arms', ARMS], ['thrusters', 'Thrusters', THRUSTERS], ['paint', 'Paint', PAINTS]];
+const GROUPS = [['legs', 'Legs', LEGS], ['torso', 'Torso and head', TORSOS], ['arms', 'Arms', ARMS], ['thrusters', 'Thrusters', THRUSTERS]];
 const MODES = ['picture', 'normals', 'materials'], WEAR = [0, 0.45, 0.9];
 
 // Returns { toggle, setFrame, refresh }. Opening the workshop pauses the game.
@@ -23,8 +23,7 @@ export function createWorkshopUi(renderer, getState, run) {
     const box = document.createElement('div'), head = document.createElement('span');
     head.textContent = title; box.append(head); root.append(box);
     for (const id in options) {
-      const pick = key === 'paint' ? () => { look.paint = id; } : () => setFrame({ ...frame(), [key]: id, name: 'Custom' });
-      buttons.push([button(box, options[id].name, pick), () => (key === 'paint' ? look.paint : frame()[key]) === id]);
+      buttons.push([button(box, options[id].name, () => setFrame({ ...frame(), [key]: id, name: 'Custom' })), () => frame()[key] === id]);
     }
   }
   const arm = document.createElement('div'), label = document.createElement('span');
@@ -32,6 +31,18 @@ export function createWorkshopUi(renderer, getState, run) {
   const mech = () => getState().mech, own = () => CORES[mech().gear.core].weapon;
   const coreWeapon = button(arm, '', () => run.mount(own()));
   buttons.push([coreWeapon, () => mech().leftArm !== 'arm-cannon'], [button(arm, partById('arm-cannon').name, () => run.mount('arm-cannon')), () => mech().leftArm === 'arm-cannon']);
+  const paints = document.createElement('div');
+  paints.className = 'paints'; root.append(paints);
+  for (const part in PAINTED) {
+    const box = document.createElement('div'), head = document.createElement('span');
+    head.textContent = PAINTED[part].name; box.append(head); paints.append(box);
+    for (const id in PAINTS) {
+      const { name, colors } = PAINTS[id], b = button(box, '', () => { look.paints = { ...look.paints, [part]: id }; });
+      b.className = 'swatch'; b.title = name; b.setAttribute('aria-label', `${PAINTED[part].name}: ${name}`);
+      b.style.background = `linear-gradient(90deg, ${colors[0]} 45%, ${colors[9]} 45% 75%, ${colors[1]} 75%)`;
+      buttons.push([b, () => look.paints[part] === id]);
+    }
+  }
   const actions = document.createElement('div');
   actions.className = 'actions'; root.append(actions);
   const build = button(actions, '', () => { view.assembled = !view.assembled; });

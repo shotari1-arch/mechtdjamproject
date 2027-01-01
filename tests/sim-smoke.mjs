@@ -122,6 +122,7 @@ function countCells(s) {
 await import('./buildings.test.mjs');
 await import('./parts.test.mjs');
 await import('./cores.test.mjs');
+await import('./paints.test.mjs');
 await import('./loss-of-function.test.mjs');
 await import('./clash.test.mjs');
 await import('./surface.test.mjs');

@@ -1,6 +1,6 @@
 // render/pixel/materials.js - 8-step color ramps per material, from a cool shadow to a warm highlight,
 // with a separate set for surfaces lit by fire, thrusters, lamps and neon signs.
-import { PAINTS } from '../../data/paints.js';
+import { PAINTED, PAINTS } from '../../data/paints.js';
 import { abgr, lerp, rgb } from './palette.js';
 
 export const MATERIALS = 10, STEPS = 8;
@@ -32,3 +32,5 @@ export function paintRamps(paint) {
   if (!cache.has(paint)) cache.set(paint, buildRamps(PAINTS[paint]));
   return cache.get(paint);
 }
+// paints: { part of PAINTED: key of PAINTS }. Returns the ramps of every group of the figure.
+export const groupRamps = paints => Object.fromEntries(Object.entries(PAINTED).flatMap(([part, { groups }]) => groups.map(g => [g, paintRamps(paints[part])])));

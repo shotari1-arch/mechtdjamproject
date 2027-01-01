@@ -153,7 +153,7 @@ export class PartDamage {
     for (const item of b.items) {
       placeItem(b, item, spot);
       const im = IMAGES[item.q.id], c = Math.cos(spot.angle), z = Math.sin(spot.angle);
-      buffer.part(item.q.id, spot.x - (im.u * c - im.v * z) * item.side, spot.y + im.u * z + im.v * c, spot.angle, { ...o, side: item.side, far: false, damage: item.map }, lights);
+      buffer.part(item.q.id, spot.x - (im.u * c - im.v * z) * item.side, spot.y + im.u * z + im.v * c, spot.angle, { ...o, ramps: o.groups ? o.groups[item.q.group] : o.ramps, side: item.side, far: false, damage: item.map }, lights);
     }
   }
 }

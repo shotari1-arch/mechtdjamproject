@@ -1,6 +1,6 @@
 // render/renderer.js - composes the frame in a small pixel buffer that CSS scales up by a whole number.
 // Only reads state and its events. Order: sky, world layer times the light map, dust behind, figures, effects, bloom, overlay.
-import { PAINTS } from '../data/paints.js';
+import { DEFAULT_PAINTS, PAINTS } from '../data/paints.js';
 import { groundAt } from '../sim/body/ground.js';
 import { viewPose } from '../sim/body/body.js';
 import { createCamera, defaultZoom, resizeCamera, screenToWorld, updateCamera, ZOOMS } from './camera.js';
@@ -11,7 +11,7 @@ import { SLOTS } from './fx/mechDamage.js';
 import { collectLights, lightsNear } from './lights.js';
 import { drawArrow, drawCrosshair } from './overlay.js';
 import { FigureBuffer } from './pixel/figureBuffer.js';
-import { paintRamps } from './pixel/materials.js';
+import { groupRamps, paintRamps } from './pixel/materials.js';
 import { drawMechFigure } from './pixel/mechFigure.js';
 import { RAMPS, SCALE, clamp, css, makeCanvas } from './pixel/palette.js';
 import { drawShadow } from './pixel/sprites.js';
@@ -30,7 +30,7 @@ import { createWorkshop, drawSkeleton } from './workshopView.js';
 const MECH_LIGHTS = 6, ENEMY_LIGHTS = 3, WORN = 0.4; // WORN: wear of what is left of a broken part
 
 export function createRenderer(canvas) {
-  const g = canvas.getContext('2d', { alpha: false }), look = { paint: 'bone', skeleton: false, zoom: defaultZoom(window.innerHeight) };
+  const g = canvas.getContext('2d', { alpha: false }), look = { paints: { ...DEFAULT_PAINTS }, skeleton: false, zoom: defaultZoom(window.innerHeight) };
   const figure = new FigureBuffer(272, 244), sieves = {}, pose = {}, workshop = createWorkshop(look), magnify = createMagnifier(canvas);
   let cam = null, fx = null, city = null, lamps = null, stamps = null, frames = 0, pieces = null, veil = null;
 
@@ -69,23 +69,23 @@ export function createRenderer(canvas) {
       drawShadow(g, a.x * SCALE, ground * SCALE, 24 * clamp(1 - (ground - a.y) / 130, 0, 1) * body.kit.parts.legs.bulk ** 0.5);
     }
     const f = fx.figure;
-    drawMechFigure(figure, V, body, { paint: look.paint, list: f.list, damage: f.damage, shields: f.shields, veil, flash: f.flash > 0, wear, lights });
+    drawMechFigure(figure, V, body, { paints: look.paints, list: f.list, damage: f.damage, shields: f.shields, veil, flash: f.flash > 0, wear, lights });
     const image = figure.commit();
     if (body.drive.dash && frames % 4 === 0) {
       const k = makeCanvas(figure.w, figure.h), q = k.getContext('2d');
-      q.drawImage(image, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = sieve(css(PAINTS[look.paint].flame === 'ice' ? '#37a5cd' : '#e46b26')); q.fillRect(0, 0, k.width, k.height);
+      q.drawImage(image, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = sieve(css(PAINTS[look.paints.chest].flame === 'ice' ? '#37a5cd' : '#e46b26')); q.fillRect(0, 0, k.width, k.height);
       fx.ghosts.push({ image: k, x: figure.ox, y: figure.oy, t: 0 });
     }
     g.drawImage(image, figure.ox, figure.oy);
     glow.globalCompositeOperation = 'destination-out'; glow.drawImage(image, figure.ox, figure.oy); glow.globalCompositeOperation = 'source-over'; // covers the lights behind, adds its own
     glow.globalAlpha = 0.4; glow.drawImage(figure.commitGlow(), figure.ox, figure.oy); glow.globalAlpha = 1;
-    drawPieces([f.damage], paintRamps(look.paint), L, glow);
+    drawPieces([f.damage], { groups: groupRamps(look.paints) }, L, glow);
   }
 
   function drawDrones(state, L, glow) {
     if (!state.drones.length) return;
     pieces = overPicture(pieces);
-    const ramps = paintRamps(look.paint), colors = RAMPS[PAINTS[look.paint].flame];
+    const ramps = paintRamps(look.paints.leftArm), colors = RAMPS[PAINTS[look.paints.leftArm].flame]; // they come out of the left arm
     for (const d of state.drones) {
       const x = pxX(d.x), y = pxY(d.y), side = d.facing, tilt = -clamp(d.vx * side / 500, -0.5, 0.5);
       for (const k of [-7, 6]) pieces.flame(x + k, y + 3, -d.vx / 900, 1, 9, 1.8, colors, fx.time + d.seed + k);
@@ -94,17 +94,17 @@ export function createRenderer(canvas) {
     g.drawImage(pieces.commit(), cam.kx, cam.ky); glow.drawImage(pieces.commitGlow(), cam.kx, cam.ky);
   }
 
-  // What came off the figures and still moves. damages: PartDamage[]
-  function drawPieces(damages, ramps, L, glow) {
+  // What came off the figures and still moves. damages: PartDamage[]. paint: { ramps } or { groups: ramps of each group }
+  function drawPieces(damages, paint, L, glow) {
     const seen = damages.filter(d => d.bodies.some(b => b.x > cam.kx - 60 && b.x < cam.kx + cam.w + 60));
     if (!seen.length) return;
     pieces = overPicture(pieces);
-    for (const d of seen) d.draw(pieces, { ramps, wear: WORN }, (x, y) => lightsNear(L, x, y, ENEMY_LIGHTS));
+    for (const d of seen) d.draw(pieces, { ...paint, wear: WORN }, (x, y) => lightsNear(L, x, y, ENEMY_LIGHTS));
     g.drawImage(pieces.commit(), cam.kx, cam.ky); glow.drawImage(pieces.commitGlow(), cam.kx, cam.ky);
   }
 
   function drawWorld(state, alpha) {
-    const { kx, ky, w, h } = cam, x0 = kx - 40, x1 = kx + w + 40, L = collectLights(state, fx, city, lamps, look.paint, kx, kx + w), toWorld = q => q.setTransform(1, 0, 0, 1, -kx, -ky), toScreen = q => q.setTransform(1, 0, 0, 1, 0, 0);
+    const { kx, ky, w, h } = cam, x0 = kx - 40, x1 = kx + w + 40, L = collectLights(state, fx, city, lamps, look.paints.chest, kx, kx + w), toWorld = q => q.setTransform(1, 0, 0, 1, -kx, -ky), toScreen = q => q.setTransform(1, 0, 0, 1, 0, 0);
     frames++;
     toScreen(g);
     const horizon = h - Math.min(116 / cam.scale + 8, h * 0.24) - Math.min(0, ky + h - 74) * 0.12 | 0;
@@ -135,7 +135,7 @@ export function createRenderer(canvas) {
       if (e.kind === 'fodder') drawFodder(g, glow, e, fx.time, { ...o, damage: (fx.fodder.get(e) || {}).damage }, x0, x1);
       else drawEnemy(g, glow, e, fx.time, { ...o, shields: fx.enemyShields.get(e), veil }, x0, x1);
     }
-    drawPieces([...fx.fodder.values()].map(f => f.damage), rampsOf('fodder'), L, glow); drawGibs(g, glow, fx.gibs, x0, x1);
+    drawPieces([...fx.fodder.values()].map(f => f.damage), { ramps: rampsOf('fodder') }, L, glow); drawGibs(g, glow, fx.gibs, x0, x1);
     drawMech(state, L, glow, alpha); drawDrones(state, L, glow); drawCuts(g, fx.cuts, WEAPON_FIGURES.trail);
     drawFires(g, fx.fires, fx.time, x0, x1, false); drawShards(g, fx.rubble, x0, x1); drawProjectiles(g, state.projectiles, false);
     drawClouds(g, fx.clouds, x0, x1, 1); drawClouds(g, fx.clouds, x0, x1, 2); drawParticles(g, fx.particles.list, false); drawFlashes(g, fx.flashes);

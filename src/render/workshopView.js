@@ -3,7 +3,7 @@
 import { createBody, stepBody, applyKit, viewPose } from '../sim/body/body.js';
 import { line, ring, text } from './pixel/draw.js';
 import { FigureBuffer, view } from './pixel/figureBuffer.js';
-import { paintRamps } from './pixel/materials.js';
+import { groupRamps } from './pixel/materials.js';
 import { partList, placePart } from './pixel/mechFigure.js';
 import { partCell } from './pixel/partImages.js';
 import { SCALE, clamp, css, lerp } from './pixel/palette.js';
@@ -52,7 +52,7 @@ export function createWorkshop(look) {
 
   function draw(g, cam, state, dt) {
     if (frame !== state.mech.frame || held !== state.mech.leftArm) mount(state.mech.frame, state.mech.leftArm);
-    const { w: bw, h: bh } = cam, { cells, labels, mx, my } = layout(cam), ramps = paintRamps(look.paint), wear = w.wear;
+    const { w: bw, h: bh } = cam, { cells, labels, mx, my } = layout(cam), ramps = groupRamps(look.paints), wear = w.wear;
     t += dt; body.orders.move = w.walking ? 1 : 0; body.drive.target = { x: body.x + 600, y: body.pose.chest.y - 20 + Math.sin(t * 0.7) * 130 };
     for (rest += dt; rest >= STEP; rest -= STEP) { stepBody(body, STEP); body.events.length = 0; }
     mix = clamp(mix + Math.sign((w.assembled ? 1 : 0) - mix) * dt * 1.1, 0, 1);
@@ -78,11 +78,11 @@ export function createWorkshop(look) {
     if (!buffer || buffer.w !== bw || buffer.h !== bh) buffer = new FigureBuffer(bw, bh);
     buffer.clear(); view.mode = w.mode;
     const at = { x: 0, y: 0, angle: 0 };
-    for (const c of cells) { const k = partCell(c.q.id, 0, 1); buffer.part(c.q.id, c.x - k.dx, c.y - k.dy, 0, { ramps, side: 1, wear, power: 1 }, lamp); }
+    for (const c of cells) { const k = partCell(c.q.id, 0, 1); buffer.part(c.q.id, c.x - k.dx, c.y - k.dy, 0, { ramps: ramps[c.q.group], side: 1, wear, power: 1 }, lamp); }
     if (e > 0.004) for (const q of list) {
       const c = cells.find(n => n.q.key === q.key), k = partCell(q.id, 0, 1);
       placePart(q, V, body, 1, at);
-      buffer.part(q.id, lerp(c.x - k.dx, at.x - ox, e), lerp(c.y - k.dy, at.y - oy, e), at.angle * e, { ramps, side: 1, far: q.far && e > 0.9, wear, power: 1 }, lamp);
+      buffer.part(q.id, lerp(c.x - k.dx, at.x - ox, e), lerp(c.y - k.dy, at.y - oy, e), at.angle * e, { ramps: ramps[q.group], side: 1, far: q.far && e > 0.9, wear, power: 1 }, lamp);
     }
     view.mode = 0;
     g.drawImage(buffer.commit(), 0, 0);
