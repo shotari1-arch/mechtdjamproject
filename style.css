@@ -60,6 +60,22 @@ button[aria-pressed=true] kbd { color: #802318; }
 .core-grid button:focus { outline: 2px solid var(--rust); outline-offset: 2px; }
 .picking :is(.panel, #help, #toolbar, #touch) { display: none !important; }
 
+/* Training: the picture stops, everything but what it is about goes dark */
+.train { display: grid; justify-items: center; margin-bottom: 14px; }
+.train button { font-size: 22px; padding: 9px 20px; color: var(--paper); }
+.training :is(#help, #score-panel, #toolbar) { display: none !important; }
+.training-view { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.training-view.frozen { pointer-events: auto; }
+.spotlight { position: absolute; border-radius: 50%; box-shadow: 0 0 0 3px var(--rust), 0 0 0 6px var(--ink), 0 0 0 9999px rgba(7, 8, 15, .6); }
+.freeze { position: absolute; width: min(390px, calc(100vw - 28px)); padding: 14px 18px 16px; background: var(--panel); box-shadow: inset 0 0 0 2px var(--rust), 0 0 0 2px var(--ink); }
+.freeze small { font-size: 17px; color: var(--quiet); }
+.freeze h2 { margin: 2px 0 8px; font-size: 32px; font-weight: 400; color: var(--rust); }
+.freeze p { margin: 0 0 14px; font-size: 21px; line-height: 1.16; }
+.freeze b, .task b { font-weight: 400; color: #ffd76a; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.task { position: absolute; left: 50%; top: max(18px, env(safe-area-inset-top)); transform: translateX(-50%); width: max-content; max-width: min(620px, calc(100vw - 28px)); padding: 9px 18px; font-size: 25px; text-align: center; background: var(--panel); box-shadow: inset 0 0 0 2px var(--frame), 0 0 0 2px var(--ink); }
+.skip { position: absolute; right: max(16px, env(safe-area-inset-right)); top: max(18px, env(safe-area-inset-top)); pointer-events: auto; }
+
 /* Workshop */
 #bench { display: none; position: fixed; inset: auto 0 max(14px, env(safe-area-inset-bottom)) 0; margin: 0 auto; width: fit-content; max-width: calc(100vw - 24px); gap: 6px; padding: 0 12px; }
 #bench div { display: grid; grid-template-columns: repeat(3, auto); gap: 5px; align-content: start; }

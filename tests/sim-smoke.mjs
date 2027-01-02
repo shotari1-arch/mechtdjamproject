@@ -146,6 +146,7 @@ await import('./feel.test.mjs');
 await import('./elite-figures.test.mjs');
 await import('./combo.test.mjs');
 await import('./strike.test.mjs');
+await import('./training.test.mjs');
 await import('./life.test.mjs');
 await import('./balance.test.mjs');
 await import('./weapon-figures.test.mjs');

@@ -45,9 +45,11 @@ export function createState(previousInput = null) {
     kills: 0,
     input,
     mech: null,        // created by sim/mech.js spawnMech()
+    layout: null,      // the buildings as they were, and
     grid: null,        // created by sim/buildings.js buildStreet()
     enemies: [],
     wrecks: [],        // what the dead left, oldest first, see sim/wrecks.js
+    training: null,    // the training fight, see sim/training.js
     heard: null,       // the last event the Cores have answered, see sim/cores.js
     drones: [], focus: { enemy: null, t: 0 }, // of a Drone Carrier, see sim/drones.js
     hazards: [],       // what burns on the ground, see sim/hazards.js

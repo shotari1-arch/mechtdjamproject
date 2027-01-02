@@ -44,8 +44,9 @@ export function createGrid(worldWidth, groundY, layout) {
   return grid;
 }
 
-export function buildStreet(state) {
-  state.grid = createGrid(SANDBOX.worldWidth, SANDBOX.groundY, SANDBOX_LAYOUT);
+export function buildStreet(state, layout = SANDBOX_LAYOUT) {
+  state.layout = layout;
+  state.grid = createGrid(SANDBOX.worldWidth, SANDBOX.groundY, layout);
   state.debris.length = 0;
   state.pendingBooms.length = 0;
 }

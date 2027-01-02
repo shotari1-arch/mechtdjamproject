@@ -22,7 +22,7 @@ function gap(e, zone, x, y) {
   const u = (x - e.x) * e.facing, v = y - e.y - e.sunk;
   return Math.hypot(Math.max(zone[0] - u, 0, u - zone[2]), Math.max(zone[1] - v, 0, v - zone[3]));
 }
-const middle = (e, p) => {
+export const middle = (e, p) => {
   const n = p.zones.length, sum = k => p.zones.reduce((s, z) => s + z[k], 0) / n;
   return { part: p, x: e.x + e.facing * (sum(0) + sum(2)) / 2, y: e.y + e.sunk + (sum(1) + sum(3)) / 2 };
 };

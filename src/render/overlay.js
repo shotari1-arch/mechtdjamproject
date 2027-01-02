@@ -5,6 +5,7 @@ import { operational } from '../sim/body/status.js';
 import { line, ring, text } from './pixel/draw.js';
 import { SCALE, clamp, css } from './pixel/palette.js';
 import { UNIT } from '../data/kits.js';
+import { pxX, pxY } from './space.js';
 import { eliteOnScreen } from './camera.js';
 
 const METER = 19; // body units
@@ -21,6 +22,13 @@ export function drawArrow(g, cam, state) {
   for (let i = 0; i < 9; i++) { const h = (8 - i) * 0.8, cx = px + c * i, cy = py + s * i; line(g, cx - s * h, cy + c * h, cx + s * h, cy - c * h, 1, css('#e93c25')); }
   const t = text(R(Math.abs(elite.x - mech.x) / UNIT / METER) + ' m');
   g.drawImage(t, R(clamp(px - t.width / 2, 4, cam.w - t.width - 4)), py + 11);
+}
+
+// The part that the training fight wants the player to hit: four corners that close in on it.
+export function drawMark(g, cam, { training: t }, time) {
+  if (!t || !t.mark || t.card) return;
+  const x = R(pxX(t.mark.x) - cam.kx), y = R(pxY(t.mark.y) - cam.ky), r = 15 + R(3 * Math.sin(time * 7));
+  for (const [w, c] of [[3, '#07080f'], [1, css('#ffd76a')]]) for (const a of [-1, 1]) for (const b of [-1, 1]) { line(g, x + a * r, y + b * r, x + a * (r - 6), y + b * r, w, c); line(g, x + a * r, y + b * r, x + a * r, y + b * (r - 6), w, c); }
 }
 
 // Bottom arc: energy. Left and right arc: the two arms, blue with plasma loaded.

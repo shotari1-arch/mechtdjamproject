@@ -3,13 +3,13 @@
 import { DEFAULT_PAINTS, PAINTS } from '../data/paints.js';
 import { groundAt } from '../sim/body/ground.js';
 import { viewPose } from '../sim/body/body.js';
-import { createCamera, defaultZoom, resizeCamera, restMargin, screenToWorld, updateCamera, ZOOMS } from './camera.js';
+import { createCamera, defaultZoom, resizeCamera, restMargin, screenToWorld, updateCamera, worldToScreen, ZOOMS } from './camera.js';
 import { drawEnemy, drawEnemyMarks, enemyPicture, rampsOf } from './enemyFigures.js';
 import { drawFodder, wreckPicture } from './fodderFigure.js';
 import { createEffects, updateEffects } from './fx/effects.js';
 import { SLOTS } from './fx/mechDamage.js';
 import { collectLights, lightsNear } from './lights.js';
-import { drawArrow, drawCrosshair } from './overlay.js';
+import { drawArrow, drawCrosshair, drawMark } from './overlay.js';
 import { FigureBuffer } from './pixel/figureBuffer.js';
 import { groupRamps, paintRamps } from './pixel/materials.js';
 import { FIGURE_SIZE, drawMechFigure } from './pixel/mechFigure.js';
@@ -46,7 +46,7 @@ export function createRenderer(canvas) {
   }
   // A new run starts with a fresh city, effects and camera.
   function reset(state) {
-    cam = createCamera(state.mech.body); city = createCity(state.grid); lamps = createLamps(); stamps = createStamps();
+    cam = createCamera(state.mech.body); city = createCity(state.grid, state.layout || undefined); lamps = createLamps(); stamps = createStamps();
     fx = createEffects(state, (c, r) => tileKind(city, c, r), (e, part) => fx.elites.has(e) && enemyPicture(fx.elites.get(e), e, fx.worldTime, part), wreckPicture);
     resize();
   }
@@ -143,7 +143,7 @@ export function createRenderer(canvas) {
     drawFires(glow, fx.fires, fx.time, x0, x1, true); drawCuts(glow, fx.cuts, WEAPON_FIGURES.trail); drawProjectiles(glow, state.projectiles, true); beam(glow, state, true); drawClouds(glow, fx.clouds, x0, x1, 2); drawParticles(glow, fx.particles.list, true); drawFlashes(glow, fx.flashes); glow.drawImage(veil.commitGlow(), kx, ky);
     toScreen(g); bloom(g, glow, w, h); drawFront(g, w, h, kx);
     if (look.skeleton) drawSkeleton(g, pose, kx, ky);
-    drawArrow(g, cam, state); drawCrosshair(g, cam, state, fx.time);
+    drawArrow(g, cam, state); drawMark(g, cam, state, fx.time); drawCrosshair(g, cam, state, fx.time);
   }
 
   // alpha: how far the picture is between the last two simulation steps.
@@ -158,6 +158,7 @@ export function createRenderer(canvas) {
   return {
     render, reset, resize, look, workshop,
     screenToWorld: (x, y) => screenToWorld(cam, x, y),
+    worldToScreen: (x, y) => worldToScreen(cam, x, y),
     nextZoom() { look.zoom = look.zoom % ZOOMS + 1; resize(); },
   };
 }

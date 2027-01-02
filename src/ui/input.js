@@ -81,6 +81,7 @@ export function aimPoint(pointer, state, toWorld, dt) {
   if (pointer.tap > 0 && !pointer.down) pointer.tap -= dt;
   if (pointer.tap > 0) return pointer.spot || (pointer.spot = toWorld(pointer.x, pointer.y)); // a tap marks a place in the street
   if (pointer.mouse && !pointer.autoAim) return toWorld(pointer.x, pointer.y);
+  if (state.training && state.training.mark) return state.training.mark;
   const mech = state.mech, near = e => Math.abs(e.x - mech.x) + (e.kind === 'elite' ? 0 : 1e5);
   const e = state.enemies.reduce((a, b) => (!a || near(b) < near(a) ? b : a), null);
   return e ? { x: e.x, y: e.y - e.h / 2 } : { x: mech.x + mech.facing * 400, y: mech.y - mech.h * 0.6 };

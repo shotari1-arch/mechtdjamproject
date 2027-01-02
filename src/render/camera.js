@@ -38,4 +38,8 @@ export function screenToWorld(cam, sx, sy) {
   const x = (sx - cam.viewW / 2) / cam.zoom + cam.viewW / 2, y = (sy - cam.viewH / 2) / cam.zoom + cam.viewH / 2;
   return { x: streetX(x / cam.scale + cam.kx), y: streetY(y / cam.scale + cam.ky) };
 }
+export function worldToScreen(cam, x, y) {
+  const sx = (pxX(x) - cam.kx) * cam.scale, sy = (pxY(y) - cam.ky) * cam.scale;
+  return { x: (sx - cam.viewW / 2) * cam.zoom + cam.viewW / 2, y: (sy - cam.viewH / 2) * cam.zoom + cam.viewH / 2 };
+}
 export const eliteOnScreen = (cam, e) => { const x = pxX(e.x) - cam.kx, y = pxY(e.y - e.h / 2) - cam.ky; return { x, y, visible: x > -10 && x < cam.w + 10 && y > -10 }; };
