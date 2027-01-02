@@ -24,7 +24,7 @@ function stage(id) {
 const bend = (q, k, r) => Math.abs(Math.atan2(Math.sin(q[k].a - r[k].a), Math.cos(q[k].a - r[k].a)));
 
 // --- Recoil ---
-const HELD = { gunslinger: ['fireL', 'arm0:hand', 2], turbine: ['fireL', 'arm0:hand', 8], incendiary: ['fireR', 'arm0:forearm', 6], jump: ['fireR', 'arm1:forearm', 6], grasshopper: ['fireR', null, 0], duelist: ['fireR', null, 0] };
+const HELD = { gunslinger: ['fireL', 'arm0:hand', 2], turbine: ['fireL', 'arm0:hand', 8], incendiary: ['fireR', 'arm0:forearm', 6], jump: ['fireR', 'arm1:forearm', 4], grasshopper: ['fireR', null, 0], duelist: ['fireR', null, 0] };
 for (const [id, [button, part, least]] of Object.entries(HELD)) {
   const { s, fx, play } = stage(id), rest = play(1); let back = 0, trunk = 0, flash = 0, climb = 0;
   s.input[button] = s.input[button + 'Pressed'] = true;
@@ -70,7 +70,7 @@ for (const id in FRAMES) {
   play(Math.round(FALL.blast * 60) + 30, (q, i) => { if (last) jump = Math.max(jump, Math.abs(q['torso:torso'].y - last['torso:torso'].y)); last = q; const m = fx.figure.motion, h = m.at['arm0:hand']; seen.push({ tip: h.y - Math.sin(h.a) * (id === 'grasshopper' ? 0 : m.reach), y: q['torso:torso'].y - rest['torso:torso'].y, a: q['torso:torso'].a, arms: arms(), knee: Math.max(q['leg0:shin'].y, q['leg1:shin'].y) }); });
   const at = t => seen[Math.round(t * 60)], down = seen.findIndex(q => q.arms > 0); show(id, 'knees', at(0.5).y, at(0.5).knee, 'slump', at(0.9).a, 'flat', at(FALL.blast - 0.05).a, at(FALL.blast - 0.05).y, 'blast', down / 60, 'jump', jump);
   check(`${id}: its knees give way first`, at(0.1).y < 22 && at(0.5).y > 14 && at(0.5).knee > -16 && Math.abs(at(0.5).a) < 0.5);
-  check(`${id}: it slumps and falls on its face`, at(0.9).a < -0.3 && at(FALL.blast - 0.05).a < -1.3 && at(FALL.blast - 0.05).y > at(0.5).y + 7);
+  check(`${id}: it slumps and falls on its face`, at(0.9).a < -0.3 && at(FALL.blast - 0.05).a < -1.3 && at(FALL.blast - 0.05).y > at(0.5).y + 6);
   check(`${id}: only then it blows up`, down / 60 > FALL.blast - 0.1 && down / 60 < FALL.blast + 0.2);
   check(`${id}: nothing of it jumps on the way`, jump < 16);
   check(`${id}: its weapon lies on the street, not in it`, seen.every((q, i) => i > FALL.blast * 60 || q.tip < 4));

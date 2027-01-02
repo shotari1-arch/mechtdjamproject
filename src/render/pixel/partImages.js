@@ -34,10 +34,10 @@ function unpack(raw, at, w, h, rows) {
   return data;
 }
 
-// A painted picture of w x h texels, its left top corner at (x, y) from the joint.
-function painted(x, y, w, h, data, seed, across) {
-  const W = w / TEXELS, H = h / TEXELS;
-  return { axis: 'forward', w, h, scale: TEXELS, edge: Math.max(W, H), area: W * H * 0.6, size: Math.max(32, Math.ceil((Math.hypot(W, H) + 4) / 2) * 2), turns: 2 * BUCKETS, u: x + W / 2, v: -y - H / 2, data, seed, ...(across === undefined ? {} : { across }) };
+// A painted picture of w x h texels, its left top corner at (x, y) from the joint, drawn `size` times as large.
+function painted(x, y, w, h, data, seed, across, size = 1) {
+  const W = w * size / TEXELS, H = h * size / TEXELS;
+  return { axis: 'forward', w, h, scale: TEXELS / size, edge: Math.max(W, H), area: W * H * 0.6, size: Math.max(32, Math.ceil((Math.hypot(W, H) + 4) / 2) * 2), turns: 2 * BUCKETS, u: x * size + W / 2, v: -y * size - H / 2, data, seed, ...(across === undefined ? {} : { across }) };
 }
 
 export async function loadPartImages() {
@@ -52,7 +52,7 @@ export async function loadPartImages() {
   ids.forEach((rig, r) => { // painted machines: turned away from the pose they were painted in
     let at = 0;
     Object.entries(RIGS[rig].parts).forEach(([key, [, , x, y, w, h, dx, dy]], k) => {
-      IMAGES[rig + '/' + key] = painted(x, y, w, h, unpack(figures[r], at, w, h, true), 100 + r * 20 + k, dx === undefined ? 0 : Math.atan2(-dy, dx) + Math.PI / 2);
+      if (!key.startsWith('leg0')) IMAGES[rig + '/' + key] = painted(x, y, w, h, unpack(figures[r], at, w, h, true), 100 + r * 20 + k, dx === undefined ? 0 : Math.atan2(-dy, dx) + Math.PI / 2, key.startsWith('leg') ? RIGS[rig].leg : 1);
       at += w * h * 4;
     });
   });

@@ -1,6 +1,7 @@
 // render/pixel/rigPose.js - moves a painted machine. The simulation says where it is, how fast, where it aims and what it is
 // doing; the steps come from stride.js, the weight from gait.js, its end from collapse.js, lengths and joints from the picture
 // (rigFit.js). Game pixels. Only reads the body; no Canvas.
+import { STRIDE } from '../../data/gaits.js';
 import { HANDLING } from '../../data/kits.js';
 import { groundAt } from '../../sim/body/ground.js';
 import { solveTwoBone } from '../../sim/body/ik.js';
@@ -8,7 +9,7 @@ import { createCollapse, stepCollapse, tipOver } from './collapse.js';
 import { createGait, stepGait } from './gait.js';
 import { SCALE, clamp, lerp } from './palette.js';
 import { fitOf, grip, pt } from './rigFit.js';
-import { createStride, evenOut, hipsOver, reachOf, stepStride } from './stride.js';
+import { createStride, hipsOver, reachOf, stepStride } from './stride.js';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), lift = a => wrap(a - 0.7) + 0.7 /* a hanging arm goes up the front */, dirOf = v => Math.atan2(-v[1], v[0]), smooth = t => t * t * (3 - 2 * t);
 const ALERT = 1.4, RELOAD_TILT = 0.55; // [s] the weapon stays up after a shot; [rad] it points up while it reloads
@@ -31,11 +32,11 @@ function moverOf(m, body) {
   const d = body.drive, side = body.facing >= 0 ? 1 : -1, air = body.phaseName === 'air', full = body.kit.walk * body.H * SCALE, pace = Math.abs(body.moveV) * SCALE / full, base = body.groundY * SCALE;
   return {
     x: body.x * SCALE, side, v: (body.moveV + body.pushV) * SCALE, vy: body.vy * SCALE, full, pace, base, feetY: air ? d.feetY * SCALE : base, ground: x => groundAt(body, x / SCALE) * SCALE,
-    phase: body.clocked && !air ? body.phase : null, period: body.gait.T, legs: body.legs, air, dash: d.dash ? d.dash.dir * side : 0, skims: !air && !d.commit && !d.dash && pace > HANDLING.slideAbove && m.gait.land < 0.25 && !m.gait.fallV, brake: body.orders.move * body.moveV <= 0, lands: m.gait.fallV > 0 || m.gait.land > 0.3,
+    phase: body.clocked && !air && pace > 0.04 ? body.phase : null, period: body.gait.T, legs: body.legs, air, dash: d.dash ? d.dash.dir * side : 0, skims: !air && !d.commit && !d.dash && pace > HANDLING.slideAbove && m.gait.land < 0.25 && !m.gait.fallV, brake: body.orders.move * body.moveV <= 0, lands: m.gait.fallV > 0 || m.gait.land > 0.3,
     lead: m.lead, wide: d.swing.wide, hurry: clamp(d.swing.power * 3 + Math.abs(body.pushV) / 200, 0, 1.6), fights: d.swing.power > 0.05 || !!d.commit, sinks: 13, lunge: d.commit ? Math.sign(d.commit.v) * side : 0,
   };
 }
-const hipAt = (m, i) => [m.fit.legs[i].hip[0] + m.gait.turn * (i ? -0.5 : 0.5), m.fit.legs[i].hip[1] + m.gait.roll * (i ? 1 : -1)];
+const hipAt = (m, i) => [m.fit.legs[i].hip[0] * lerp(1, STRIDE.hips, m.stride.active) + m.gait.turn * (i ? -0.5 : 0.5), m.fit.legs[i].hip[1] + m.gait.roll * (i ? 1 : -1)];
 
 // One fixed step of everything the machine does on its own.
 export function stepMotion(m, body, h) {
@@ -55,10 +56,10 @@ export function stepMotion(m, body, h) {
   let need = 0;
   if (!who.air && !who.dash && !who.skims) fit.legs.forEach((l, i) => { // the hips come down when a leg would not reach
     if (!body.legs[i]) return;
-    const f = stride.feet[i], [hx, hy] = hipAt(m, i), dx = f.ankle.x - hips.x - side * hx, r = reachOf(stride, l);
+    const f = stride.feet[i], [hx, hy] = hipAt(m, i), dx = f.ankle.x - hips.x - side * hx, r = reachOf(l);
     need = Math.max(need, (f.ankle.y - hips.y - hy - Math.sqrt(Math.max(1, r * r - dx * dx))) * (f.mode === 'plant' ? 1 : clamp(f.s * 3 - 2, 0, 1)));
   });
-  m.drop += (clamp(need, 0, fit.floor * 0.3) - m.drop) * ease(need > m.drop ? 55 : 10);
+  m.drop += (clamp(need, 0, fit.floor * (who.phase !== null && !who.fights ? 0.1 : 0.3)) - m.drop) * ease(need > m.drop ? 55 : 10);
   hips.y += m.drop;
   if (!legs) hips.y = Math.min(who.base, who.feetY) - SEAT;
   else for (const i of [0, 1]) if (!body.legs[i] && !who.air) { const p = (stride.phase + 0.5 * i) % 1; hips.y += LIMP * (stride.walk > 0.1 ? stride.walk * Math.sin(Math.PI * clamp(p / stride.duty, 0, 1)) : 0.4); }
@@ -102,7 +103,7 @@ export function poseRig(m, V, body, side) {
   fit.legs.forEach((l, i) => poseLeg(m, side, i, l, pointOf(base, wreck ? l.hip : hipAt(m, i), side), slip, wreck, air, set));
   for (const i of [0, 1]) {
     const wind = clamp(m.tails[i].a + 0.2, -0.42, 0.12), lag = m.tails[i].a + 0.2, pod = 'pack:pod' + i;
-    for (const [k, gain] of [['pack:cloak' + i, 0.55], ['pack:wing' + i, 0.3]]) if (torso.parts[k]) hang(k, spine + wind * gain + 0.12 * m.muzzle + (m.way === 'back' ? (i ? -0.3 : 0.45) * m.act : 0)); // the feathers open when they fly
+    for (const [k, gain] of [['pack:cloak' + i, 0.55], ['pack:wing' + i, 0.3]]) if (torso.parts[k]) hang(k, spine + (i || gain < 0.5 ? wind * gain : Math.min(0, wind) * 1.3 - 0.3 * m.stride.active) + 0.12 * m.muzzle + (m.way === 'back' ? (i ? -0.3 : 0.45) * m.act : 0)); // the feathers open when they fly, and the cloth in front streams back between the legs
     if (!torso.parts[pod]) continue;
     if (torso.jets.length > 1) hang(pod, spine - clamp(d.plumeX * side * d.power, -1, 1) * 0.5 + Math.sin(m.t * 1.7 + i) * 0.02); // they steer the jets
     else { const t = m.t * 2.2 + i * 2; hang(pod, Math.sin(t * 0.7) * 0.05 + lag * 0.2); if (!wreck) { at[pod].x += side * (clamp(lag * 16, -9, 5) + (i ? -9 : 9)); at[pod].y += Math.sin(t) * 3 - 9; } } // they hover
@@ -140,7 +141,7 @@ function poseArm(m, body, side, i, arm, trunk, spine, aim, hit, wreck, set) {
 // The eye of the core in the chest, where a beam leaves it.
 export const coreOf = (m, side) => pointOf(m.at['torso:torso'], m.fit.torso.core || m.fit.chest, side);
 
-// From the hip to where the stride has the foot; at work both knees point ahead, at rest they bend the painted way.
+// From the hip to where the stride has the foot; the knee always points ahead.
 function poseLeg(m, side, i, l, hip, slip, wreck, air, put) {
   const set = (k, p, a) => put(`leg${i}:${k}`, p, a), turn = (p, q, v) => wrap(Math.atan2(-(q.y - p.y), side * (q.x - p.x)) - dirOf(v)), { stride } = m;
   if (wreck) {
@@ -148,13 +149,13 @@ function poseLeg(m, side, i, l, hip, slip, wreck, air, put) {
     set('thigh', hip, a); set('shin', knee, c); set('foot', end, l.last ? f : c * 0.75); m.feet[i] = end;
     return;
   }
-  const f = stride.feet[i], goal = { x: f.ankle.x + (f.mode === 'plant' ? 0 : slip.x), y: f.ankle.y + (f.mode === 'air' ? slip.y : 0) }, bend = lerp(l.bend, 1, stride.active), even = evenOut(stride, l);
-  let lower = 0, target = goal; // a leg with a hock folds there first: thigh and shin keep their painted angle as long as they can
+  const f = stride.feet[i], goal = { x: f.ankle.x + (f.mode === 'plant' ? 0 : slip.x), y: f.ankle.y + (f.mode === 'air' ? slip.y : 0) };
+  let lower = 0, target = goal; // a leg with a hock folds there first
   if (l.last) {
-    const far = Math.hypot(goal.x - hip.x, goal.y - hip.y), both = l.l1 + l.l2, fold = clamp(Math.max(lerp(l.fold, both * clamp(0.1 + 1.05 * far / l.reach, 0.4, 0.95), stride.active), far - l.l3 * 0.97), 0, both * 0.98);
-    target = solveTwoBone(hip, goal, fold, l.l3, l.hockBend * side).mid; lower = turn(target, goal, l.last);
+    const far = Math.hypot(goal.x - hip.x, goal.y - hip.y), both = l.l1 + l.l2, fold = clamp(Math.max(both * (0.36 + 0.1 * stride.walk * f.lift / 16), far - l.l3 * 0.97), 0, both * 0.98);
+    target = solveTwoBone(hip, goal, fold, l.l3, -side).mid; lower = turn(target, goal, l.last);
   }
-  const q = solveTwoBone(hip, target, l.l1 * even, l.l2 * even, bend * side), c = turn(q.mid, q.end, l.shin);
-  set('thigh', hip, turn(hip, q.mid, l.thigh)); set('shin', pointOf({ ...q.end, a: c }, l.shin.map(v => -v), side), c); set('foot', q.end, l.last ? lower : f.turn);
+  const q = solveTwoBone(hip, target, l.l1, l.l2, side), c = turn(q.mid, q.end, l.shin);
+  set('thigh', hip, turn(hip, q.mid, l.thigh) + l.set); set('shin', pointOf({ ...q.end, a: c }, l.shin.map(v => -v), side), c); set('foot', q.end, l.last ? lower : f.turn);
   m.feet[i] = l.last ? pointOf({ ...q.end, a: lower }, l.last, side) : q.end;
 }

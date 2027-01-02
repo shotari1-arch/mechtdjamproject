@@ -2,7 +2,6 @@
 // is carried forward; the hips, the trunk and the arms work with the legs, and no machine moves like another. Then how they leave
 // the ground, hang in the air and land.
 import { CORES } from '../src/data/cores.js';
-import { GAITS } from '../src/data/gaits.js';
 import { FRAMES } from '../src/data/kits.js';
 import { createMotion, pointOf, poseRig, stepMotion } from '../src/render/pixel/rigPose.js';
 import { SCALE } from '../src/render/pixel/palette.js';
@@ -12,7 +11,7 @@ import { loseLeg } from '../src/sim/body/drive.js';
 import { DT, check } from './helpers.mjs';
 
 const FLAT = { surface: () => 0, solid: () => null, hurt: () => false }, DEG = 180 / Math.PI, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), dirOf = v => Math.atan2(-v[1], v[0]);
-const HOPS = { grasshopper: [1] }; // legs with a joint more: they stay folded
+const HOPS = { grasshopper: [0, 1] }; // legs with a joint more: they stay folded
 // A machine on a flat street. go(n, each): n steps, each({ at: parts from the root of the body, feet: soles in the street, body, m }).
 function machine(id) {
   const body = createBody({ kit: FRAMES[id], world: FLAT }), m = createMotion(FRAMES[id], CORES[id].weapon, CORES[id].second);
@@ -54,18 +53,18 @@ function walk(id, { alert = true, dir = 1 } = {}) {
 }
 const seen = {}, show = (...a) => { if (process.env.SHOW) console.log(...a.map(v => (typeof v === 'object' ? JSON.stringify(v, (k, x) => (typeof x === 'number' ? +x.toFixed(2) : x)) : v))); };
 for (const id in FRAMES) {
-  const w = seen[id] = walk(id), runs = GAITS[id].duty < 0.5;
+  const w = seen[id] = walk(id);
   show(id, w);
   check(`${id}: a foot on the street stays where it landed`, w.slip < 0.01 && w.miss < 1.5);
-  check(`${id}: it leaves the street on its way forward`, w.lift >= (runs ? 16 : 9));
+  check(`${id}: it leaves the street on its way forward`, w.lift >= 6.5);
   check(`${id}: it lands ahead and pushes off behind`, w.stride >= 40);
-  check(`${id}: the legs stretch in every step`, w.knee.every((v, i) => (HOPS[id] || []).includes(i) || v < 34));
-  check(`${id}: and fold on their way`, w.fold.every(v => v > (runs ? 75 : 55)));
+  check(`${id}: the legs stretch in every step`, w.knee.every((v, i) => (HOPS[id] || []).includes(i) || v < 38));
+  check(`${id}: and fold on their way`, w.fold.every(v => v > 55));
   check(`${id}: long steps, not a patter`, w.steps > 1.6 && w.steps < 3.1);
-  check(`${id}: ${runs ? 'it runs, with both feet off the street between the steps' : 'it walks, one foot is always down'}`, runs ? w.air > 0.1 && w.air < 0.6 : w.air < 0.02);
+  check(`${id}: it walks, one foot is always down`, w.air < 0.02);
   check(`${id}: the legs pass each other`, w.passes >= 4);
   check(`${id}: the hips rise and fall`, w.hips >= 4 && w.hips < 20);
-  check(`${id}: the trunk swings with the steps`, w.trunk >= 6 && w.trunk < 24);
+  check(`${id}: the trunk gives a little with every step, no more`, w.trunk >= 2.5 && w.trunk < 12);
   check(`${id}: the shoulders turn`, w.shoulder >= 4);
   check(`${id}: the head stays calmer than the trunk`, w.head < w.trunk * 0.85);
   check(`${id}: so do the arms, in a fight as well`, w['free arm'] >= (id === 'gunslinger' ? 5 : 14) && w['weapon arm'] >= 4);

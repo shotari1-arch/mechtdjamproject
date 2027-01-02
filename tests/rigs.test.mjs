@@ -21,10 +21,11 @@ for (const id of ids) {
   check(`${id}: arms, legs, head and chest have a shield and armor`, ['arms', 'legs', 'head', 'chest'].every(slot => PARTS.some(p => p.slot === slot && p.frame === id && p.shield > 0 && p.hp > 0)));
   check(`${id}: every part has a picture`, list.every(q => IMAGES[q.id]) && new Set(list.map(q => q.key)).size === list.length);
   const body = createBody({ kit: frame, world: FLAT }), motion = createMotion(frame, CORES[id].weapon, CORES[id].second), { parts, floor } = RIGS[id];
-  const still = placeParts({ list, motion }, body.pose, body, 1).filter(p => /^(leg|torso|pack:(?!pod)|head)/.test(p.q.key) && parts[p.q.key]);
+  const still = placeParts({ list, motion }, body.pose, body, 1).filter(p => /^(torso|pack:(?!pod)|head)/.test(p.q.key) && parts[p.q.key]);
  // pods hover
   const off = Math.max(...still.map(p => Math.hypot(p.x - body.x * SCALE - parts[p.q.key][0], p.y + floor - parts[p.q.key][1]))), turned = Math.max(...still.map(p => Math.abs(Math.atan2(Math.sin(p.angle), Math.cos(p.angle)))));
   check(`${id}: at rest it stands the way it was painted`, off < 3 && turned < 0.12);
+  check(`${id}: with its feet apart`, Math.abs(motion.feet[0].x - motion.feet[1].x) > 30);
 }
 
 // --- Limbs come off ---

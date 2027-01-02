@@ -16,10 +16,10 @@ const ease = (r, h) => 1 - Math.exp(-r * h), smooth = t => t * t * (3 - 2 * t), 
 
 // The parts in drawing order: { id, key, group, part: of the enemy, grip: [x, y] it sits at, tip }.
 function listOf(spec) {
-  const list = [], put = (id, key, o = {}) => list.push({ id: sizedPart(id, spec.scale * (o.grow || 1)), key, group: key.split(':')[0], part: Object.keys(spec.owns).find(k => spec.owns[k].test(key)), tip: (o.tip || 0) * (o.grow || 1) * spec.scale, own: !!o.key });
+  const list = [], put = (id, key, o = {}) => list.push({ id: sizedPart(id, spec.scale * (o.grow || 1)), key, group: key.split(':')[0], far: o.far, part: Object.keys(spec.owns).find(k => spec.owns[k].test(key)), tip: (o.tip || 0) * (o.grow || 1) * spec.scale, own: !!o.key });
   const add = on => { for (const o of spec.add) if (o.on === on) { put(o.id, o.key, o); add(o.key); } };
   add('');
-  for (const q of partList(spec.frame, null, null)) if (!spec.without.includes(q.key)) { put(q.id, q.key); add(q.key); }
+  for (const q of partList(spec.frame, null, null)) if (!spec.without.includes(q.key)) { put(q.id, q.key, q); add(q.key); }
   return list;
 }
 

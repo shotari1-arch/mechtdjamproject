@@ -36,7 +36,7 @@ export class FigureBuffer {
 
   // Lights a cell of normals and materials with its corner at buffer pixel (X, Y).
   shade(cell, size, X, Y, o, lights) {
-    const { px: src, outline, burn } = cell, { w, h, px, glow } = this, R = o.ramps, dim = o.far ? 0.56 : 1, { wears, crisp } = o;
+    const { px: src, outline, burn } = cell, { w, h, px, glow } = this, R = o.ramps, dim = o.far ? 0.58 : 1, { wears, crisp } = o;
     for (let i = 0; i < outline.length; i += 2) {
       const a = X + outline[i], b = Y + outline[i + 1];
       if (a >= 0 && b >= 0 && a < w && b < h) { px[b * w + a] = INK; glow[b * w + a] = 0; }
@@ -72,7 +72,7 @@ export class FigureBuffer {
         if (shine > 0.93) v += (m === METAL || m === JOINT ? 0.34 : 0.14) * (shine - 0.93) * 14 * dim;
         if (edge & 1) v += 0.17 * dim;
         if (edge & 2) v -= 0.09;
-        if (crisp) v = (0.2 + 0.08 * ny + 0.86 * (d > 0 ? d : 0)) * Math.min(1.36, tone) + (shine > 0.93 ? (m === METAL ? 1.6 : 0.5) * (shine - 0.93) * tone : 0) + (edge & 1 ? 0.24 : 0);
+        if (crisp) v = ((0.2 + 0.08 * ny + 0.86 * (d > 0 ? d : 0)) * Math.min(1.36, tone) + (shine > 0.93 ? (m === METAL ? 1.6 : 0.5) * (shine - 0.93) * tone : 0) + (edge & 1 ? 0.24 : 0)) * dim;
         let warm = 0, kind = 1;
         for (const l of lights) {
           const lx = l.x - (a + this.ox), ly = (b + this.oy) - l.y, dist = Math.sqrt(lx * lx + ly * ly + l.z * l.z), fade = 1 - dist / l.r;

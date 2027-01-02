@@ -46,7 +46,7 @@ export function stepGait(g, legs, who, style, h, alert = false) {
   g.pitch = clamp(g.tilt.x - bow - legs.walk * (style.nod * Math.cos(2 * a - 1.2) - style.nod * 0.25 * Math.cos(a - 0.4)) + still * (0.014 * breath - 0.05 * g.guard), -0.6, 0.5);
   if (who.air) g.pitch = clamp(g.pitch, -0.34, 0.3); // it keeps itself upright
   g.turn = stride * style.yaw; // of the hips; the shoulders go the other way
-  g.roll = Math.sin(a) * legs.walk * style.roll; g.surge = Math.sin(2 * a) * legs.walk * 1.6 + still * 1.4 * Math.sin(g.beat * 0.37);
+  g.roll = Math.sin(a) * legs.walk * style.roll; g.surge = -Math.sin(2 * a - 0.5) * legs.walk * way * style.surge + still * 1.4 * Math.sin(g.beat * 0.37);
   pull(g.head, g.pitch * 0.35 - g.drop.v * 0.0005, [3, 0.45], h);
   const lag = clamp((g.down - g.lastY) / h, -160, 160); g.lastY = g.down;
   pull(g.hang, lag * 0.0011 + (legs.walk * Math.cos(2 * a - 2.2)) * style.nod * 0.9, [2.6, 0.4], h);

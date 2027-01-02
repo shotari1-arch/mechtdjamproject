@@ -8,12 +8,12 @@
 //   aims    a gun for an arm: the part that is held, the piece that fires          mount   a gun on its back: its piece and what carries it
 export const ELITE_FIGURES = {
   mauler: { // a brute with one huge fist and one long claw
-    frame: { legs: 'turbine', torso: 'gunslinger', arms: 'jump' }, scale: 0.68, stride: 128, without: ['torso:pad1'],
+    frame: { legs: 'turbine', torso: 'gunslinger', arms: 'jump' }, scale: 0.68, stride: 118, without: ['torso:pad1'],
     add: [{ id: 'hand-gauntlet', key: 'arm0:maul', on: 'arm0:forearm', grow: 1.55 }],
     owns: { leftArm: /^(arm0|torso:pad0)/, rightArm: /^arm1/, leftLeg: /^leg0/, rightLeg: /^leg1/, head: /^head/, chest: /./ },
   },
   gunner: { // a light body on legs that bend backwards, built around two guns
-    frame: { legs: 'grasshopper', torso: 'carrier', arms: 'gunslinger' }, scale: 0.68, stride: 140, without: ['pack:pod0', 'pack:pod1', 'arm1:shoulder', 'arm1:forearm'],
+    frame: { legs: 'grasshopper', torso: 'carrier', arms: 'gunslinger' }, scale: 0.68, stride: 124, without: ['pack:pod0', 'pack:pod1', 'arm1:shoulder', 'arm1:forearm'],
     add: [
       { id: 'hand-minigun', key: 'arm0:barrels', on: 'arm0:forearm', tip: 44 },
       { id: 'gunslinger/torso:pad1', key: 'arm1:mount', on: '', grow: 1.1 }, { id: 'hand-vortex', key: 'arm1:cannon', on: 'arm1:mount', grow: 1.1, tip: 31 },

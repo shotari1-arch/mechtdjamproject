@@ -157,8 +157,15 @@ a weapon carries it in its arm: barrels that turn inside the drum, a nozzle at t
 arm from another machine wears the weapon over its hand. `tests/weapon-figures.test.mjs` checks that every weapon is painted
 and joined to its arm. On every machine white and blue are plates, dark gray is frame and joints, bare metal is a tool.
 
+The street is seen from the side, so the legs are too. The pictures of the machines show one leg from the side and one from the front;
+in the game both legs are the one from the side (`leg` in `src/data/rigs.js`), of one length, with the toes ahead. The far leg stands a
+little higher up the street and is drawn darker, as is a cloak behind the legs. The upper body keeps its turn toward the viewer.
+
 The walk is made of steps (`src/render/pixel/stride.js`): a foot is set down, stays where it is while the body passes over it, rolls off
-over the toes and is carried forward in an arc. The hips rise and sink and the trunk turns against the legs in the same rhythm. In the air
+over the toes and is carried forward in a low arc. Every machine walks, none runs: one foot is always on the street and both are between two
+steps. Knees point ahead and do not rise to the chest, the hips are low between two steps and high over the leg that carries them, the body
+slows down a little at every footfall, and the trunk stays upright. What differs is the weight: how long a foot stands, how hard it lands
+and how far the shoulders roll (`src/data/gaits.js`). `tests/legs.test.mjs` measures the legs. In the air
 the legs trail, climb and reach for the ground, and the trunk stays within a slight tilt; a landing bends the knees by the weight of the
 machine, throws up dust and springs back. A shot kicks the arm and the trunk back and lights a flash at the muzzle. A blow jerks the part it hits and
 the trunk behind it, and a lost part leaves splinters, sparks and a joint that smokes. A machine whose chest is gone does not burst at once: its

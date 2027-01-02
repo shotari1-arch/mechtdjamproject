@@ -9,9 +9,9 @@ import { check, sandbox } from './helpers.mjs';
 
 // Draws the mech into a buffer that only notes down which ramps each part was drawn with.
 function drawnWith(paints) {
-  const s = sandbox([], 'duelist'), { body } = s.mech, used = {}, flames = [];
+  const s = sandbox([], 'duelist'), { body } = s.mech, used = {}, flames = []; let n = 0;
   body.drive.hatch = 1; // the launcher is out
-  const buffer = { w: 272, h: 244, ox: 0, oy: 0, clear() {}, flame(...a) { flames.push(a[6]); }, part(id, x, y, angle, o) { used[list.find(q => q.id === id).key] = o.ramps; } };
+  const buffer = { w: 272, h: 244, ox: 0, oy: 0, clear() {}, flame(...a) { flames.push(a[6]); }, part(id, x, y, angle, o) { used[list[n++].key] = o.ramps; } }; // in the order of the list
   const list = partList(s.mech.frame);
   drawMechFigure(buffer, body.pose, body, { paints, list, motion: createMotion(s.mech.frame), lights: [] });
   return Object.fromEntries(list.map(q => [q.key, { group: q.group, ramps: used[q.key] }]));

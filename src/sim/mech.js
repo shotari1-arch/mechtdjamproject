@@ -107,6 +107,9 @@ export function updateMech(state, dt) {
   stepBody(body, dt);
   const edge = WALLS.worldEdge, width = toBodyX(state.grid.worldWidth);
   body.x = Math.max(edge, Math.min(width - edge, body.x));
+  const end = body.x <= edge ? -1 : body.x >= width - edge ? 1 : 0; // the end of the street is a wall
+  if (body.moveV * end > 0) body.moveV = 0;
+  if (body.pushV * end > 0) body.pushV = 0;
   forwardEvents(state, mech);
   syncMech(state);
 }

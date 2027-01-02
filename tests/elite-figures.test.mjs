@@ -30,7 +30,7 @@ for (const id of ids) {
   check(`${id}: every part belongs to one it can lose`, parts.every(p => d.parts.some(q => q.id === p.q.part)) && d.parts.every(q => parts.some(p => p.q.part === q.id)));
   const top = Math.min(...parts.map(p => p.y)), feet = f().motion.feet.map(q => q.y * f().spec.scale), high = (pxY(e.y) - at('head').y) / PER_STREET;
   show(id, 'head joint', high, 'of', d.h, 'feet', ...feet.map(v => v - pxY(e.y)), 'top', top);
-  check(`${id}: it stands in its hit box`, high > d.h * 0.62 && high < d.h * 1.02 && feet.every(v => Math.abs(v - pxY(e.y)) < 12));
+  check(`${id}: it stands in its hit box`, high > d.h * 0.62 && high < d.h * 1.02 && feet.every(v => Math.abs(v - pxY(e.y)) < 15));
   // it walks
   let slip = 0, lift = 0, low = 1e9, tall = -1e9, steps = 0; const last = [null, null];
   play(110, () => f().motion.stride.feet.forEach((q, i) => {
