@@ -40,7 +40,7 @@ Target full-run length: 34-38 minutes (waves scale from ~1.5 min to ~4 min).
 - Q held: the energy line to a tower. E at the gate of the hangar: build and repair. B: the call for help (all three: section 6).
 - Before the run: 1-7 or a click chooses the Core, T starts the training with it.
 - C: parts workshop (pauses the game), with the left arm, the paint of every part and another Core (a new run). The workshop swaps legs, torso, arms and thrusters between the seven machines. Z: picture scale. T: auto aim.
-  N: skeleton. R: restart. H: the help bar, which hides by itself after 25 s. On touch screens a tap aims and fires; the other orders have buttons.
+  N: skeleton. O: options (pause the game). R: restart. H: the help bar, which hides by itself after 25 s. On touch screens a tap aims and fires; the other orders have buttons.
 - The mech can stand on rooftops. Hard landings damage the cells underneath.
 
 ## 5. The mech - its parts, loss of function
@@ -437,6 +437,17 @@ knockback; if it hits a building within 0.6 s it destroys a 2x2 cell area, trigg
 recompute - the ceiling comes down on the horde. A clash with an elite that has no parts left finishes it
 at the end of the flight. No weapon-class tables: one mechanic, readable
 in a trailer.
+
+### Kill cam and options
+
+When an elite or a boss that is in the picture is destroyed, time slows down for everybody and the camera closes in on it until
+it has blown up (about 2.5 s for an elite, longer and slower for a boss). A dash, a hit on the player's mech or its loss ends
+it at once, so that it never costs a fight. A second elite does not pull the camera away, a boss does. Code:
+`src/render/killCam.js`, numbers: `KILL_CAM` in `src/data/tuning.js`. Slow motion makes the simulation steps shorter, not
+fewer: everything keeps moving in every frame.
+
+The options (`src/data/options.js`, `src/ui/options.js`) set the kill cam (off, bosses only, elites and bosses), its slow motion
+(on, off) and its zoom (off, near, close). They are kept in the browser.
 
 ## 10. Waves and acts
 

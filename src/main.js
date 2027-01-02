@@ -9,6 +9,7 @@ import { changeFrame, spawnMech } from './sim/mech.js';
 import { spawnInitial } from './sim/enemies.js';
 import { setupTraining } from './sim/training.js';
 import { initProjectiles } from './sim/projectiles.js';
+import { createKillCam } from './render/killCam.js';
 import { createRenderer } from './render/renderer.js';
 import { loadPartImages } from './render/pixel/partImages.js';
 import { FONT } from './render/pixel/draw.js';
@@ -20,6 +21,7 @@ import { aimPoint, createInput } from './ui/input.js';
 import { createGarage } from './ui/garageUI.js';
 import { createHud } from './ui/hud.js';
 import { createCorePick } from './ui/corePick.js';
+import { createOptions } from './ui/options.js';
 import { createTraining } from './ui/training.js';
 import { createWorkshopUi } from './ui/workshop.js';
 
@@ -27,14 +29,14 @@ const canvas = document.getElementById('game');
 await Promise.all([loadPartImages(), loadStreet(), document.fonts.load(FONT).catch(() => {})]);
 warmSprites(BLAST_POOLS);
 
-const renderer = createRenderer(canvas);
+const renderer = createRenderer(canvas), options = createOptions(() => releaseHeldInput(state.input)), killCam = createKillCam(options.values); // before other windows: its keys come first
 let state = null, loadout = { core: FIRST_CORE }; // frame: a build from the workshop in place of the machine of the Core
 function setup(training = false) {
   state = createState(state ? state.input : null); // a restart keeps the build, the Core, held keys and the mouse
   if (training) setupTraining(state, loadout);
   else { buildStreet(state); spawnMech(state, loadout); initProjectiles(state); spawnInitial(state); }
   state.phase = PHASES.COMBAT;
-  renderer.reset(state);
+  renderer.reset(state); killCam.reset();
 }
 setup();
 
@@ -47,6 +49,7 @@ const garage = createGarage(() => state, renderer.towerPicture, () => releaseHel
 const pointer = createInput(canvas, () => state, {
   KeyC: () => { if (!state.training) bench.toggle(); },
   KeyZ: renderer.nextZoom,
+  KeyO: () => { if (!renderer.workshop.open) options.show(); },
   KeyH: () => document.getElementById('help').classList.toggle('hidden'),
   KeyT: () => { pointer.autoAim = !pointer.autoAim; showToggles(); },
   KeyN: () => { renderer.look.skeleton = !renderer.look.skeleton; showToggles(); },
@@ -58,15 +61,16 @@ showToggles();
 const training = createTraining(() => state, renderer.worldToScreen, { leave: () => pick.show(loadout.core), fight: () => { setup(); bench.refresh(); } });
 pick.show(loadout.core);
 
-// --- Main loop. Hit-stop freezes the sim but not rendering; the workshop and the hangar pause the game. ---
+// --- Main loop. Hit-stop freezes the sim but not rendering; the workshop, the hangar and the options pause the game. ---
 let last = performance.now(), acc = 0;
+const onScreen = e => { const p = renderer.worldToScreen(e.x, e.y - e.h / 2); return p.x > 0 && p.x < window.innerWidth && p.y > 0 && p.y < window.innerHeight; };
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(MAX_DT, (now - last) / 1000);
   last = now;
   if (state.input.restartPressed) { setup(!!state.training); bench.refresh(); }
   const frozen = state.training && (state.training.card || state.training.over); // a freeze frame: nothing moves, not even smoke
-  if (pick.open || garage.open || frozen) acc = 0;
+  if (pick.open || garage.open || options.open || frozen) acc = 0;
   else if (renderer.workshop.open) {
     renderer.workshop.mouse = pointer.mouse || pointer.down ? pointer : null;
     renderer.workshop.range.fire = state.input.fireL;
@@ -76,10 +80,12 @@ function frame(now) {
   } else {
     const aim = aimPoint(pointer, state, renderer.screenToWorld, dt);
     state.input.mouseWorldX = aim.x; state.input.mouseWorldY = aim.y;
-    acc = advance(state, acc + dt);
+    acc = advance(state, acc + dt, killCam.pace);
   }
   for (const ev of state.events) { handleAudioEvent(ev); if (ev.type === 'DOCKED') garage.show(); }
-  renderer.render(state, state.events, frozen ? 0 : dt, acc / FIXED_DT);
+  killCam.watch(state.events, onScreen);
+  if (!options.open && !frozen) killCam.step(dt);
+  renderer.render(state, state.events, frozen || options.open ? 0 : dt, acc / FIXED_DT, killCam);
   state.events.length = 0;
   hud(state); training();
 }

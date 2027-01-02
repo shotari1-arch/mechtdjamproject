@@ -100,6 +100,17 @@ button[aria-pressed=true] kbd { color: #802318; }
 .docked :is(.panel, #help, #toolbar, #touch, #dock) { display: none !important; }
 @media (max-width: 900px) { .bay { grid-template-columns: 1fr; } .towers { grid-template-columns: 1fr; } .bay .build { order: -1; } .bay header { order: -2; flex-wrap: wrap; } .tower { display: grid; grid-template-columns: 96px 1fr; gap: 2px 12px; } .tower canvas { width: 96px; grid-row: 1 / 4; } }
 
+/* Options */
+#options { display: grid; place-items: center; pointer-events: auto; background: rgba(7, 8, 15, .74); overflow: auto; padding: 14px; z-index: 3; }
+#options section { width: min(720px, 100%); padding: 16px 22px 20px; background: var(--panel); box-shadow: inset 0 0 0 2px var(--frame), 0 0 0 2px var(--ink); }
+#options h1 { margin: 0 0 6px; font-size: 40px; font-weight: 400; }
+#options h2 { margin: 0; font-size: 25px; font-weight: 400; color: var(--rust); }
+#options p { margin: 3px 0 0; font-size: 18px; color: var(--quiet); }
+.option { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 22px; padding: 13px 0; border-top: 2px solid #272b38; }
+.option button:disabled { opacity: .45; cursor: default; }
+#options .back { margin-top: 12px; font-size: 22px; padding: 8px 18px; }
+@media (max-width: 620px) { .option { grid-template-columns: 1fr; } }
+
 /* Training: the picture stops, everything but what it is about goes dark */
 .train { display: grid; justify-items: center; margin-bottom: 14px; }
 .train button { font-size: 22px; padding: 9px 20px; color: var(--paper); }

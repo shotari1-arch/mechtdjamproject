@@ -7,6 +7,7 @@ import { createCamera, defaultZoom, resizeCamera, restMargin, screenToWorld, upd
 import { drawEnemy, drawEnemyMarks, enemyPicture, rampsOf } from './enemyFigures.js';
 import { drawFodder, wreckPicture } from './fodderFigure.js';
 import { createEffects, updateEffects } from './fx/effects.js';
+import { fallOf } from './fx/eliteDamage.js';
 import { SLOTS } from './fx/mechDamage.js';
 import { collectLights, lightsNear } from './lights.js';
 import { drawArrow, drawCrosshair, drawGoal, drawMark } from './overlay.js';
@@ -26,7 +27,7 @@ import { drawBeam, drawProjectiles } from './scene/shots.js';
 import { drawLift, drawLine, drawNotes, drawTowerShots, paintTowers } from './scene/towers.js';
 import { drawBackdrop, drawBackdropGlow, drawFront } from './scene/sky.js';
 import { createStamps, drawStreet, drawWet } from './scene/street.js';
-import { pxX, pxY } from './space.js';
+import { pxX, pxY, streetX, streetY } from './space.js';
 import { towerPicture } from './towerFigure.js';
 import { drawDrone } from './droneFigure.js';
 import { createMagnifier } from './magnifier.js';
@@ -166,11 +167,19 @@ export function createRenderer(canvas) {
     drawArrow(g, cam, state); drawGoal(g, cam, state); drawMark(g, cam, state, fx.time); drawCrosshair(g, cam, state, fx.time);
   }
 
-  // alpha: how far the picture is between the last two simulation steps.
-  function render(state, events, dt, alpha) {
+  // What the kill cam looks at: the trunk of the falling machine, and in the end the place where it has blown up.
+  function shotOf({ shot, zoom }) {
+    if (!shot || !zoom) return null;
+    const at = fallOf(fx, shot.enemy);
+    if (at) { shot.x = streetX(at.x); shot.y = streetY(at.y); }
+    return { x: shot.x, y: shot.y, zoom };
+  }
+
+  // alpha: how far the picture is between the last two simulation steps. killCam: see killCam.js.
+  function render(state, events, dt, alpha, killCam) {
     if (workshop.open) { magnify(null); workshop.draw(g, cam, state, dt); return; }
-    updateEffects(fx, state, events, dt); breakLamps(lamps, fx.burstLamps.splice(0));
-    updateCamera(cam, state, events, fx.shake.offset, dt);
+    updateEffects(fx, state, events, dt, killCam.pace); breakLamps(lamps, fx.burstLamps.splice(0));
+    updateCamera(cam, state, events, fx.shake.offset, dt, shotOf(killCam));
     drawWorld(state, alpha);
     magnify(cam);
   }

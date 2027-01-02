@@ -28,10 +28,11 @@ export function stepSim(state, dt) {
 
 // Runs every whole step that fits in `acc` seconds and returns the unspent time.
 // A clash starts its hit-stop on the spot: the rest of the frame is dropped.
-export function advance(state, acc) {
+// pace: below 1 in slow motion. The steps get shorter, not fewer, so that everything keeps moving in every frame.
+export function advance(state, acc, pace = 1) {
   while (acc >= FIXED_DT) {
     if (state.training && state.training.card) return 0; // a freeze frame
-    stepSim(state, FIXED_DT);
+    stepSim(state, FIXED_DT * pace);
     acc -= FIXED_DT;
     if (state.hitStop > 0) return 0;
   }

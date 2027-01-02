@@ -64,9 +64,14 @@ export function stepElites(fx, state, h, burst) {
     q.t += h; stepEliteFigure(f, e, h * ELITE_FALL.rate, true); tick(f, e, h);
     const at = f.motion.at['torso:torso'], k = f.spec.scale * U;
     if (f.motion.down.hits) { const x = at.x * k; fx.shake.add(0.16); for (let i = 0; i < 8; i++) fx.clouds.add(DUST, x + (r() - 0.5) * 60, f.motion.down.pose.ground * k - 5, (r() - 0.5) * 280, -20 - r() * 40, 8, 44, 0.5 + r() * 0.4, 0.36); }
-    if (at && r() < 0.3) { f.damage.host.spark((at.x + (r() - 0.5) * 30) * f.spec.scale, (at.y - r() * 40) * f.spec.scale, r() - 0.5, -1, 4, 220); f.damage.host.smoke(at.x * f.spec.scale, (at.y - 20) * f.spec.scale, 1); }
+    if (at && r() < 18 * h) { f.damage.host.spark((at.x + (r() - 0.5) * 30) * f.spec.scale, (at.y - r() * 40) * f.spec.scale, r() - 0.5, -1, 4, 220); f.damage.host.smoke(at.x * f.spec.scale, (at.y - 20) * f.spec.scale, 1); }
     if (q.t >= ELITE_FALL.blast) { q.done = true; burst(q.ev, at ? [at.x * k, at.y * k] : null); fx.elites.delete(e); }
   }
   fx.falls = fx.falls.filter(q => !q.done);
+}
+// Where the trunk of an enemy that goes down is now, in game pixels, or null.
+export function fallOf(fx, enemy) {
+  const q = fx.falls.find(f => f.enemy === enemy), at = q && q.figure.motion.at['torso:torso'], k = q && q.figure.spec.scale;
+  return at ? { x: at.x * k, y: at.y * k } : null;
 }
 const tick = (f, e, h) => f.damage.step(h, f.damage.wounds.length ? placeElite(f, e) : [], () => 0);

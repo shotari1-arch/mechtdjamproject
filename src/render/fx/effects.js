@@ -208,17 +208,17 @@ export function effectEvent(fx, e, state) {
 }
 
 // Smoke, flames and dust the mech leaves behind while it moves.
-function trail(fx, state) {
-  const body = state.mech.body, { drive } = body, r = fx.clouds.rng;
+function trail(fx, state, h) {
+  const body = state.mech.body, { drive } = body, r = fx.clouds.rng, often = h / STEP; // in slow motion the same smoke, not more
   if (body.base === 'wreck') return;
-  if (drive.power > 0.3 && r() < 0.35 * drive.power) {
+  if (drive.power > 0.3 && r() < 0.35 * drive.power * often) {
     const p = body.pose.mid, height = altitude(body);
     fx.clouds.add(SMOKE, p.x - body.facing * 24, p.y + 30, drive.plumeX * 260, drive.plumeY * 260, 5, 34, 0.45, 0.16);
     if (airborne(body) && height > 0 && height < 150 && r() < 0.5) { // the jets stir up the street
       const s = r() < 0.5 ? -1 : 1;
       fx.clouds.add(DUST, body.x + s * 20, drive.feetY + height - 6, s * (160 + r() * 200) * (1 - height / 150), -14, 12, 60, 0.7, 0.30);
     }
-  } else if (drive.slide > 0.4 && r() < 0.6) {
+  } else if (drive.slide > 0.4 && r() < 0.6 * often) {
     fx.clouds.add(DUST, body.x - Math.sign(body.moveV) * 30, drive.feetY - 6, -body.moveV * 0.12, -40, 9, 70, 0.7, 0.34);
   }
 }
@@ -226,11 +226,11 @@ function trail(fx, state) {
 function step(fx, state, h) {
   fx.time += h;
   fx.clouds.step(h, WIND); fx.particles.step(h); fx.shake.step(h); fx.rubble.update(h);
-  trail(fx, state);
+  trail(fx, state, h);
   stepSkills(fx, state, h); stepBeamLook(fx, state);
   for (const p of state.projectiles) {
     const visual = p.active && PROJECTILES[p.kind].visual;
-    if (visual && visual.effect === 'plasma' && fx.clouds.rng() < 0.5) fx.clouds.add(PLASMA, unitX(p.x), unitY(p.y), (fx.clouds.rng() - 0.5) * 40, (fx.clouds.rng() - 0.5) * 40, 5, -8, 0.3, 0.9);
+    if (visual && visual.effect === 'plasma' && fx.clouds.rng() < 30 * h) fx.clouds.add(PLASMA, unitX(p.x), unitY(p.y), (fx.clouds.rng() - 0.5) * 40, (fx.clouds.rng() - 0.5) * 40, 5, -8, 0.3, 0.9);
     if (visual && visual.shape === 'vortex') vortexLook(fx, p);
     if (visual && visual.smoke && ((p.t * 60 | 0) & 1) === 0) fx.clouds.add(SMOKE, unitX(p.x - p.vx * 0.016), unitY(p.y - p.vy * 0.016), 0, 0, 4, 17, 0.75, 0.34);
   }
@@ -255,12 +255,13 @@ function step(fx, state, h) {
     fx.enemyPush.set(e, (fx.enemyPush.get(e) || 0) * 0.8);
     const shields = fx.enemyShields.get(e), r = fx.clouds.rng;
     for (const k in shields) { const s = shields[k]; s.t += h; s.x = (unitX(e.x) + s.ox) * SCALE; s.y = (unitY(e.y) + s.oy) * SCALE; if (s.t > (s.left > 0 ? SHIELD.time : SHIELD.burst)) delete shields[k]; }
-    if (e.burn && r() < 0.5) fx.clouds.add(isCold(e.burn.by) ? PLASMA : FIRE, unitX(e.x + (r() - 0.5) * e.w), unitY(e.y - r() * e.h), 0, -50 - r() * 50, 3 + r() * 3, -3, 0.35, 0.9);
+    if (e.burn && r() < 30 * h) fx.clouds.add(isCold(e.burn.by) ? PLASMA : FIRE, unitX(e.x + (r() - 0.5) * e.w), unitY(e.y - r() * e.h), 0, -50 - r() * 50, 3 + r() * 3, -3, 0.35, 0.9);
   }
 }
 
-export function updateEffects(fx, state, events, dt) {
+// pace: see advance() in loop.js.
+export function updateEffects(fx, state, events, dt, pace = 1) {
   if (fx.figure.frame !== state.mech.frame || fx.figure.leftArm !== state.mech.leftArm || fx.figure.rightArm !== state.mech.rightArm) remountFigure(fx, state);
   for (const e of events) effectEvent(fx, e, state);
-  for (fx.rest += dt; fx.rest >= STEP - 1e-9; fx.rest -= STEP) step(fx, state, STEP);
+  for (fx.rest += dt; fx.rest >= STEP - 1e-9; fx.rest -= STEP) step(fx, state, STEP * pace);
 }
