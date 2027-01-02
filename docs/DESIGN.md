@@ -20,7 +20,7 @@ finds no way into a mech without a neural link. The hangar you defend is the las
 ## 3. Core loop
 
 1. INTEL - see the next wave's composition, pick nothing yet.
-2. GARAGE - spend scrap: swap/upgrade mech parts, upgrade the 3 hangar slots, repair hangar HP.
+2. GARAGE - spend scrap: swap/upgrade mech parts, build and upgrade towers, repair the mech and the hangar.
    After a won wave you also pick 1 of 3 offered parts (elites drop parts directly during combat).
 3. COMBAT - one wave in the street in front of the hangar: side-view arena, buildings as destructible cover.
 4. Repeat for 12 waves; wave 12 ends with the boss. Win: boss dead. Lose: hangar HP or mech chest destroyed.
@@ -35,11 +35,12 @@ Target full-run length: 34-38 minutes (waves scale from ~1.5 min to ~4 min).
 - X: loads the arm cannon with shells or plasma (see Projectiles in section 5).
 - Shift, F or a side mouse button: dash (clash window tool, needs a leg). The dash slows time, see section 5.
 - G or L: strike, a plain blow that every Core has.
-- E or Q in the air: hover at the current altitude (W, S or E again ends it). Climbing, hovering and dashing
+- E in the air: hover at the current altitude (W, S or E again ends it). Climbing, hovering and dashing
   share one energy bar; an empty bar overheats the thrusters.
+- Q held: the energy line to a tower. E at the gate of the hangar: build and repair. B: the call for help (all three: section 6).
 - Before the run: 1-7 or a click chooses the Core, T starts the training with it.
 - C: parts workshop (pauses the game), with the left arm, the paint of every part and another Core (a new run). The workshop swaps legs, torso, arms and thrusters between the seven machines. Z: picture scale. T: auto aim.
-  B: skeleton. R: restart. H: hide the help bar. On touch screens a tap aims and fires; the other orders have buttons.
+  N: skeleton. R: restart. H: hide the help bar. On touch screens a tap aims and fires; the other orders have buttons.
 - The mech can stand on rooftops. Hard landings damage the cells underneath.
 
 ## 5. The mech - its parts, loss of function
@@ -72,8 +73,7 @@ The body is an articulated rig in `src/sim/body/`: planted feet, a gait that dep
 and arms, recoil, and compression on landing. Every mass-dependent number (walking speed, turning, dash, landing
 force, servo speed) comes from the build in `src/data/kits.js`; `src/data/rig.js` holds the gait and the poses.
 
-Anti-death-spiral: after a won wave, destroyed parts are repaired in the hangar for free. Scrap is spent
-only on new parts, base upgrades and hangar HP - never on basic part repairs.
+Repairs are made in the hangar and cost scrap by part (section 6). A lost leg always comes back, even without scrap.
 
 ### Cores
 
@@ -255,12 +255,76 @@ an elite comes apart when it dies, after its fall. Fodder dies by the break of i
   to come back (`RECHARGE` in `src/data/tuning.js`). A lost part has no shield to restore.
 - Marks, pieces and shields are visual only. HP and loss of function stay in the simulation.
 
-## 6. Hangar defense - 3 fixed slots
+## 6. Hangar defense - floating towers, scrap, repair
 
-Defense is placed on 3 fixed pads on the hangar (no free placement): turret, gate, drone/mines.
-The decision is what stands there and how it is upgraded, not where. Hangar has its own HP;
-if it falls, the run ends even if the mech is intact. A destroyed turret leaves a wreck of the player's side, which
-the final boss can use (section 8).
+Requirements of the owner: towers against the raiders (fodder) and as support for the mech; they float, so that the rubble of
+the houses never blocks them, and help to get around the map by an energy line; the build mode opens in the hangar and
+costs scrap; the run starts with scrap to spend; a call for help brings the mech to the hangar; repairs cost scrap by how
+many parts are repaired.
+
+### Who does what
+
+- Towers thin out the raiders. They hardly hurt elites (half damage) and aim at them only when no raider is in reach.
+- The mech kills the elites, and the raiders that the towers do not get.
+- What links the two: every kill pays the same scrap, whoever made it; a tower is an anchor for the line; a relay serves the mech.
+
+Seven places float over the gaps between the houses, 240 px up: above any rubble, below the top of the picture, and the mech
+walks underneath. Nothing can damage a tower. The stake is the hangar: every raider that gets in costs 5 of its 100 points,
+and at zero the run is over, even with the mech intact.
+
+### Three towers, three jobs (`src/data/towers.js`)
+
+| Tower | Job | Level 1 | Level 2 | Level 3 | Price |
+| --- | --- | --- | --- | --- | --- |
+| Sentry | one raider after another | 5 damage/s, reach 230 | 9, reach 240 | 15, reach 250 | 100, +70, +130 |
+| Arc coil | crowds | 8 to 3 targets every 1.8 s, slowed to 50% | 11 to 4, 45% | 15 to 5, 40% | 120, +84, +156 |
+| Relay | the mech | shields return 2 times as fast, +14 energy/s | 2.6, +20 | 3.2, +26 | 80, +56, +104 |
+
+The model behind the numbers:
+
+- A raider has 30 HP in its torso and walks 62 px/s. It is over the reach of a sentry for 2 * 230 / 62 = 7.4 s. Killing one in
+  that time takes 30 / 7.4 = 4 damage/s. The first level has 5: a sentry stops one raider at a time, never a wave.
+- The same yield for every level: 0.05 damage/s per scrap for the sentry at level 1 (5/100), 2 (9/170) and 3 (15/300). So a
+  second tower and an upgrade are equally good buys, and the place decides. The second level costs less than a new tower,
+  the third more.
+- The coil does 4.4 damage/s to one target and 13 to three: worse than a sentry alone, better where raiders gather at a wall.
+- Selling returns 70% of everything spent.
+
+### Scrap (`src/data/economy.js`)
+
+One currency. A raider pays 3, an elite 24, straight into the account. At the first level of pressure 40 raiders and 3.3 elites
+a minute come in, worth 200 scrap if all of them die: two towers or upgrades a minute without repairs. The run starts with
+220: two towers, or one of the second level.
+
+Income grows with the pressure and the places are limited: seven towers of the third level cost about 2100. Every minute raiders
+come 1.16 times and elites 1.08 times as often, up to the tenth level.
+
+### Hangar and build mode
+
+At the gate E opens the hangar. The game stands still while it is open. It shows the street with its seven places, the towers
+with their numbers and prices, the parts of the mech with the price of each, and the gate. Everything is done with one click
+and no time limit.
+
+### Repair
+
+The price of a part is `full * missing armor`, plus `rebuild` when it was lost: 14 + 8 for an arm or a leg, 10 + 6 for the head,
+30 for the chest. So the bill grows with every part: a scratched mech pays a few scrap, one that comes home with everything
+shot off about 130, which is less than a minute of income. Shields come back for free.
+
+Guard against a downward spiral: what the scrap does not cover is repaired in part, legs first, and a lost leg comes back
+for nothing with 30% of its armor.
+
+### Energy line
+
+Q held: a line to the tower closest to the aim within 470 px. It hauls the mech there at up to 900 px/s, over walls and roofs in
+between, and holds it under the tower. Let go at any time: the mech keeps its speed. It costs 12 energy and 5 more per second. The
+places are 266 to 322 px apart, so from under one tower the next is always in range.
+
+### Call for help
+
+B calls the carrier. It is there after 1.3 s and lifts the mech for 1.5 s; the hangar opens by itself. Damage to armor on the way
+drives it off (again after 8 s), a hit on a shield does not. After a trip it needs 40 s. The flight is free: it costs the time
+away from the front, and the way back is on foot or along the towers.
 
 ## 7. Buildings and destruction (the signature system)
 
