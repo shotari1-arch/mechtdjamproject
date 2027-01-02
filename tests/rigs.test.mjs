@@ -3,7 +3,7 @@
 import { CORES } from '../src/data/cores.js';
 import { FRAMES } from '../src/data/kits.js';
 import { PARTS } from '../src/data/parts.js';
-import { RIGS } from '../src/data/rigs.js';
+import { RIGS, TEXELS } from '../src/data/rigs.js';
 import { createEffects, updateEffects } from '../src/render/fx/effects.js';
 import { partList, placeParts } from '../src/render/pixel/mechFigure.js';
 import { IMAGES, loadPartImages, partCell } from '../src/render/pixel/partImages.js';
@@ -71,4 +71,11 @@ for (const pose of ['standing', 'walking', 'aiming']) {
     if (process.env.SHOW) console.log(pose, a, b, same.toFixed(2));
     check(`${pose}: ${a} and ${b} have different silhouettes`, same < 0.64);
   }));
+}
+
+// The leg that the street shows twice is painted from the side. It faces where the machine faces, or its knees look turned back.
+for (const [id, { joints: J, parts }] of Object.entries(RIGS)) {
+  check(`${id}: the painted leg steps forward`, (J.j1 ? J.k1 : J.a1)[0] > J.hip1[0]);
+  const [x, , left, , w] = parts['leg1:shin'], end = J.j1 || J.a1;
+  check(`${id}: its shin lies on the bone`, end[0] > x + left - 4 && end[0] < x + left + w / TEXELS + 4);
 }

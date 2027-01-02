@@ -5,7 +5,7 @@ import { SPUN, figureOf } from '../../data/weaponFigures.js';
 import { airborne } from '../../sim/body/status.js';
 import { groupRamps } from './materials.js';
 import { RAMPS, SCALE, clamp } from './palette.js';
-import { drawStabilizer, stabilizers } from './stabilizer.js';
+import { drawStabilizer, engineBefore, stabilizers } from './stabilizer.js';
 import { pointOf, poseRig } from './rigPose.js';
 import { drawShield } from './shields.js';
 
@@ -77,16 +77,15 @@ export function drawMechFigure(buffer, V, body, o) {
     if (!missing.has(`leg${i}:shin`)) buffer.flame(p.x, p.y, drive.plumeX * 0.7, 0.6 + drive.plumeY, 22 * drive.power, 3.2, calves, t + i);
   }
   const hips = stabilizers(body, at, body.drive.feetY * SCALE), engine = i => { for (const j of hips) if (j.leg === i) drawStabilizer(buffer, j, calves, t, lights); };
-  engine(1); // the far one goes behind the machine
   const drawn = {}, shields = Object.values(o.shields || {});
   for (const p of placed) {
     const { q } = p, gone = missing.has(q.key);
+    engine(engineBefore(q.key));
     if (hidden(q, body)) continue;
     if (shields.length) (drawn[q.group] || (drawn[q.group] = [])).push(buffer.locate(q.id, p.x, p.y, p.angle, { side })); // a shield keeps its shape while the part falls
     const spun = SPUN[q.id], id = spun && !(damage && damage.maps.get(q.key)) ? spun[(motion.spin[q.group === 'arm1' ? 1 : 0] | 0) % spun.length] : q.id; // barrels turn
     if (!gone) buffer.part(id, p.x, p.y, p.angle, { ramps: ramps[q.group], side, far: q.far, crisp: true, wear: o.wear ? o.wear[q.group] : 0, flash: o.flash, power: glowPower(q, body, drive), damage: damage && damage.maps.get(q.key), now: damage && damage.now }, lights);
   }
-  engine(0);
   const cellsOf = groups => groups.flatMap(k => drawn[k] || []).map(c => ({ ...c, X: c.X + buffer.ox - veil.ox, Y: c.Y + buffer.oy - veil.oy }));
   for (const s of shields) drawShield(veil, cellsOf(s.groups), s);
   if (!drive) return;
