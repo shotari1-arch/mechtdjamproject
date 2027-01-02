@@ -14,14 +14,14 @@ export function createInput() {
   return {
     left: false, right: false, up: false, down: false,
     dashPressed: false, hoverPressed: false, skillPressed: false, ammoPressed: false, restartPressed: false,
-    fireL: false, fireR: false, fireLPressed: false, fireRPressed: false,
+    strikePressed: false, fireL: false, fireR: false, fireLPressed: false, fireRPressed: false,
     frame: null, // a new set of frame parts to mount, see FRAMES in data/kits.js
     mouseX: 0, mouseY: 0, mouseWorldX: 0, mouseWorldY: 0,
   };
 }
 
 const HELD = ['left', 'right', 'up', 'down', 'fireL', 'fireR'];
-const PRESSED = ['dashPressed', 'hoverPressed', 'skillPressed', 'ammoPressed', 'restartPressed', 'fireLPressed', 'fireRPressed'];
+const PRESSED = ['dashPressed', 'hoverPressed', 'skillPressed', 'ammoPressed', 'restartPressed', 'strikePressed', 'fireLPressed', 'fireRPressed'];
 
 // Focus loss: key-up events will not arrive, so let go of everything.
 export function releaseHeldInput(input) {

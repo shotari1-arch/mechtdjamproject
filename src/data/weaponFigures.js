@@ -12,7 +12,7 @@ export const WEAPON_FIGURES = {
   drone: [{ id: 'hand-gun', size: 0.62, at: [1, 5], turn: 0, aims: true }, { id: 'carrier/pack:pod0', size: 0.86, at: [-3, -2], turn: 0.1 }],
   jets: [[-9, 5], [-3, 7]],
   // spare: seconds a cut stays in the air. long: how far from the hand it reaches; a pike: as far as its point. cut: its colors from the edge inward.
-  trail: { time: 0.17, long: { saber: 84, fists: 46 }, cut: ['#ffffff', '#84e1ed', '#2f86c4'], riposte: ['#ffffff', '#ffd76a', '#e46b26'] },
+  trail: { time: 0.17, long: { saber: 84, fists: 46, strike: 26 }, cut: ['#ffffff', '#84e1ed', '#2f86c4'], riposte: ['#ffffff', '#ffd76a', '#e46b26'] },
 };
 // The pictures of barrels that turn, in order.
 export const SPUN = { 'hand-minigun': ['hand-minigun', 'hand-minigun1', 'hand-minigun2', 'hand-minigun3'] };

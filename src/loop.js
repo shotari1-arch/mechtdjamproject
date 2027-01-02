@@ -19,7 +19,7 @@ export function stepSim(state, dt) {
   updateBuildings(state, slow);
   updateCores(state, dt, slow); // last: it answers the events of this step
   // Edge-triggered inputs are consumed by the first step that sees them.
-  for (const k of ['dashPressed', 'hoverPressed', 'skillPressed', 'ammoPressed', 'fireLPressed', 'fireRPressed']) state.input[k] = false;
+  for (const k of ['dashPressed', 'hoverPressed', 'skillPressed', 'ammoPressed', 'fireLPressed', 'fireRPressed', 'strikePressed']) state.input[k] = false;
 }
 
 // Runs every whole step that fits in `acc` seconds and returns the unspent time.

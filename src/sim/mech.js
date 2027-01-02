@@ -14,7 +14,7 @@ import { dash, setHover } from './body/flight.js';
 import { rechargeShields } from './mechHurt.js';
 import { mountWeapon, stepArms } from './arsenal.js';
 import { createGear } from './cores.js';
-import { updateSwing } from './melee.js';
+import { stepStrike, updateSwing } from './melee.js';
 import { createMechWorld, syncMech, toBodyX, toBodyY, toStreetX, toStreetY } from './mechWorld.js';
 import { slowTime } from './slowTime.js';
 import { rocketTarget, spawnProjectile } from './projectiles.js';
@@ -59,6 +59,7 @@ function giveOrders(state, mech, input, dt) {
   if (input.hoverPressed) setHover(body, !drive.hover);
   const gun = mech.slots.leftArm, { rounds = [] } = gun.weapon;
   if (input.ammoPressed && rounds.length > 1) { gun.round = rounds[(rounds.indexOf(gun.round) + 1) % rounds.length]; state.events.push({ type: 'AMMO', x: mech.x, y: mech.y, round: gun.round }); }
+  stepStrike(state, mech, input.strikePressed, dt);
   stepArms(state, mech, input, dt);
 }
 

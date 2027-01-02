@@ -49,3 +49,14 @@ export const IMPACTS = {
     fx.particles.add({ kind: 'ring', x, y, r: R * 0.5, grow: R * 5, life: 0.18, cold: true });
   },
 };
+
+// Steel on steel: a white star, a fan of sparks along the blow, and a few that spray back and up.
+export function strikeSparks(fx, x, y, dir) {
+  fx.shake.add(0.09); flash(fx, x, y, 30);
+  for (let i = 0; i < 34; i++) {
+    const back = i % 3 === 0, a = (back ? -2.2 : -0.35) + (Math.random() - 0.5) * (back ? 1.5 : 1.9), v = (back ? 120 : 160) + Math.random() ** 1.5 * 620;
+    fx.particles.add({ x, y, vx: Math.cos(a) * v * dir, vy: Math.sin(a) * v, r: 2.6, life: 0.26 + Math.random() * 0.34, gravity: 800, streak: true, thick: true });
+  }
+  for (const a of [0.5, 2.4, 4.3]) fx.particles.add({ kind: 'muzzle', x, y, a: a * dir + Math.random() * 0.5, size: 44, turn: Math.random(), life: 0.13 });
+  fx.particles.add({ kind: 'ring', x, y, r: 6, grow: 420, life: 0.11 });
+}

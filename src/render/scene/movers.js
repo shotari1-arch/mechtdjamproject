@@ -41,7 +41,8 @@ export function drawParticles(g, list, glow) {
     if (p.kind) {
       if (glow || k < 0.12) continue;
       ring(g, x, y, p.r * SCALE, p.r * SCALE * (p.kind === 'wave' ? 0.13 : 1), k > 0.6 ? 3 : k > 0.3 ? 2 : 1, css(p.cold ? (k > 0.6 ? '#ffffff' : k > 0.3 ? '#84e1ed' : '#2f86c4') : k > 0.6 ? '#fffaeb' : k > 0.3 ? '#efdc9f' : '#c8b069'), 0, TAU, k < 0.45 ? 5 : 0);
-    } else if (p.streak) line(g, x, y, x - p.vx * 0.022, y - p.vy * 0.022, k > 0.7 ? 2 : 1, css(p.cold ? (k > 0.7 ? '#ffffff' : k > 0.4 ? '#84e1ed' : '#37a5cd') : k > 0.7 ? '#fffaeb' : k > 0.4 ? '#f2be4c' : '#e46b26'));
+    } else if (p.thick) line(g, x, y, x - p.vx * 0.03, y - p.vy * 0.03, k > 0.55 ? 3 : 2, css(k > 0.8 ? '#fffaeb' : k > 0.5 ? '#ffd76a' : k > 0.25 ? '#ff8b2e' : '#c64f21'));
+    else if (p.streak) line(g, x, y, x - p.vx * 0.022, y - p.vy * 0.022, k > 0.7 ? 2 : 1, css(p.cold ? (k > 0.7 ? '#ffffff' : k > 0.4 ? '#84e1ed' : '#37a5cd') : k > 0.7 ? '#fffaeb' : k > 0.4 ? '#f2be4c' : '#e46b26'));
     else if (!glow) center(g, cloudSprite(0, p.t * 9 | 0, p.r * SCALE, 0.35 + 0.6 * (1 - k)), x, y);
   }
 }
@@ -58,7 +59,7 @@ export function drawCuts(g, cuts, { time, cut, riposte }) {
       return;
     }
     if (!a || a.swing !== b.swing) return;
-    const turn = Math.atan2(Math.sin(b.a - a.a), Math.cos(b.a - a.a)), n = Math.max(1, Math.ceil(Math.abs(turn) * b.far * SCALE / 1.5)), deep = (b.heavy ? 0.62 : 0.42) * k;
+    const turn = Math.atan2(Math.sin(b.a - a.a), Math.cos(b.a - a.a)), n = Math.max(1, Math.ceil((Math.abs(turn) * b.far + Math.hypot(b.x - a.x, b.y - a.y)) * SCALE / 1.5)), deep = (b.heavy ? 0.62 : 0.42) * k;
     for (let j = 0; j <= n; j++) {
       const u = j / n, q = { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), a: a.a + turn * u }, at = r => spot(q, lerp(b.far, b.near, r * deep));
       for (const [r0, r1, c] of [[0.35, 1, colors[2]], [0.1, 0.62, colors[1]], [0, 0.26, colors[0]]]) line(g, ...at(r0), ...at(r1), 2, css(c));

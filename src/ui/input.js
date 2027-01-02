@@ -7,7 +7,7 @@ const HELD = {
   KeyS: 'down', ArrowDown: 'down', KeyJ: 'fireL', KeyK: 'fireR',
 };
 // Dash has a second key and the side mouse buttons: pressing Shift five times opens a dialog on Windows.
-const PRESSED = { ShiftLeft: 'dashPressed', ShiftRight: 'dashPressed', KeyF: 'dashPressed', KeyE: 'hoverPressed', KeyQ: 'hoverPressed', KeyX: 'ammoPressed', KeyV: 'skillPressed', KeyR: 'restartPressed', KeyJ: 'fireLPressed', KeyK: 'fireRPressed' };
+const PRESSED = { ShiftLeft: 'dashPressed', ShiftRight: 'dashPressed', KeyF: 'dashPressed', KeyE: 'hoverPressed', KeyQ: 'hoverPressed', KeyX: 'ammoPressed', KeyV: 'skillPressed', KeyG: 'strikePressed', KeyL: 'strikePressed', KeyR: 'restartPressed', KeyJ: 'fireLPressed', KeyK: 'fireRPressed' };
 const TOUCH_AIM = 1.2; // [s] a tap keeps its target this long after the finger leaves
 
 // getState: the running state (it changes on a restart). commands: { code: fn } for the view.
@@ -61,7 +61,7 @@ export function createInput(canvas, getState, commands) {
   window.addEventListener('contextmenu', e => e.preventDefault());
 
   for (const b of document.querySelectorAll('[data-touch]')) { // on-screen buttons
-    const k = b.dataset.touch, order = { dash: 'dashPressed', hover: 'hoverPressed', skill: 'skillPressed', ammo: 'ammoPressed' }[k];
+    const k = b.dataset.touch, order = { dash: 'dashPressed', hover: 'hoverPressed', skill: 'skillPressed', strike: 'strikePressed', ammo: 'ammoPressed' }[k];
     b.addEventListener('pointerdown', e => {
       e.preventDefault(); unlockAudio();
       if (order) { input()[order] = true; return; }

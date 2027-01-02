@@ -9,6 +9,7 @@
 //   step       how far the machine goes with it [street px]; it stops in front of an enemy
 //   shove, rise  speed of what it hits, along and up [street px/s]. stop: the world stands still when it lands [s]
 //   stun       an elite that is hit loses its turn. quake: the blow ends in the ground
+//   lands      the angle from which it hits; unless given, all the way
 //   arm        0: the left fist, 1: the right one, 2: both (only the picture; one arm alone does everything)
 //   lean       of the trunk, forward is positive [rad]   twist  of the shoulders [game px]   sink, wide  hips and feet [game px]
 export const CHAIN = 0.35;
@@ -28,4 +29,10 @@ export const COMBOS = {
     { time: 0.24, next: 0.17, from: 0.25, to: 0.6, damage: 1, cells: 1, sweep: [0, 0], reach: [-0.4, 0.3], step: 34, shove: 70, rise: 0, stop: 0.035, arm: 1, lean: [-0.02, 0.34], twist: [10, -12], sink: [5, 10], wide: [14, 24] },
     { time: 0.56, next: 0.46, from: 0.38, to: 0.6, damage: 2.6, cells: 2.4, sweep: [1.25, -1.25], reach: [-0.45, 0.3], step: 70, shove: 380, rise: 330, stop: 0.1, stun: true, arm: 2, lean: [0.5, -0.24], twist: [-6, 6], sink: [19, -3], wide: [10, 18] },
   ],
+};
+// The plain blow of every Core, on a key of its own: always there, short and weak. Fields as of a weapon (data/parts.js) and
+// of a blow (above). buffer: how long a press waits for its turn [s].
+export const STRIKE = {
+  combo: 'strike', by: 'crush', damage: 16, reach: 34, girth: 16, cells: 10, buffer: 0.25,
+  blows: [{ time: 0.44, next: 0.4, from: 0.34, to: 0.6, damage: 1, cells: 1, lands: 0, sweep: [-1.25, 0.5], reach: [-0.35, 0.3], step: 24, shove: 130, rise: 40, stop: 0.035, lean: [-0.12, 0.3], twist: [-8, 11], sink: [2, 8], wide: [5, 18] }],
 };

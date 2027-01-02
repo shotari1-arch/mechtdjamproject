@@ -12,7 +12,7 @@ import { Clouds, DUST, FIRE, PLASMA, SMOKE } from './clouds.js';
 import { dropElite, hitElite, kickElite, loseElitePart, stepElites } from './eliteDamage.js';
 import { breakFodder, crumble, hitFodder, killFodder, stepFodder } from './fodderDamage.js';
 import { ageGibs, shatter } from './gibs.js';
-import { ICE, IMPACTS, flash, spark } from './impacts.js';
+import { ICE, IMPACTS, flash, spark, strikeSparks } from './impacts.js';
 import { launchLook, muzzleFire, stepBeamLook, vortexLook } from './launches.js';
 import { blowUp, breakSlot, createFigure, hitSlot, muzzleOf, remountFigure, stepFigure, workArm } from './mechDamage.js';
 import { Particles } from './particles.js';
@@ -147,6 +147,7 @@ const HANDLERS = {
       if (e.heavy) fx.particles.add({ kind: 'ring', x, y, r: 18, grow: 460, life: 0.22 });
       return;
     }
+    if (e.strike) { strikeSparks(fx, x, y, e.dx); return; }
     spark(fx, x, y, -e.dx, -e.dy - 0.6, 5, 380, 2, isCold(e.by));
   },
   DEBRIS_HIT(fx, e, x, y) { spark(fx, x, y, 0, -1, 5, 320); cellDust(fx, x, y, 0.5); },

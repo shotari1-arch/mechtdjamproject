@@ -31,14 +31,14 @@ export function muzzleOf(state, who, arm = 0) {
   return { x: toStreetX(tip.x), y: toStreetY(state, tip.y) };
 }
 
-// One hit of `who` on `foe` at (x, y). blow: { damage, by, dx, dy, x, y, part?, burn?, blade?, heavy?, clash?: the weapon that can
+// One hit of `who` on `foe` at (x, y). blow: { damage, by, dx, dy, x, y, part?, burn?, blade?, strike?, heavy?, clash?: the weapon that can
 // answer a telegraph, quiet: no hit of its own to count, a fire for example }.
 export function hitFoe(state, who, foe, blow) {
-  const { damage, by, dx = 0, dy = 0, x = foe.x, y = foe.y - foe.h / 2, burn = null, blade = false, clash = null, quiet = false, heavy = false } = blow;
+  const { damage, by, dx = 0, dy = 0, x = foe.x, y = foe.y - foe.h / 2, burn = null, blade = false, clash = null, quiet = false, heavy = false, strike = false } = blow;
   if (foe === state.mech) { damageMechSlot(state, choosePrey(state, who), damage * ENEMIES[who.id].skillShare, null, { by, dx, dy, from: who }); return; }
   if (clash && clash.canClash && eliteInClashWindow(foe)) triggerClash(state, foe, Math.sign(dx) || who.facing, clash.clashBonusKnockback);
   const part = blow.part || partAt(foe, x, y);
-  if (!quiet) state.events.push({ type: 'HIT_ENEMY', x, y, kind: foe.kind, enemy: foe, part: part.id, by, dx, dy, blade, heavy, from: who });
+  if (!quiet) state.events.push({ type: 'HIT_ENEMY', x, y, kind: foe.kind, enemy: foe, part: part.id, by, dx, dy, blade, strike, heavy, from: who });
   if (damage > 0) hurtEnemy(state, foe, damage, { by, dx, dy, x, y, part });
   if (burn) ignite(foe, burn, by, part);
 }
