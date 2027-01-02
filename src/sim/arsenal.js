@@ -11,6 +11,7 @@ import { armReady, armUp, fireCannon, fireRockets, recoil } from './body/weapons
 import { colAtX, damageCell, isSolid, rowAtY } from './buildings.js';
 import { launchClash } from './clash.js';
 import { releaseDrone } from './drones.js';
+import { hitHulk, hulkAt } from './hulks.js';
 import { startSwing } from './melee.js';
 import { toStreetX, toStreetY } from './mechWorld.js';
 import { spawnProjectile } from './projectiles.js';
@@ -111,6 +112,8 @@ function stepBeam(state, mech, slot, dt) {
   for (; far < range && !beam.met; far += 5) {
     x = at.x + dx * far; y = at.y + dy * far;
     if (bites) for (const e of state.enemies) if (e.hp > 0 && !met.has(e) && Math.abs(x - e.x) < e.w / 2 + width && y < e.y + width && y > e.y - e.h - width) { met.add(e); hitFoe(state, mech, e, { damage, by, dx, dy, x, y }); }
+    const hulk = bites && hulkAt(state, x, y, width, met);
+    if (hulk) { met.add(hulk); hitHulk(state, hulk, damage, { by, dx, dy, x, y }); }
     const c = colAtX(x), r = rowAtY(grid, y);
     if (isSolid(grid, c, r)) { beam.met = true; if (bites) damageCell(state, c, r, cells, dx * 90, dy * 90); } else if (y > grid.groundY) beam.met = true;
   }

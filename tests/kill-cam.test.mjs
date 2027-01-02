@@ -1,6 +1,6 @@
 // tests/kill-cam.test.mjs - the kill cam: who gets it, how time slows down and comes back, where the camera looks, its options.
 import { DEFAULTS, OPTIONS } from '../src/data/options.js';
-import { ELITE_FALL } from '../src/data/eliteFigures.js';
+import { HULK, KILL_CAM } from '../src/data/tuning.js';
 import { FIXED_DT, advance } from '../src/loop.js';
 import { createKillCam } from '../src/render/killCam.js';
 import { createCamera, resizeCamera, screenToWorld, updateCamera, worldToScreen } from '../src/render/camera.js';
@@ -31,11 +31,11 @@ check('it can be switched off', !start({ killCam: 'off' }).shot && !start({ kill
 
 // --- Time ---
 {
-  const cam = start(); let low = 1, blast = null, world = 0, over = null, length = 0;
-  play(cam, 6, t => { world += DT * cam.pace; low = Math.min(low, cam.pace); if (blast === null && world >= ELITE_FALL.blast) blast = !!cam.shot; if (over === null && !cam.shot) over = world; if (cam.pace < 1) length = t; });
+  const cam = start(); let low = 1, world = 0, over = null, length = 0;
+  play(cam, 6, t => { world += DT * cam.pace; low = Math.min(low, cam.pace); if (over === null && !cam.shot) over = world; if (cam.pace < 1) length = t; });
   check('time slows down while it falls', low === 0.25);
-  check('the camera stays until it has blown up', blast === true && over > ELITE_FALL.blast);
-  check('then time runs at full speed again, within five seconds', cam.pace === 1 && length < 5);
+  check('the camera leaves before the wreck bursts, when it is nearly down', over > HULK.fall * 0.5 && over < HULK.fall);
+  check('then time runs at full speed again, within three and a half seconds', cam.pace === 1 && length < 3.5);
 }
 {
   const cam = start({ slow: 'off' }); let low = 1;
@@ -45,7 +45,7 @@ check('it can be switched off', !start({ killCam: 'off' }).shot && !start({ kill
 for (const slow of ['0.25', '0.5', '0.75']) for (const kind of ['elite', 'boss']) {
   const cam = start({ slow }, { ...elite, kind }); let low = 1, over = 0;
   play(cam, 8, t => { low = Math.min(low, cam.pace); if (cam.shot) over = t; });
-  check(`at ${slow} time runs at that pace for the ${kind}, until it has blown up`, low === +slow && over * 1 > ELITE_FALL.blast && cam.pace === 1);
+  check(`at ${slow} time runs at that pace for the ${kind}, as long as its shot lasts`, low === +slow && over > KILL_CAM[kind].lasts && cam.pace === 1);
 }
 for (const [name, more] of [['a dash', { type: 'DASH' }], ['a hit on the mech', { type: 'MECH_HIT' }], ['the loss of the mech', { type: 'MECH_DOWN' }]]) {
   const cam = start(); play(cam, 0.4); cam.watch([more], seen); play(cam, 0.6);

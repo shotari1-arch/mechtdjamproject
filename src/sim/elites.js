@@ -158,6 +158,7 @@ export function updateElite(state, e, dt) {
       break;
     }
     case 'attack': {
+      if (Math.abs(dx) < d.contact) e.vx = 0;
       moveAndCollide(state, e, dt);
       eliteMeleeHit(state, e);
       if (e.stateT >= d.attackTime) { e.state = 'recover'; e.stateT = 0; e.vx = 0; }

@@ -7,11 +7,11 @@ import { spawnProjectile } from '../src/sim/projectiles.js';
 import { DT, check, placeMech, sandbox, step } from './helpers.mjs';
 
 const { lead } = KILL_CAM;
-// An elite that stands still in front of the mech, its arms gone and its chest without a shield. hp: what is left of it.
+// An elite that stands still in front of the mech, its arms and head gone and its chest without a shield. hp: what is left of it.
 function scene({ hp = 20, shield = 0, core = 'gunslinger', far = 200 } = {}) {
   const s = sandbox([], core, { core }); placeMech(s, 900); spawnElite(s, s.mech.x + far, undefined, 'mauler');
   const e = s.enemies[0], v = vitalOf(e);
-  for (const p of e.parts) if (/Arm/.test(p.id)) Object.assign(p, { hp: 0, shield: 0, broken: true });
+  for (const p of e.parts) if (/Arm|head/.test(p.id)) Object.assign(p, { hp: 0, shield: 0, broken: true });
   Object.assign(v, { shield, hp }); e.hp = hp; e.cooldown = 99; e.gear.cooldown = 99;
   const hold = () => Object.assign(e, { state: 'recover', stateT: 0, vx: 0, x: s.mech.x + far });
   hold(); return { s, e, v, hold };

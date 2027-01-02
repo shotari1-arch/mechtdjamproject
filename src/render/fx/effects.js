@@ -9,7 +9,7 @@ import { createMechWorld } from '../../sim/mechWorld.js';
 import { SCALE, clamp } from '../pixel/palette.js';
 import { WORLD_UNITS, unitX, unitY } from '../space.js';
 import { Clouds, DUST, FIRE, PLASMA, SMOKE } from './clouds.js';
-import { dropElite, hitElite, kickElite, loseElitePart, stepElites } from './eliteDamage.js';
+import { dropElite, endFall, fallOf, hitElite, hitFall, kickElite, loseElitePart, stepElites } from './eliteDamage.js';
 import { breakFodder, crumble, hitFodder, killFodder, stepFodder } from './fodderDamage.js';
 import { ageGibs, shatter } from './gibs.js';
 import { ICE, IMPACTS, flash, spark, strikeSparks } from './impacts.js';
@@ -18,11 +18,11 @@ import { blowUp, breakSlot, createFigure, hitSlot, muzzleOf, remountFigure, step
 import { Particles } from './particles.js';
 import { SKILL_EVENTS, stepSkills } from './skills.js';
 import { TOWER_EVENTS, stepTowerLooks } from './towerLooks.js';
-import { stepPieces } from './pieces.js';
+import { kickPieces, stepPieces } from './pieces.js';
 import { Rubble } from './rubble.js';
 import { Shake } from './shake.js';
 
-const STEP = 1 / 60, WIND = 14, FLASH_TIME = 0.22, GHOST_TIME = 0.22, HIT_FLASH = 0.06, MAX_GIBS = 70;
+const STEP = 1 / 60, WIND = 14, FLASH_TIME = 0.22, GHOST_TIME = 0.22, HIT_FLASH = 0.06, MAX_GIBS = 70, BRUSH = 16; // BRUSH: [game px] how close a shot passes a piece that it touches
 const STREAMS = new Set(['incendiary', 'laser']); // they hit many times a second: a white flash for each would hide what they do
 
 // tileKind(col, row): what the cell was made of, for the look of its shards. picture(enemy, part): its last picture,
@@ -110,7 +110,7 @@ const HANDLERS = {
     for (let i = 0; i < 6; i++) fx.clouds.add(SMOKE, x, y, c * (80 + i * 60), s * (80 + i * 60) - 10, 7 + i, 50, 0.6, 0.4);
   },
   BEAM(fx, e, x, y, state) { workArm(fx.figure, e, state.mech.body.kit.mass); flash(fx, x, y, 130, ICE); fx.particles.add({ kind: 'ring', x, y, r: 90, grow: -300, life: 0.26, cold: true }); fx.shake.add(0.2); },
-  BLAST(fx, e, x, y) { const p = PROJECTILES[e.kind]; fx.rubble.blast(x, y, p.blast, p.force); IMPACTS[p.visual.effect](fx, x, y, e.vx, e.vy, p.blast); },
+  BLAST(fx, e, x, y) { const p = PROJECTILES[e.kind]; kickPieces(fx.gibs, x * SCALE, y * SCALE, (p.blast * 1.5 + 16) * SCALE, 120 + p.force); fx.rubble.blast(x, y, p.blast, p.force); IMPACTS[p.visual.effect](fx, x, y, e.vx, e.vy, p.blast); },
   EXPLOSION(fx, e, x, y) { const R = BLAST.radius / UNIT; fx.rubble.blast(x, y, R, PROJECTILES.shell.force); IMPACTS.shell(fx, x, y, 0, 1, R); },
   CELL_BREAK(fx, e, x, y) {
     const kind = fx.tileKind(e.col, e.row);
@@ -175,6 +175,16 @@ const HANDLERS = {
     const at = loseElitePart(fx, e);
     if (at) { burst(fx, at, e, 8); flash(fx, ...at, 64); }
   },
+  HULK_HIT(fx, e, x, y) {
+    const part = hitFall(fx, e);
+    spark(fx, x, y, -e.dx, -e.dy - 0.5, 6, 420, 2.4, isCold(e.by)); fx.clouds.add(SMOKE, x, y, 0, -20, 5, 26, 0.5, 0.35);
+    if (part) { tearApart(fx, e, 'crush', part); const at = loseElitePart(fx, { ...e, part }); if (at) burst(fx, at, e, 6); }
+  },
+  HULK_BURST(fx, e, x, y) {
+    const { ev } = fx.falls.find(f => f.enemy === e.enemy) || {}, at = fallOf(fx, e.enemy);
+    if (ev) comeApart(fx, ev, ...(at ? [at.x / SCALE, at.y / SCALE] : [x, y]));
+    endFall(fx, e.enemy);
+  },
   WRECK_CRUMBLE(fx, e) { crumble(fx, e.wreck); },
   DEATH(fx, e, x, y) {
     if (e.kind === 'elite' && dropElite(fx, e)) { spark(fx, x, y, e.dx || 0, -1, 18, 560, 3, isCold(e.by)); flash(fx, x, y, 90, isCold(e.by) ? ICE : 1); fx.shake.add(0.16); return; }
@@ -223,6 +233,14 @@ function trail(fx, state, h) {
   }
 }
 
+// A shot that flies through a piece in the air spins it on and goes its way.
+function brushPieces(fx, state) {
+  for (const p of state.projectiles) if (p.active && !p.hostile) for (const b of fx.gibs) {
+    if (b.rest > 0 || b.brushed === p || Math.hypot(b.x - unitX(p.x) * SCALE, b.y - unitY(p.y) * SCALE) > BRUSH) continue;
+    b.brushed = p; b.vx += p.vx * 0.06; b.vy -= 60; b.spin += Math.sign(p.vx) * 5; spark(fx, b.x / SCALE, b.y / SCALE, -Math.sign(p.vx), -0.6, 3, 320, 2);
+  }
+}
+
 function step(fx, state, h) {
   fx.time += h;
   fx.clouds.step(h, WIND); fx.particles.step(h); fx.shake.step(h); fx.rubble.update(h);
@@ -247,7 +265,7 @@ function step(fx, state, h) {
   stepTowerLooks(fx, h);
   stepFigure(fx, state, h);
   stepFodder(fx, state, h);
-  stepElites(fx, state, h, (ev, at) => comeApart(fx, ev, ...(at || [unitX(ev.x), unitY(ev.y)])));
+  stepElites(fx, state, h); brushPieces(fx, state);
   stepPieces(fx.gibs, h, (x, y) => fx.floorAt(x / SCALE, y / SCALE) * SCALE);
   fx.gibs = ageGibs(fx.gibs, h);
   for (const e of state.enemies) {

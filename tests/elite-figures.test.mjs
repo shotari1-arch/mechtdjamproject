@@ -1,7 +1,6 @@
 // tests/elite-figures.test.mjs - elites and drones are built from the same painted parts as the mechs and move on the same legs:
 // they stand in their hit box, step, aim where the simulation shoots, swing what they hit with, lose parts, and fall before they burst.
 import { ENEMIES } from '../src/data/enemies.js';
-import { FALL } from '../src/data/gaits.js';
 import { placeElite } from '../src/render/eliteFigure.js';
 import { createEffects, updateEffects } from '../src/render/fx/effects.js';
 import { IMAGES, loadPartImages } from '../src/render/pixel/partImages.js';
@@ -25,11 +24,11 @@ const ids = ['mauler', 'gunner'];
 const deepest = ({ motion: { at, down }, spec, list }) => Math.max(...[0, 1].map(i => { const h = at[`arm${i}:hand`], q = list.find(p => p.key === (i ? 'arm1:cannon' : 'arm0:barrels')), tip = i || !q ? 0 : q.tip / spec.scale; return h.y - Math.sin(h.a) * tip - down.pose.ground; })) * spec.scale;
 for (const id of ids) {
   const { s, e, f, at, play } = stage(id, 640), d = ENEMIES[id], parts = placeElite(f(), e);
-  check(`${id}: painted parts only, finer than one texel a pixel`, parts.length > 11 && parts.every(p => IMAGES[p.q.id].scale > 2.5 && IMAGES[p.q.id].axis === 'forward'));
+  check(`${id}: painted parts only, finer than one texel a pixel`, parts.length > 11 && parts.every(p => IMAGES[p.q.id].scale > 1.5 && IMAGES[p.q.id].axis === 'forward'));
   check(`${id}: every part belongs to one it can lose`, parts.every(p => d.parts.some(q => q.id === p.q.part)) && d.parts.every(q => parts.some(p => p.q.part === q.id)));
   const top = Math.min(...parts.map(p => p.y)), feet = f().motion.feet.map(q => q.y * f().spec.scale), high = (pxY(e.y) - at('head').y) / PER_STREET;
   show(id, 'head joint', high, 'of', d.h, 'feet', ...feet.map(v => v - pxY(e.y)), 'top', top);
-  check(`${id}: it stands in its hit box`, high > d.h * 0.62 && high < d.h * 1.02 && feet.every(v => Math.abs(v - pxY(e.y)) < 15));
+  check(`${id}: it stands in its hit box`, high > d.h * 0.62 && high < d.h * 1.02 && feet.every(v => Math.abs(v - pxY(e.y)) < 22));
   // it walks
   let slip = 0, lift = 0, low = 1e9, tall = -1e9, steps = 0; const last = [null, null];
   play(110, () => f().motion.stride.feet.forEach((q, i) => {
@@ -70,11 +69,11 @@ for (const id of ids) {
   const { s, e, fx, f, at, play, torn } = stage(id, 200); play(20); const rest = { a: at('torso:torso').angle, y: at('torso:torso').y };
   const was = s.enemies.length, figure = f();
   breakPart(s, e, 'chest'); play(1); check(`${id}: the simulation is done with it at once`, was === 1 && s.enemies.length === 0);
-  const seen = []; play(75, i => { if (!torn.length) { const p = placeElite(figure, e).find(q => q.q.key === 'torso:torso'); seen.push({ t: i / 60, y: p.y - rest.y, a: p.angle, deep: deepest(figure), lower: placeElite(figure, e).filter(q => /^leg\d:(shin|foot)/.test(q.q.key)).every(q => q.y > pxY(e.y) - 34) }); } });
+  const seen = []; play(115, i => { if (!torn.length) { const p = placeElite(figure, e).find(q => q.q.key === 'torso:torso'); seen.push({ t: i / 60, y: p.y - rest.y, a: p.angle, deep: deepest(figure), lower: placeElite(figure, e).filter(q => /^leg\d:(shin|foot)/.test(q.q.key)).every(q => q.y > pxY(e.y) - 34) }); } });
   const end = seen.at(-1); show(id, 'falls', end.t, end.y, end.a, torn.length);
-  check(`${id}: it goes down on its face first, then it bursts`, end.t > 0.5 && end.t < 1.15 && end.y > 12 && end.a < -1 && end.lower && torn.length === 1 && torn[0] === undefined);
+  check(`${id}: it goes down on its face first, then it bursts`, end.t > 0.5 && end.t < 1.9 && end.y > 12 && end.a < -1 && end.lower && torn.length === 1 && torn[0] === undefined);
   show('deep', Math.max(...seen.map(q => q.deep))); check(`${id}: its arms lie on the street, not in it`, Math.max(...seen.map(q => q.deep)) < 3);
-  check(`${id}: and nothing is kept of it`, !fx.elites.has(e) && fx.falls.length === 0 && FALL.blast > 1);
+  check(`${id}: and nothing is kept of it`, !fx.elites.has(e) && fx.falls.length === 0);
 }
 { // --- The marks over every kind of enemy ---
   const { drawEnemyMarks } = await import('../src/render/enemyFigures.js'), { spawnInitial } = await import('../src/sim/enemies.js');

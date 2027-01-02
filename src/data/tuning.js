@@ -14,16 +14,16 @@ export const CLASH = {
 // The world stands still for a moment when an elite loses a part or its life [s]; a clash and the blows of a combo have their own.
 export const IMPACT = { part: 0.05, kill: 0.1 };
 
-// The kill cam, by kind of enemy; times in seconds of the slowed time. lasts: until it has blown up (ELITE_FALL in
-// data/eliteFigures.js), smashed: when it bursts at once. slow: pace of time, zoom: both by the option of that name.
+// The kill cam, by kind of enemy; times in seconds of the slowed time. lasts: from the last hit on, until it is
+// nearly down, smashed: when it bursts at once. slow: pace of time, zoom: both by the option of that name.
 // enter, leave: how fast time slows down and comes back [1/s].
 // It starts `lead` before the last hit (sim/foresight.js). Once that is no longer on its way the camera waits for `doubt`, and never
 // longer than `patience`; after a miss, or when the player needed the fight back, it starts early again only after `rest`.
 // stand: share of the zoom before the hit, toward: how far it then looks from the enemy toward the mech, at most `wide` [street px];
 // creep: how much closer it comes during the fall.
 export const KILL_CAM = {
-  elite: { lasts: 1.0, smashed: 0.45 },
-  boss: { lasts: 1.3, smashed: 0.7 },
+  elite: { lasts: 0.65, smashed: 0.4 },
+  boss: { lasts: 0.95, smashed: 0.6 },
   slow: { off: 1, 0.25: 0.25, 0.5: 0.5, 0.75: 0.75 },
   zoom: { off: 0, near: 1.6, close: 2.1 }, enter: 26, leave: 9,
   lead: 0.15, doubt: 0.14, patience: 0.5, rest: 0.3,
@@ -37,6 +37,11 @@ export const BLAST = { delay: 0.08, cellDamage: 90, enemyDamage: 45, radius: 56 
 
 // The shields of the mech come back once a part has been left alone: a weakened one after `delay`, a broken one after `reboot` [s].
 export const RECHARGE = { delay: 5, reboot: 14, rate: 0.35 }; // rate: share of a full shield per second
+
+// An elite that is destroyed is still there while it falls: it stops shots and blades. time: [s] until it bursts, hp: what it takes until
+// it bursts early, part: what one of its parts takes until it comes off. fall: [s] until it lies; then it is `low` times as high and
+// `long` times as long as it was tall, and its middle has moved `ahead` (share of its height).
+export const HULK = { time: 1.8, hp: 150, part: 30, fall: 1, low: 0.42, long: 0.95, ahead: 0.35 };
 
 export const WRECKS = { limit: 24 }; // on the field at once, both sides together; each one is a picture to draw
 

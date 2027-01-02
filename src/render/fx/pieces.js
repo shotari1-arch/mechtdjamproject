@@ -23,6 +23,14 @@ function tall(hull, c, s) {
   return y1 - y0 > (x1 - x0) * 1.25;
 }
 
+// A blast at (x, y) throws the pieces within r about; v: the speed it gives the nearest one.
+export function kickPieces(bodies, x, y, r, v) {
+  for (const b of bodies) {
+    const dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy) || 1, k = (1 - d / r) * v;
+    if (k > 0) Object.assign(b, { vx: b.vx + dx / d * k, vy: b.vy + dy / d * k * 0.5 - k * 0.6, spin: b.spin + (dx < 0 ? -1 : 1) * k * 0.03, rest: 0 });
+  }
+}
+
 export function stepPieces(bodies, h, floorAt, onLand) {
   for (const b of bodies) {
     if (b.rest > 0.4) continue;

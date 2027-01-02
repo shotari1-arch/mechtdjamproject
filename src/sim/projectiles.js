@@ -6,6 +6,7 @@ import { damageCell, isSolid, colAtX, rowAtY, CELL, cellLeftX, cellTopY } from '
 import { eliteInClashWindow, triggerClash } from './clash.js';
 import { hitFoe, shove } from './actors.js';
 import { addHazard } from './hazards.js';
+import { boxOf, hitHulk, hulkAt } from './hulks.js';
 import { hurtEnemy } from './hurt.js';
 import { shootMech } from './mechHurt.js';
 import { partAt, targetsOf, vitalOf } from './parts.js';
@@ -79,9 +80,15 @@ function strike(state, p, e, type, damage) {
   if (type.pierce && e.kind === 'elite' && !part.vital) hurtEnemy(state, e, damage * type.pierce, { ...wound, part: vitalOf(e) });
 }
 
+// The same on what is left of one.
+function scar(state, p, hulk, type) {
+  const n = Math.hypot(p.vx, p.vy) || 1;
+  hitHulk(state, hulk, p.power * WEAPON_EFFECT.direct * WEAPON_EFFECT.enemies, { by: type.by, dx: p.vx / n, dy: p.vy / n, x: p.x, y: p.y });
+}
+
 // The impact: cells lose health linearly to zero at the radius; the enemy hit
 // directly takes most of the damage, others near the blast a share that fades with distance.
-function explode(state, p, victim) {
+function explode(state, p, victim, hulk = null) {
   const type = PROJECTILES[p.kind], R = type.blast * UNIT, { x, y } = p, grid = state.grid, E = WEAPON_EFFECT;
   p.active = false;
   state.events.push({ type: 'BLAST', x, y, vx: p.vx, vy: p.vy, kind: p.kind });
@@ -100,6 +107,11 @@ function explode(state, p, victim) {
   if (p.hostile) return;
   if (type.leaves) addHazard(state, p.from || state.mech, x, y - 6, type.leaves);
   if (victim) strike(state, p, victim, type, p.power * E.direct * E.enemies);
+  if (hulk) scar(state, p, hulk, type);
+  for (const q of state.hulks) {
+    const b = boxOf(q), dx = b.x - x, dy = b.y - b.h / 2 - y, d = Math.hypot(dx, dy), reach = R * E.splashRadius;
+    if (q !== hulk && d < reach) hitHulk(state, q, p.power * E.splash * E.enemies * (1 - d / reach), { by: type.by, dx: dx / (d || 1), dy: dy / (d || 1), x: b.x, y: b.y - b.h / 2 });
+  }
   for (const e of state.enemies) {
     if (e === victim || e.hp <= 0) continue;
     for (const t of targetsOf(e)) {
@@ -119,7 +131,9 @@ function fly(state, p, dt) {
     if (p.hostile && shootMech(state, type, from, p, p.from)) { explode(state, p, null); return; }
     const e = !p.hostile && enemyAt(state, p.x, p.y, r * UNIT, p.met);
     if (e && p.met) { p.met.add(e); strike(state, p, e, type, p.power * WEAPON_EFFECT.direct * WEAPON_EFFECT.enemies); continue; } // it goes on through
-    if (e || isSolid(grid, colAtX(p.x), rowAtY(grid, p.y)) || p.y > grid.groundY) { explode(state, p, e); return; }
+    const hulk = !p.hostile && !e && hulkAt(state, p.x, p.y, r * UNIT, p.met);
+    if (hulk && p.met) { p.met.add(hulk); scar(state, p, hulk, type); continue; }
+    if (e || hulk || isSolid(grid, colAtX(p.x), rowAtY(grid, p.y)) || p.y > grid.groundY) { explode(state, p, e, hulk); return; }
   }
 }
 

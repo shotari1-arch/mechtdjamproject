@@ -51,6 +51,7 @@ export function createState(previousInput = null) {
     layout: null,      // the buildings as they were, and
     grid: null,        // created by sim/buildings.js buildStreet()
     enemies: [],
+    hulks: [],         // elites that are destroyed and still falling, see sim/hulks.js
     wrecks: [],        // what the dead left, oldest first, see sim/wrecks.js
     training: null,    // the training fight, see sim/training.js
     heard: null,       // the last event the Cores have answered, see sim/cores.js

@@ -5,6 +5,7 @@ import { THREAT } from '../data/economy.js';
 import { earn } from './economy.js';
 import { eliteDropX, spawnElite, updateElite } from './elites.js';
 import { spawnFodder, updateFodder } from './fodder.js';
+import { addHulk } from './hulks.js';
 import { addWreck } from './wrecks.js';
 
 export { spawnFodder };
@@ -53,7 +54,7 @@ export function updateEnemies(state, dt) {
     if (!e.reachedBase) {
       state.kills++;
       earn(state, e);
-      if (e.kind === 'elite') state.hitStop = Math.max(state.hitStop, IMPACT.kill);
+      if (e.kind === 'elite') { state.hitStop = Math.max(state.hitStop, IMPACT.kill); if (!e.doomed) addHulk(state, e); } // one that is smashed bursts at once
       const wreck = e.kind === 'fodder' ? addWreck(state, { side: 'enemy', kind: e.kind, x: e.x, y: e.y, facing: e.facing }) : null;
       state.events.push({ type: 'DEATH', x: e.x, y: e.y - e.h / 2, kind: e.kind, enemy: e, wreck, by: 'crush', dx: 0, dy: 0, ...e.wound });
     }

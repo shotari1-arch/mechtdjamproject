@@ -9,6 +9,7 @@ import { canWalk, has, hitFoe, shove } from './actors.js';
 import { noBlow } from './body/drive.js';
 import { clamp, lerp } from './body/math.js';
 import { muzzle, operational } from './body/status.js';
+import { hitHulk, hulkAt } from './hulks.js';
 import { armReady } from './body/weapons.js';
 import { CELL, colAtX, damageCell, isSolid, rowAtY } from './buildings.js';
 import { toStreetX, toStreetY } from './mechWorld.js';
@@ -84,6 +85,8 @@ function cut(state, mech, s, turn) {
       if (s.strike) land(state, mech, s, e, e.x - Math.sign(e.x - mech.x) * e.w * 0.1, clamp(y, e.y - e.h * 0.92, e.y - e.h * 0.1), b); // a fist is thick: it lands on the near side
       else land(state, mech, s, e, x, y, b);
     }
+    const hulk = hulkAt(state, x, y, weapon.girth, s.hits);
+    if (hulk) { s.hits.add(hulk); hitHulk(state, hulk, weapon.damage * blow.damage, { by: weapon.by, dx: mech.facing, dy: b.dy, x, y }); }
     const c = colAtX(x), r = rowAtY(grid, y), key = c * 1000 + r;
     if (!isSolid(grid, c, r) || s.cells.has(key)) continue;
     s.cells.add(key);

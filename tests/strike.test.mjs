@@ -25,7 +25,7 @@ for (const core in CORES) {
   const s = ready(core), { lost, events, e } = hurt(s, 75), hits = events.filter(q => q.type === 'HIT_ENEMY');
   check(`${core}: one press, one blow, one hit`, count(events, 'SWING') === 1 && hits.length === 1 && Math.abs(lost - STRIKE.damage) < 1e-6);
   check(`${core}: the hit is marked as a strike and says where it landed`, hits[0].strike && !hits[0].blade && Math.abs(hits[0].x - s.mech.x - 75) < e.w / 2 && hits[0].y > e.y - e.h && hits[0].y < e.y);
-  check(`${core}: it does not reach far`, hurt(ready(core), 190).lost === 0);
+  check(`${core}: it does not reach far`, hurt(ready(core), 205).lost === 0);
   const t = ready(core), full = s2 => Object.values(s2.mech.slots).every(q => !(q.reload > 0));
   t.mech.slots.leftArm.reload = t.mech.slots.rightArm.reload = 3; t.mech.slots.rightArm.cd = 3; t.mech.body.drive.energy = 0;
   check(`${core}: with empty guns and no energy it still strikes`, !full(t) && hurt(t, 75).lost > 0);

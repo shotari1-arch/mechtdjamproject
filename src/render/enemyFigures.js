@@ -18,7 +18,7 @@ import { PER_STREET, pxX, pxY } from './space.js';
 
 const ramps = {};
 export const rampsOf = id => ramps[id] || (ramps[id] = buildRamps(ENEMIES[id].visual));
-const SIZE = 256, WORN = [0.2, 0.6]; // WORN: of a part whose armor is hit, from almost whole to almost gone
+const SIZE = 384, WORN = [0.2, 0.6]; // WORN: of a part whose armor is hit, from almost whole to almost gone
 const tagOf = (e, id) => e.parts.findIndex(p => p.id === id) + 1; // what its pixels are marked with
 const wearOf = p => (p.hp < p.maxHp && !p.broken ? lerp(WORN[1], WORN[0], p.hp / p.maxHp) : 0);
 let buffer = null;
@@ -58,7 +58,7 @@ export function drawEnemy(g, glow, figure, e, t, o, x0, x1) {
   const placed = paint(figure, e, t, o);
   for (const id in o.shields) drawShield(o.veil, placed.filter(p => p.q.part === id).map(p => cellOf(figure, p, true)).map(c => ({ ...c, X: c.X + buffer.ox - o.veil.ox, Y: c.Y + buffer.oy - o.veil.oy })), o.shields[id]);
   const { scale } = figure.spec;
-  figure.motion.feet.forEach((q, i) => { if (figure.body.legs[i]) drawShadow(g, q.x * scale, pxY(SANDBOX.groundY), 17 * clamp(1 + y / 200, 0, 1)); });
+  figure.motion.feet.forEach((q, i) => { if (figure.body.legs[i]) drawShadow(g, q.x * scale, pxY(SANDBOX.groundY), 25 * clamp(1 + y / 200, 0, 1)); });
   const image = buffer.commit();
   g.drawImage(image, buffer.ox, buffer.oy);
   glow.globalCompositeOperation = 'destination-out'; glow.drawImage(image, buffer.ox, buffer.oy); glow.globalCompositeOperation = 'source-over';
