@@ -33,10 +33,11 @@ Target full-run length: 34-38 minutes (waves scale from ~1.5 min to ~4 min).
 - Left mouse (J): the weapon of the left arm. Right mouse (K): the weapon of the right arm. A short press is buffered for 0.15 s.
 - V or the middle mouse button: the active skill of the Core (head).
 - X: loads the arm cannon with shells or plasma (see Projectiles in section 5).
-- Shift, F or a side mouse button: dash in the movement direction, or in the facing direction when no movement key is held (clash window tool, needs a leg).
+- Shift, F or a side mouse button: dash (clash window tool, needs a leg). The dash slows time, see section 5.
+- G or L: strike, a plain blow that every Core has.
 - E or Q in the air: hover at the current altitude (W, S or E again ends it). Climbing, hovering and dashing
   share one energy bar; an empty bar overheats the thrusters.
-- Before the run: 1-7 or a click chooses the Core.
+- Before the run: 1-7 or a click chooses the Core, T starts the training with it.
 - C: parts workshop (pauses the game), with the left arm, the paint of every part and another Core (a new run). The workshop swaps legs, torso, arms and thrusters between the seven machines. Z: picture scale. T: auto aim.
   B: skeleton. R: restart. H: hide the help bar. On touch screens a tap aims and fires; the other orders have buttons.
 - The mech can stand on rooftops. Hard landings damage the cells underneath.
@@ -55,6 +56,9 @@ parts of the seven machines.
 | Left leg, right leg | each half of the energy for dashes and half of the walking speed | half of both; the energy in the bar is cut to the new maximum. Without both legs: no walking, no jump, no dash |
 | Head | the active skill, on its own key (V) | no active skill |
 | Chest | the automatic skill; it also protects the Core | the mech is destroyed |
+
+Where a leg is off, a small engine at the hip lights up and holds the machine upright, on the player's mech and on elites
+(`src/render/pixel/stabilizer.js`). It is only a picture: the loss of the leg counts in full.
 
 The Core sits in the chest. It is not a part: it has no armor, no hit zone, and nothing can target it. The thrusters ride on
 the chest without armor of their own.
@@ -126,6 +130,21 @@ cannot turn until the strike is over. A dash cuts it short. The third blow is th
 A blow that lands stops the world for 0.035 to 0.12 s (half of that for fodder). A finisher does more than twice the damage,
 throws the enemy back and makes an elite lose its turn. An elite that loses a part or its life stops the world as well
 (`IMPACT` in `src/data/tuning.js`).
+
+#### Strike
+
+A blow without a weapon (`STRIKE` in `src/data/combos.js`): with a hand that holds no blade, else with the other arm, else with
+the shoulder. It reaches about as far as the arm, does 16 damage and pushes a little. It costs no energy and no ammunition and works
+without arms, so it is there for the last bit of armor and when nothing else is left. An arm that strikes does not shoot. A strike
+that lands throws a burst of sparks.
+
+#### Dash: slow time (under test)
+
+The dash adds no speed. For 0.8 s the enemies, their shots, fires and debris slow down to a quarter of their pace and back, in ramps
+(`DASH` in `src/data/tuning.js`, `src/sim/slowTime.js`), while the mech walks, flies and fires at its own. After-images burn out behind
+it and the street loses its color. Cost and energy are those of the former dash, and it answers a telegraph in the same way.
+`DASH.style = 'boost'` brings the burst of speed back. Open: a player who dashes all the time keeps the world slow for about half
+of the fight.
 
 #### Balance
 
@@ -321,6 +340,13 @@ Fodder has its three parts and leaves wrecks. Without legs it gnaws only at the 
 down so that it never holds a place in the horde for good.
 Elites come apart without a wreck. Nothing of the player's side
 leaves a wreck yet, but its count exists (`countWrecks` in `src/sim/wrecks.js`). The boss is a later phase.
+
+### Training
+
+One elite, one player, and a script (`src/data/training.js`, `src/sim/training.js`, `src/ui/training.js`). The picture stops, a card
+explains what is in the light, and then the player does it: parts and their shields, a broken shield, a lost part, the telegraph and
+the dash, slow time, the strike, where an elite is weak. Two more come up the first time the player is hit and loses a part. Until the
+last card the elite does not fight back, and nobody dies in training. Esc leaves it at any time.
 
 ## 9. Clash (the iconic mechanic)
 

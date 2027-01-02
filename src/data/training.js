@@ -16,7 +16,7 @@ export const TRAINING = {
   clear: 36,              // no buildings left of this column: the arena
   steps: [
     { id: 'parts', spot: 'pips', delay: 0.5, title: 'Six parts, six shields',
-      text: 'An elite is built like you: two arms, two legs, a head and a chest. Each has a shield of its own over its own armor. The pips above it are its parts: blue means the shield still holds.',
+      text: 'An elite is built like you: two arms, two legs, a head and a chest. Each has a shield of its own over its own armor. Above it are five pips and a bar for the chest: blue means the shield still holds.',
       lead: 'An elite walks up to you.', task: 'Break the shield of the marked leg: aim at it and hold {fire}', done: 'SHIELD_BROKEN' },
     { id: 'breach', spot: 'part', delay: 0.1, title: 'Shield broken',
       text: 'The flash and the orange pip tell you: this part has only its armor left. The hit that breaks a shield stops there; the next ones cut into metal. Stay on the same part, damage spread over the whole machine is wasted.',
