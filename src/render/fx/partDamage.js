@@ -23,6 +23,13 @@ export class PartDamage {
   constructor(host, seed = 5) { this.host = host; this.rng = seededRandom(seed); this.reset(); }
   reset() { this.maps = new Map(); this.missing = new Set(); this.bodies = []; this.stumps = []; this.wounds = []; this.now = 0; }
 
+  // Parts that are new again: no marks, and back in their place. What still lies in the street stays there.
+  mend(test) {
+    for (const k of [...this.maps.keys()]) if (test(k)) this.maps.delete(k);
+    for (const k of [...this.missing]) if (test(k)) this.missing.delete(k);
+    this.stumps = []; this.wounds = [];
+  }
+
   map(q) { let m = this.maps.get(q.key); if (!m) this.maps.set(q.key, m = new DamageMap(q.id)); return m; }
 
   // placed: [{ q, x, y, angle, side }] - the parts of the figure in drawing order, x, y = joint.

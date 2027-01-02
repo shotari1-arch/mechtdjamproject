@@ -10,22 +10,24 @@
 </head>
 <body>
 <canvas id="game" aria-label="Street at night: the player's mech, enemies and destructible buildings"></canvas>
-<div id="help"><span><b>A D</b> walk</span><span><b>W</b> jump and climb</span><span><b>S</b> drop</span><span><b>Shift F</b> dash</span><span><b>E</b> hover</span><span><b>LMB</b> left arm</span><span><b>RMB</b> right arm</span><span><b>G L</b> strike</span><span><b>V MMB</b> skill</span><span><b>H</b> hide</span></div>
+<div id="help"><span><b>A D</b> walk</span><span><b>W</b> jump and climb</span><span><b>S</b> drop</span><span><b>Shift F</b> dash</span><span><b>E</b> hover, hangar</span><span><b>Q</b> line to a tower</span><span><b>B</b> call for help</span><span><b>LMB</b> left arm</span><span><b>RMB</b> right arm</span><span><b>G L</b> strike</span><span><b>V MMB</b> skill</span><span><b>H</b> hide</span></div>
 <section class="panel" id="mech-panel"><h2><div id="core"></div><span id="status"></span></h2>
   <div class="row gauges"><div>Energy<div class="bar"><i id="energy"></i></div></div><div>Dash<div class="bar"><i id="dash"></i></div></div><div><span id="skill-name"></span><div class="bar"><i id="skill"></i></div></div></div>
   <div class="row loaded"><div>Left arm: <b id="round"></b></div><div>Right arm: <b id="second"></b></div></div>
   <div class="row slots"><div>L arm<div class="bar hp shield"><i id="shield-leftArm"></i></div><div class="bar hp"><i id="slot-leftArm"></i></div></div><div>R arm<div class="bar hp shield"><i id="shield-rightArm"></i></div><div class="bar hp"><i id="slot-rightArm"></i></div></div><div>Head<div class="bar hp shield"><i id="shield-head"></i></div><div class="bar hp"><i id="slot-head"></i></div></div><div>Chest<div class="bar hp shield"><i id="shield-chest"></i></div><div class="bar hp"><i id="slot-chest"></i></div></div><div>L leg<div class="bar hp shield"><i id="shield-leftLeg"></i></div><div class="bar hp"><i id="slot-leftLeg"></i></div></div><div>R leg<div class="bar hp shield"><i id="shield-rightLeg"></i></div><div class="bar hp"><i id="slot-rightLeg"></i></div></div></div>
 </section>
-<section class="panel" id="score-panel"><h2>Kills <span id="kills">0</span></h2></section>
+<section class="panel" id="score-panel"><h2>Scrap <span id="scrap"></span></h2><div>Hangar<div class="bar"><i id="hangar-hp"></i></div></div><div>Help <span id="help-state"></span><div class="bar"><i id="carrier"></i></div></div><p>Pressure <b id="threat">1</b></p><p>Kills <b id="kills">0</b></p></section>
+<button id="dock" data-key="KeyE" class="hidden"><kbd>E</kbd>Hangar: build and repair</button>
 <div id="toolbar">
   <button data-key="KeyC"><kbd>C</kbd>Workshop</button><button data-key="KeyZ"><kbd>Z</kbd>Scale</button>
-  <button data-key="KeyX"><kbd>X</kbd>Plasma</button><button data-key="KeyT"><kbd>T</kbd>Auto aim</button><button data-key="KeyB"><kbd>B</kbd>Skeleton</button><button data-key="KeyR"><kbd>R</kbd>Restart</button>
+  <button data-key="KeyX"><kbd>X</kbd>Plasma</button><button data-key="KeyT"><kbd>T</kbd>Auto aim</button><button data-key="KeyB"><kbd>B</kbd>Call for help</button><button data-key="KeyN"><kbd>N</kbd>Skeleton</button><button data-key="KeyR"><kbd>R</kbd>Restart</button>
 </div>
-<div id="touch"><div><button data-touch="left">&larr;</button><button data-touch="right">&rarr;</button></div><div><button data-touch="hover">Hover</button><button data-touch="up">Climb</button><button data-touch="dash">Dash</button><button data-touch="strike">Strike</button><button data-touch="skill">Skill</button><button data-touch="ammo">Plasma</button><button data-touch="fireR">Right</button><button data-touch="fireL">Left</button></div></div>
+<div id="touch"><div><button data-touch="left">&larr;</button><button data-touch="right">&rarr;</button></div><div><button data-touch="hover">Hover</button><button data-touch="up">Climb</button><button data-touch="dash">Dash</button><button data-touch="line">Line</button><button data-touch="strike">Strike</button><button data-touch="skill">Skill</button><button data-touch="ammo">Plasma</button><button data-touch="call">Help</button><button data-touch="fireR">Right</button><button data-touch="fireL">Left</button></div></div>
 <section id="bench" aria-label="Parts workshop"><p id="build"></p></section>
 <div id="intel" class="overlay hidden"></div>
 <div id="garage" class="overlay hidden"></div>
-<div id="end-screen" class="overlay hidden"><p>Mech down</p><p>Press <b>R</b> to restart</p></div>
+<div id="hangar" class="overlay hidden"></div>
+<div id="end-screen" class="overlay hidden"><p id="end-cause"></p><p>Press <b>R</b> to restart</p></div>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

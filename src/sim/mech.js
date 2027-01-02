@@ -14,6 +14,7 @@ import { dash, setHover } from './body/flight.js';
 import { rechargeShields } from './mechHurt.js';
 import { mountWeapon, stepArms } from './arsenal.js';
 import { createGear } from './cores.js';
+import { stepLine } from './line.js';
 import { stepStrike, updateSwing } from './melee.js';
 import { createMechWorld, syncMech, toBodyX, toBodyY, toStreetX, toStreetY } from './mechWorld.js';
 import { slowTime } from './slowTime.js';
@@ -61,6 +62,7 @@ function giveOrders(state, mech, input, dt) {
   if (input.ammoPressed && rounds.length > 1) { gun.round = rounds[(rounds.indexOf(gun.round) + 1) % rounds.length]; state.events.push({ type: 'AMMO', x: mech.x, y: mech.y, round: gun.round }); }
   stepStrike(state, mech, input.strikePressed, dt);
   stepArms(state, mech, input, dt);
+  stepLine(state, dt); // last: it overrules the thrusters
 }
 
 // Body events happen in body units; the rest of the game gets them in street pixels.
@@ -104,6 +106,7 @@ export function updateMech(state, dt) {
   const body = mech.body, input = state.input;
   if (input.frame) { changeFrame(state, input.frame); input.frame = null; }
   if (!state.defeat) giveOrders(state, mech, input, dt);
+  else if (state.defeat === 'hangar') { state.downFor += dt; Object.assign(body.orders, { move: 0, up: false, down: false }); }
   else { const t = state.downFor; state.downFor += dt; if (t < DEFEAT.blast && state.downFor >= DEFEAT.blast) state.events.push({ type: 'MECH_BLAST', x: mech.x, y: mech.y - mech.h * 0.2 }); }
   updateSwing(state, mech, dt);
   rechargeShields(state, dt);

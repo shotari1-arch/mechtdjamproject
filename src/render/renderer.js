@@ -9,7 +9,7 @@ import { drawFodder, wreckPicture } from './fodderFigure.js';
 import { createEffects, updateEffects } from './fx/effects.js';
 import { SLOTS } from './fx/mechDamage.js';
 import { collectLights, lightsNear } from './lights.js';
-import { drawArrow, drawCrosshair, drawMark } from './overlay.js';
+import { drawArrow, drawCrosshair, drawGoal, drawMark } from './overlay.js';
 import { FigureBuffer } from './pixel/figureBuffer.js';
 import { groupRamps, paintRamps } from './pixel/materials.js';
 import { FIGURE_SIZE, drawMechFigure } from './pixel/mechFigure.js';
@@ -23,9 +23,11 @@ import { WEAPON_FIGURES } from '../data/weaponFigures.js';
 import { drawClouds, drawCuts, drawFires, drawFlashes, drawGibs, drawParticles, drawShards } from './scene/movers.js';
 import { coreOf } from './pixel/rigPose.js';
 import { drawBeam, drawProjectiles } from './scene/shots.js';
+import { drawLift, drawLine, drawNotes, drawTowerShots, paintTowers } from './scene/towers.js';
 import { drawBackdrop, drawBackdropGlow, drawFront } from './scene/sky.js';
 import { createStamps, drawStreet, drawWet } from './scene/street.js';
 import { pxX, pxY } from './space.js';
+import { towerPicture } from './towerFigure.js';
 import { drawDrone } from './droneFigure.js';
 import { catchEcho, drainColor, drawEchoes } from './scene/slowLook.js';
 import { createMagnifier } from './magnifier.js';
@@ -89,6 +91,14 @@ export function createRenderer(canvas) {
     g.drawImage(pieces.commit(), cam.kx, cam.ky); glow.drawImage(pieces.commitGlow(), cam.kx, cam.ky);
   }
 
+  // Behind everyone who fights: the towers, the free places and the carrier.
+  function drawTowers(state, L, glow) {
+    pieces = overPicture(pieces);
+    if (!paintTowers(pieces, state, fx, look.paints.chest, (x, y) => lightsNear(L, x, y, ENEMY_LIGHTS), cam.kx, cam.kx + cam.w)) return;
+    g.drawImage(pieces.commit(), cam.kx, cam.ky); glow.drawImage(pieces.commitGlow(), cam.kx, cam.ky);
+    drawLift(g, state, fx.time); drawLift(glow, state, fx.time);
+  }
+
   // What came off the figures and still moves. damages: PartDamage[]. paint: { ramps } or { groups: ramps of each group }
   function drawPieces(damages, paint, L, glow) {
     const seen = damages.filter(d => d.bodies.some(b => b.x > cam.kx - 60 && b.x < cam.kx + cam.w + 60));
@@ -121,6 +131,7 @@ export function createRenderer(canvas) {
     toWorld(g); g.globalCompositeOperation = 'lighter'; drawLampCones(g, lamps, x0, x1); g.globalCompositeOperation = 'source-over';
     toScreen(g); drainColor(g, state.pace, w, h); toWorld(g);
     drawClouds(g, fx.clouds, x0, x1, 0);
+    drawTowers(state, L, glow);
     drawEchoes(g, glow, fx.echoes);
     for (const bodies of fx.wreckPieces.values()) drawGibs(g, glow, bodies, x0, x1);
     veil = overPicture(veil);
@@ -134,16 +145,17 @@ export function createRenderer(canvas) {
     }
     for (const { enemy: e, figure: f } of fx.falls) drawEnemy(g, glow, f, e, fx.worldTime, { lights: lightsNear(L, pxX(e.x), pxY(e.y - e.h / 2), ENEMY_LIGHTS) }, x0, x1);
     drawPieces([...fx.fodder.values()].map(f => f.damage), { ramps: rampsOf('fodder') }, L, glow); drawGibs(g, glow, fx.gibs, x0, x1);
-    drawMech(state, L, glow, alpha); drawDrones(state, L, glow); drawCuts(g, fx.cuts, WEAPON_FIGURES.trail);
-    drawFires(g, fx.fires, fx.time, x0, x1, false); drawShards(g, fx.rubble, x0, x1); drawProjectiles(g, state.projectiles, false); beam(g, state, false);
+    drawLine(g, state, fx, fx.time); drawMech(state, L, glow, alpha); drawDrones(state, L, glow); drawCuts(g, fx.cuts, WEAPON_FIGURES.trail);
+    drawFires(g, fx.fires, fx.time, x0, x1, false); drawShards(g, fx.rubble, x0, x1); drawProjectiles(g, state.projectiles, false); drawTowerShots(g, state, fx, fx.time); beam(g, state, false);
     drawClouds(g, fx.clouds, x0, x1, 1); drawClouds(g, fx.clouds, x0, x1, 2); drawParticles(g, fx.particles.list, false); drawFlashes(g, fx.flashes);
     g.drawImage(veil.commit(), kx, ky); // over the explosion that hit it, or nobody sees the shield
     toScreen(g); drawWet(g, w, h, kx, floor); toWorld(g);
     for (const e of state.enemies) drawEnemyMarks(g, glow, e, fx.time, x0, x1);
-    drawFires(glow, fx.fires, fx.time, x0, x1, true); drawCuts(glow, fx.cuts, WEAPON_FIGURES.trail); drawProjectiles(glow, state.projectiles, true); beam(glow, state, true); drawClouds(glow, fx.clouds, x0, x1, 2); drawParticles(glow, fx.particles.list, true); drawFlashes(glow, fx.flashes); glow.drawImage(veil.commitGlow(), kx, ky);
+    drawFires(glow, fx.fires, fx.time, x0, x1, true); drawCuts(glow, fx.cuts, WEAPON_FIGURES.trail); drawProjectiles(glow, state.projectiles, true); drawTowerShots(glow, state, fx, fx.time); drawLine(glow, state, fx, fx.time); beam(glow, state, true); drawClouds(glow, fx.clouds, x0, x1, 2); drawParticles(glow, fx.particles.list, true); drawFlashes(glow, fx.flashes); glow.drawImage(veil.commitGlow(), kx, ky);
+    drawNotes(g, fx);
     toScreen(g); bloom(g, glow, w, h); drawFront(g, w, h, kx);
     if (look.skeleton) drawSkeleton(g, pose, kx, ky);
-    drawArrow(g, cam, state); drawMark(g, cam, state, fx.time); drawCrosshair(g, cam, state, fx.time);
+    drawArrow(g, cam, state); drawGoal(g, cam, state); drawMark(g, cam, state, fx.time); drawCrosshair(g, cam, state, fx.time);
   }
 
   // alpha: how far the picture is between the last two simulation steps.
@@ -159,6 +171,7 @@ export function createRenderer(canvas) {
     render, reset, resize, look, workshop,
     screenToWorld: (x, y) => screenToWorld(cam, x, y),
     worldToScreen: (x, y) => worldToScreen(cam, x, y),
+    towerPicture: (type, level) => towerPicture(type, level, paintRamps(look.paints.chest), RAMPS[PAINTS[look.paints.chest].flame]),
     nextZoom() { look.zoom = look.zoom % ZOOMS + 1; resize(); },
   };
 }

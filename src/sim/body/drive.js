@@ -18,6 +18,8 @@ export function loseLeg(body, i) {
   body.drive.energy = Math.min(body.drive.energy, energyMax(body));
 }
 
+export const growLeg = (body, i) => { body.legs[i] = true; };
+
 // Energy back into the tank.
 export const refill = (body, amount) => { body.drive.energy = Math.min(energyMax(body), body.drive.energy + amount); };
 

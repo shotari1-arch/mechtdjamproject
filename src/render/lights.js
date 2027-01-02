@@ -7,6 +7,7 @@ import { PROJECTILES } from '../data/projectiles.js';
 import { SCALE, noise } from './pixel/palette.js';
 import { inView } from './scene/city.js';
 import { hangarLights, signOf } from './scene/fixtures.js';
+import { towerLights } from './scene/towers.js';
 import { TILE, pxX, pxY } from './space.js';
 
 // The pools that flashes throw (see flash() in fx/impacts.js), baked before the game starts: [light kind, radius].
@@ -25,6 +26,7 @@ export function collectLights(state, fx, city, lamps, paint, x0, x1) {
     const x = o.x * SCALE, f = 0.85 + 0.15 * noise(fx.time * 12 | 0, o.x);
     if (seen(x, 130)) L.push({ x, y: o.y * SCALE - 14, z: 12, r: 120 * o.k, power: 1.4 * f, kind: 1, pool: 100 * o.k * f });
   }
+  L.push(...towerLights(state, fx, seen));
   for (const l of lamps) if (l.on && seen(l.x, 110)) L.push({ x: l.x + 20, y: l.y + 8, z: 14, r: 120, power: 0.7, kind: 3, pool: 90 });
   if (seen(110, 130)) L.push(...hangarLights(fx.time));
   for (const b of city.buildings) {

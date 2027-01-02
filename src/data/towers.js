@@ -8,8 +8,8 @@
 
 // The places, over the gaps between the houses: no rubble reaches them and the mech walks below. y: above the street.
 export const PADS = [
-  { x: 338, y: 236, name: 'Gate' }, { x: 644, y: 246, name: 'Yard' }, { x: 938, y: 240, name: 'Corner' }, { x: 1204, y: 250, name: 'Market' },
-  { x: 1526, y: 240, name: 'Arcade' }, { x: 1806, y: 246, name: 'Crossing' }, { x: 2128, y: 238, name: 'Front' },
+  { x: 338, y: 210, name: 'Gate' }, { x: 644, y: 216, name: 'Yard' }, { x: 938, y: 212, name: 'Corner' }, { x: 1204, y: 218, name: 'Market' },
+  { x: 1526, y: 210, name: 'Arcade' }, { x: 1806, y: 216, name: 'Crossing' }, { x: 2128, y: 212, name: 'Front' },
 ];
 
 // price: of each level on top of the one before. levels: what the tower does at each of them.
@@ -18,15 +18,15 @@ export const TOWERS = {
   gun: {
     name: 'Sentry', role: 'Raiders', price: [100, 70, 130], by: 'bullet',
     text: '{dps} damage per second on one target, {reach} px to each side',
-    levels: [{ damage: 2, interval: 0.4, reach: 230 }, { damage: 2.6, interval: 0.29, reach: 240 }, { damage: 3.3, interval: 0.22, reach: 250 }],
+    levels: [{ damage: 2.8, interval: 0.4, reach: 230 }, { damage: 3.6, interval: 0.3, reach: 240 }, { damage: 4.6, interval: 0.22, reach: 250 }],
   },
   arc: {
     name: 'Arc coil', role: 'Crowds', price: [120, 84, 156], by: 'plasma',
     text: '{damage} damage to {targets} targets every {interval} s, they move at {slowShare}% for {hold} s, {reach} px to each side',
     levels: [
-      { damage: 8, interval: 1.8, reach: 150, targets: 3, jump: 130, slow: 0.5, hold: 1.2 },
-      { damage: 11, interval: 1.6, reach: 160, targets: 4, jump: 130, slow: 0.45, hold: 1.4 },
-      { damage: 15, interval: 1.4, reach: 170, targets: 5, jump: 140, slow: 0.4, hold: 1.6 },
+      { damage: 11, interval: 1.8, reach: 150, targets: 3, jump: 130, slow: 0.5, hold: 1.2 },
+      { damage: 15, interval: 1.6, reach: 160, targets: 4, jump: 130, slow: 0.45, hold: 1.4 },
+      { damage: 21, interval: 1.4, reach: 170, targets: 5, jump: 140, slow: 0.4, hold: 1.6 },
     ],
   },
   relay: {
@@ -48,7 +48,7 @@ export const LINE = {
   speed: 900,       // the haul [px/s]
   grip: 9,          // how fast the mech takes up that speed [1/s]
   ease: 5.5,        // it slows down toward the end: speed per pixel left [1/s]
-  hang: 48,         // the head of the mech hangs this far below the middle of the tower
-  ahead: 64,        // a wall this close ahead: first over it
-  cone: 0.5,        // cosine: the tower lies this close to the aim, or it is the wrong one
+  hang: 44,         // the head of the mech hangs this far below the middle of the tower
+  ahead: 50,        // a wall this close ahead, or closer than it can stop: first over it
+  float: 18,        // over a roof it keeps this far up
 };

@@ -17,6 +17,7 @@ import { launchLook, muzzleFire, stepBeamLook, vortexLook } from './launches.js'
 import { blowUp, breakSlot, createFigure, hitSlot, muzzleOf, remountFigure, stepFigure, workArm } from './mechDamage.js';
 import { Particles } from './particles.js';
 import { SKILL_EVENTS, stepSkills } from './skills.js';
+import { TOWER_EVENTS, stepTowerLooks } from './towerLooks.js';
 import { stepPieces } from './pieces.js';
 import { Rubble } from './rubble.js';
 import { startSlow, stepEchoes } from './echoes.js';
@@ -33,7 +34,8 @@ export function createEffects(state, tileKind, picture = null, bake = null) {
   const fx = {
     time: 0, worldTime: 0, rest: 0, // worldTime: of all that a dash slows down, see sim/slowTime.js
     world, rubble, tileKind, picture, bake, clouds: new Clouds(), particles: new Particles(), shake: new Shake(),
-    flashes: [], cuts: [], fires: [], burstLamps: [], echoes: [], gibs: [], enemyFlash: new WeakMap(), enemyPush: new WeakMap(), // enemy -> [px] how far a hit has thrown its picture
+    flashes: [], cuts: [], fires: [], burstLamps: [], echoes: [], gibs: [], bolts: [], notes: [], leaving: null, // the last three: see towerLooks.js
+    enemyFlash: new WeakMap(), enemyPush: new WeakMap(), // enemy -> [px] how far a hit has thrown its picture
     enemyShields: new WeakMap(), // elite -> { part: see drawShield in pixel/shields.js }
     elites: new Map(), falls: [], // see eliteDamage.js
     fodder: new Map(), wreckPieces: new Map(), // see fodderDamage.js
@@ -96,6 +98,7 @@ function comeApart(fx, e, x, y) {
 
 const HANDLERS = {
   ...SKILL_EVENTS,
+  ...TOWER_EVENTS,
   SHOT(fx, e, x, y, state) {
     if (e.arm != null) [x, y] = muzzleOf(fx.figure, x, y, e.arm);
     workArm(fx.figure, e, state.mech.body.kit.mass); if (e.arm == null) kickElite(fx, e, state.enemies); muzzleFire(fx, e, x, y);
@@ -243,7 +246,7 @@ function step(fx, state, h) {
     o.k = Math.min(1, o.t * 4, (o.life - o.t) / 2) * o.size;
   }
   fx.fires = fx.fires.filter(o => o.t < o.life);
-  stepEchoes(fx, state, h);
+  stepEchoes(fx, state, h); stepTowerLooks(fx, slow);
   stepFigure(fx, state, h);
   stepFodder(fx, state, slow);
   stepElites(fx, state, slow, (ev, at) => comeApart(fx, ev, ...(at || [unitX(ev.x), unitY(ev.y)])));

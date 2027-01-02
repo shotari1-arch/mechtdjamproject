@@ -268,7 +268,7 @@ many parts are repaired.
 - The mech kills the elites, and the raiders that the towers do not get.
 - What links the two: every kill pays the same scrap, whoever made it; a tower is an anchor for the line; a relay serves the mech.
 
-Seven places float over the gaps between the houses, 240 px up: above any rubble, below the top of the picture, and the mech
+Seven places float over the gaps between the houses, 210 px up: above any rubble, below the top of the picture, and the mech
 walks underneath. Nothing can damage a tower. The stake is the hangar: every raider that gets in costs 5 of its 100 points,
 and at zero the run is over, even with the mech intact.
 
@@ -276,18 +276,18 @@ and at zero the run is over, even with the mech intact.
 
 | Tower | Job | Level 1 | Level 2 | Level 3 | Price |
 | --- | --- | --- | --- | --- | --- |
-| Sentry | one raider after another | 5 damage/s, reach 230 | 9, reach 240 | 15, reach 250 | 100, +70, +130 |
-| Arc coil | crowds | 8 to 3 targets every 1.8 s, slowed to 50% | 11 to 4, 45% | 15 to 5, 40% | 120, +84, +156 |
+| Sentry | one raider after another | 7 damage/s, reach 230 | 12, reach 240 | 21, reach 250 | 100, +70, +130 |
+| Arc coil | crowds | 11 to 3 targets every 1.8 s, slowed to 50% | 15 to 4, 45% | 21 to 5, 40% | 120, +84, +156 |
 | Relay | the mech | shields return 2 times as fast, +14 energy/s | 2.6, +20 | 3.2, +26 | 80, +56, +104 |
 
 The model behind the numbers:
 
 - A raider has 30 HP in its torso and walks 62 px/s. It is over the reach of a sentry for 2 * 230 / 62 = 7.4 s. Killing one in
-  that time takes 30 / 7.4 = 4 damage/s. The first level has 5: a sentry stops one raider at a time, never a wave.
-- The same yield for every level: 0.05 damage/s per scrap for the sentry at level 1 (5/100), 2 (9/170) and 3 (15/300). So a
+  that time takes 30 / 7.4 = 4 damage/s. The first level has 7: a sentry stops one raider at a time (1.7 at most), never a wave.
+- The same yield for every level: 0.07 damage/s per scrap for the sentry at level 1 (7/100), 2 (12/170) and 3 (21/300). So a
   second tower and an upgrade are equally good buys, and the place decides. The second level costs less than a new tower,
   the third more.
-- The coil does 4.4 damage/s to one target and 13 to three: worse than a sentry alone, better where raiders gather at a wall.
+- The coil does 6 damage/s to one target and 18 to three: worse than a sentry alone, better where raiders gather at a wall.
 - Selling returns 70% of everything spent.
 
 ### Scrap (`src/data/economy.js`)
@@ -296,8 +296,19 @@ One currency. A raider pays 3, an elite 24, straight into the account. At the fi
 a minute come in, worth 200 scrap if all of them die: two towers or upgrades a minute without repairs. The run starts with
 220: two towers, or one of the second level.
 
-Income grows with the pressure and the places are limited: seven towers of the third level cost about 2100. Every minute raiders
-come 1.16 times and elites 1.08 times as often, up to the tenth level.
+The pressure grows every minute (`THREAT`): raiders come 1.16 times as often with 1.22 times the armor, elites 1.08 times as
+often, for 12 minutes. The damage it takes to stop all raiders grows 1.42 times a minute and the income 1.13 times, so more of
+the work has to come from what is already built, and no run lasts for ever.
+
+Measured with a simulated player (`tests` and the same simulation; 11 minutes, four Cores):
+
+| | No towers, only repairs | Repairs and towers |
+| --- | --- | --- |
+| The hangar falls | after 7 to 9 minutes (not for the Turbine) | not within 11 minutes in most runs |
+| Raiders killed by towers | 0 | 50 to 60% |
+| Elites killed by towers | 0 | 2 to 5% |
+| Scrap per minute for repairs | 5 to 55 | 8 to 35 of about 220 |
+| Places filled | - | all seven at the third level after about 10 minutes |
 
 ### Hangar and build mode
 
@@ -307,9 +318,9 @@ and no time limit.
 
 ### Repair
 
-The price of a part is `full * missing armor`, plus `rebuild` when it was lost: 14 + 8 for an arm or a leg, 10 + 6 for the head,
-30 for the chest. So the bill grows with every part: a scratched mech pays a few scrap, one that comes home with everything
-shot off about 130, which is less than a minute of income. Shields come back for free.
+The price of a part is `full * missing armor`, plus `rebuild` when it was lost: 26 + 14 for an arm or a leg, 20 + 10 for the
+head, 60 for the chest. So the bill grows with every part: a scratched mech pays a few scrap, one that comes home with
+everything shot off about 250, which is a little more than a minute of income. Shields come back for free.
 
 Guard against a downward spiral: what the scrap does not cover is repaired in part, legs first, and a lost leg comes back
 for nothing with 30% of its armor.

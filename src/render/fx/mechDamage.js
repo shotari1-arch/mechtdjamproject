@@ -88,6 +88,10 @@ export function breakSlot(fx, e, state, quiet = false) {
   if (quiet) figure.damage.bodies.length = 0;
   return at && [at.x * U, at.y * U];
 }
+// These slots were repaired in the hangar.
+export function mendFigure({ figure }, slots) {
+  for (const slot of slots) { const { lose, groups } = SLOTS[slot]; delete figure.broke[slot]; figure.damage.mend(k => (slot === 'chest' ? groups.includes(k.split(':')[0]) : lose.test(k))); }
+}
 // What is left of a machine that has fallen.
 export function blowUp(fx, { mech }) {
   const { figure } = fx, e = figure.end || { by: 'blast', dx: 0, dy: -1 }, placed = placedNow(figure, mech.body), torso = placed.find(p => p.q.key === 'torso:torso');

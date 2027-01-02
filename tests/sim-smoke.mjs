@@ -161,6 +161,8 @@ await import('./legs.test.mjs');
 await import('./stabilizers.test.mjs');
 await import('./feel.test.mjs');
 await import('./elite-figures.test.mjs');
+await import('./economy.test.mjs');
+await import('./towers.test.mjs');
 await import('./data-contract.test.mjs');
 
 console.log(`smoke ok (${counter.passed} checks)`);

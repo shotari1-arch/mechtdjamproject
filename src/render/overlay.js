@@ -31,6 +31,15 @@ export function drawMark(g, cam, { training: t }, time) {
   for (const [w, c] of [[3, '#07080f'], [1, css('#ffd76a')]]) for (const a of [-1, 1]) for (const b of [-1, 1]) { line(g, x + a * r, y + b * r, x + a * (r - 6), y + b * r, w, c); line(g, x + a * r, y + b * r, x + a * r, y + b * (r - 6), w, c); }
 }
 
+// The tower that the energy line would go to: its key above it.
+export function drawGoal(g, cam, state) {
+  const tower = state.mech.line || state.lineGoal === null || state.defeat ? null : state.towers[state.lineGoal];
+  if (!tower) return;
+  const x = R(pxX(tower.x) - cam.kx), y = R(pxY(tower.y) - cam.ky) - 46, t = text('Q', '#84e1ed');
+  g.drawImage(t, x - (t.width >> 1), y - 8);
+  for (const a of [-1, 1]) for (const [w, c] of [[3, '#07080f'], [1, css('#84e1ed')]]) line(g, x + a * 9, y - 5, x + a * 9, y + 5, w, c);
+}
+
 // Bottom arc: energy. Left and right arc: the two arms, blue with plasma loaded.
 export function drawCrosshair(g, cam, state, time) {
   const body = state.mech.body, d = body.drive, slots = state.mech.slots;

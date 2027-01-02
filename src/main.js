@@ -1,6 +1,6 @@
 // main.js - wires the simulation (loop.js) to the renderer, the input and the HUD.
 // Contract: sim/ never touches DOM or Canvas; render/ and ui/ only read state and state.events.
-import { createState, PHASES } from './state.js';
+import { createState, PHASES, releaseHeldInput } from './state.js';
 import { FIXED_DT, MAX_DT, advance } from './loop.js';
 import { buildStreet } from './sim/buildings.js';
 import { FIRST_CORE } from './data/cores.js';
@@ -17,6 +17,7 @@ import { warmSprites } from './render/pixel/sprites.js';
 import { BLAST_POOLS } from './render/lights.js';
 import { handleAudioEvent } from './render/audio.js';
 import { aimPoint, createInput } from './ui/input.js';
+import { createGarage } from './ui/garageUI.js';
 import { createHud } from './ui/hud.js';
 import { createCorePick } from './ui/corePick.js';
 import { createTraining } from './ui/training.js';
@@ -42,21 +43,22 @@ const hud = createHud(), bench = createWorkshopUi(renderer, () => state, {
   changeCore: () => pick.show(loadout.core), // another Core is another run
   mount: id => { loadout = { ...loadout, leftArm: id }; mountWeapon(state.mech, id); },
 });
+const garage = createGarage(() => state, renderer.towerPicture, () => releaseHeldInput(state.input));
 const pointer = createInput(canvas, () => state, {
   KeyC: () => { if (!state.training) bench.toggle(); },
   KeyZ: renderer.nextZoom,
   KeyH: () => document.getElementById('help').classList.toggle('hidden'),
   KeyT: () => { pointer.autoAim = !pointer.autoAim; showToggles(); },
-  KeyB: () => { renderer.look.skeleton = !renderer.look.skeleton; showToggles(); },
+  KeyN: () => { renderer.look.skeleton = !renderer.look.skeleton; showToggles(); },
 });
 function showToggles() {
-  for (const [key, on] of [['KeyT', pointer.autoAim], ['KeyB', renderer.look.skeleton]]) document.querySelector(`[data-key="${key}"]`).setAttribute('aria-pressed', on);
+  for (const [key, on] of [['KeyT', pointer.autoAim], ['KeyN', renderer.look.skeleton]]) document.querySelector(`[data-key="${key}"]`).setAttribute('aria-pressed', on);
 }
 showToggles();
 const training = createTraining(() => state, renderer.worldToScreen, { leave: () => pick.show(loadout.core), fight: () => { setup(); bench.refresh(); } });
 pick.show(loadout.core);
 
-// --- Main loop. Hit-stop freezes the sim but not rendering; the workshop pauses the game. ---
+// --- Main loop. Hit-stop freezes the sim but not rendering; the workshop and the hangar pause the game. ---
 let last = performance.now(), acc = 0;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -64,7 +66,7 @@ function frame(now) {
   last = now;
   if (state.input.restartPressed) { setup(!!state.training); bench.refresh(); }
   const frozen = state.training && (state.training.card || state.training.over); // a freeze frame: nothing moves, not even smoke
-  if (pick.open || frozen) acc = 0;
+  if (pick.open || garage.open || frozen) acc = 0;
   else if (renderer.workshop.open) {
     renderer.workshop.mouse = pointer.mouse || pointer.down ? pointer : null;
     renderer.workshop.range.fire = state.input.fireL;
@@ -76,7 +78,7 @@ function frame(now) {
     state.input.mouseWorldX = aim.x; state.input.mouseWorldY = aim.y;
     acc = advance(state, acc + dt);
   }
-  for (const ev of state.events) handleAudioEvent(ev);
+  for (const ev of state.events) { handleAudioEvent(ev); if (ev.type === 'DOCKED') garage.show(); }
   renderer.render(state, state.events, frozen ? 0 : dt, acc / FIXED_DT);
   state.events.length = 0;
   hud(state); training();

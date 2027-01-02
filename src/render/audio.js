@@ -141,6 +141,19 @@ export function handleAudioEvent(ev) {
     case 'MECH_BLAST': noise(1.1, 'lowpass', 900, 40, 0.42); tone(95, 26, 0.9, 'sine', 0.34); break;
     case 'MECH_DOWN': tone(400, 38, 0.85, 'sawtooth', 0.2); noise(0.6, 'lowpass', 500, 60, 0.2); break;
     case 'OVERHEAT': tone(190, 55, 0.35, 'sawtooth', 0.1); noise(0.4, 'highpass', 2400, 900, 0.06); break;
+    case 'TOWER_SHOT': noise(0.03, 'bandpass', 2100, 700, 0.03); break;
+    case 'TOWER_ARC': noise(0.16, 'highpass', 3600, 900, 0.09); tone(1500, 260, 0.14, 'sawtooth', 0.04); break;
+    case 'TOWER_BUILT': tone(220, 660, 0.22, 'triangle', 0.12); tone(440, 1320, 0.3, 'sine', 0.08, 0.08); break;
+    case 'TOWER_SOLD': tone(520, 180, 0.24, 'triangle', 0.1); break;
+    case 'REPAIRED': for (let i = 0; i < 3; i++) { noise(0.06, 'bandpass', 2400, 900, 0.12, i * 0.12); tone(340 + i * 90, 300 + i * 90, 0.08, 'square', 0.05, i * 0.12); } break;
+    case 'LINE': tone(260, 1500, 0.18, 'sawtooth', 0.07); noise(0.2, 'highpass', 2600, 5200, 0.06); break;
+    case 'LINE_OFF': tone(900, 240, 0.12, 'triangle', 0.06); break;
+    case 'LINE_NONE': tone(170, 120, 0.09, 'square', 0.05); break;
+    case 'CARRIER_CALLED': tone(620, 620, 0.09, 'square', 0.05); tone(820, 820, 0.14, 'square', 0.05, 0.12); noise(1.3, 'lowpass', 160, 700, 0.16); break;
+    case 'CARRIER_LIFT': tone(140, 620, 1.4, 'sine', 0.14); break;
+    case 'CARRIER_TOOK': noise(0.4, 'highpass', 900, 5200, 0.14); tone(300, 1500, 0.3, 'triangle', 0.1); break;
+    case 'CARRIER_GONE': tone(420, 130, 0.4, 'square', 0.08); noise(0.9, 'lowpass', 700, 160, 0.14); break;
+    case 'HANGAR_LOST': noise(1.4, 'lowpass', 700, 40, 0.4); tone(110, 24, 1.2, 'sine', 0.34); break;
     case 'REACH_BASE': tone(150, 85, 0.22, 'square', 0.1); break;
   }
 }

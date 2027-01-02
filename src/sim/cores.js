@@ -33,7 +33,7 @@ function factsOf(state, e) {
     case 'PART_BROKEN': return [{ who: mech, event: 'lost', part: e.slot, dx: e.dx }];
     case 'PART_LOST': return [{ who, event: 'lost', part: e.part, dx: e.dx }];
     case 'HIT_ENEMY': return e.from ? [{ who: e.from, event: 'strike', part: e.part, foe: e.enemy, blade: !!e.blade }] : [];
-    case 'DEATH': return [{ who: mech, event: 'kill', foe: e.enemy, burning: !!e.enemy.burn }];
+    case 'DEATH': return e.tower ? [] : [{ who: mech, event: 'kill', foe: e.enemy, burning: !!e.enemy.burn }];
     case 'LAND': return [{ who: mech, event: 'landing', amount: e.speed }];
     case 'DASH': return [{ who: mech, event: 'dash' }];
     case 'DRONE_LOST': return [{ who: mech, event: 'drone' }];
