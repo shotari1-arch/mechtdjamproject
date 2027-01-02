@@ -447,8 +447,8 @@ in a trailer.
 
 When an elite or a boss that is in the picture is about to be destroyed, time slows down for everybody: about 0.15 s of game time
 before the last hit, so that the hit itself can be seen. The camera first takes in both machines, closes in on the enemy when it is
-hit and keeps creeping closer while it falls; it leaves before the wreck lies. Black bars slide in and the panels fade out meanwhile. At a quarter of the
-speed this takes about 3 s for an elite, longer for a boss. A dash, a hit on the player's mech or its loss ends it at once, so that it never
+hit and keeps creeping closer while it falls; it leaves before the wreck lies. Black bars slide in and the panels fade out meanwhile. At half
+the speed this takes about 1.5 s for an elite, longer for a boss. A dash, a hit on the player's mech or its loss ends it at once, so that it never
 costs a fight. A second elite does not pull the camera away, a boss does.
 
 The last hit is foreseen by `src/sim/foresight.js`: shots in flight and those a held trigger is about to fire, the blow that has
@@ -458,7 +458,7 @@ misses, time goes on at once, and a death that nobody saw coming starts the kill
 shorter, not fewer: everything keeps moving in every frame.
 
 The options (`src/data/options.js`, `src/ui/options.js`) set the kill cam (off, bosses only, elites and bosses), its slow motion
-(off, or time at 0.25, 0.5 or 0.75 of its speed; 0.25 by default) and its zoom (off, near, close; off also leaves out the bars).
+(off, or time at 0.25, 0.5 or 0.75 of its speed; 0.5 by default) and its zoom (off, near, close; off also leaves out the bars).
 They are kept in the browser.
 
 ## 10. Waves and acts

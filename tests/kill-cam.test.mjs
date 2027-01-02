@@ -33,7 +33,7 @@ check('it can be switched off', !start({ killCam: 'off' }).shot && !start({ kill
 {
   const cam = start(); let low = 1, world = 0, over = null, length = 0;
   play(cam, 6, t => { world += DT * cam.pace; low = Math.min(low, cam.pace); if (over === null && !cam.shot) over = world; if (cam.pace < 1) length = t; });
-  check('time slows down while it falls', low === 0.25);
+  check('time slows down while it falls', low === 0.5);
   check('the camera leaves before the wreck bursts, when it is nearly down', over > HULK.fall * 0.5 && over < HULK.fall);
   check('then time runs at full speed again, within three and a half seconds', cam.pace === 1 && length < 3.5);
 }
@@ -62,7 +62,7 @@ const coming = (options = {}, enemy = elite, visible = seen) => { const cam = cr
   const cam = coming(); let held = true; const near = cam.zoom;
   check('it starts before the last hit, as soon as that is on its way', cam.shot?.enemy === elite && cam.shot.coming);
   play(cam, 0.5, () => { cam.watch([], seen, () => elite); held = held && !!cam.shot; });
-  check('time is slow when the hit lands', held && cam.pace < 0.3);
+  check('time is slow when the hit lands', held && cam.pace < 0.55);
   cam.watch([death()], seen, () => null);
   check('the hit itself starts the fall, with its full length', cam.shot.enemy === elite && !cam.shot.coming && cam.shot.t === 0);
   check('the camera comes closer with the hit, and goes on closing in', cam.zoom > near && (() => { const z = cam.zoom; play(cam, 1); return cam.zoom > z; })());
