@@ -2,8 +2,10 @@
 // Contract: sim/ never touches DOM or Canvas; render/ and ui/ only read state and state.events.
 import { createState, PHASES, releaseHeldInput } from './state.js';
 import { FIXED_DT, MAX_DT, advance } from './loop.js';
+import { comingKill } from './sim/foresight.js';
 import { buildStreet } from './sim/buildings.js';
 import { FIRST_CORE } from './data/cores.js';
+import { KILL_CAM } from './data/tuning.js';
 import { mountWeapon } from './sim/arsenal.js';
 import { changeFrame, spawnMech } from './sim/mech.js';
 import { spawnInitial } from './sim/enemies.js';
@@ -19,6 +21,7 @@ import { BLAST_POOLS } from './render/lights.js';
 import { handleAudioEvent } from './render/audio.js';
 import { aimPoint, createInput } from './ui/input.js';
 import { createGarage } from './ui/garageUI.js';
+import { createCinema } from './ui/cinema.js';
 import { createHud } from './ui/hud.js';
 import { createCorePick } from './ui/corePick.js';
 import { createOptions } from './ui/options.js';
@@ -41,7 +44,7 @@ function setup(training = false) {
 setup();
 
 const pick = createCorePick((core, training) => { loadout = { core }; setup(training); bench.refresh(); });
-const hud = createHud(), bench = createWorkshopUi(renderer, () => state, {
+const cinema = createCinema(), hud = createHud(), bench = createWorkshopUi(renderer, () => state, {
   changeCore: () => pick.show(loadout.core), // another Core is another run
   mount: id => { loadout = { ...loadout, leftArm: id }; mountWeapon(state.mech, id); },
 });
@@ -83,10 +86,10 @@ function frame(now) {
     acc = advance(state, acc + dt, killCam.pace);
   }
   for (const ev of state.events) { handleAudioEvent(ev); if (ev.type === 'DOCKED') garage.show(); }
-  killCam.watch(state.events, onScreen);
+  killCam.watch(state.events, onScreen, () => comingKill(state, KILL_CAM.lead));
   if (!options.open && !frozen) killCam.step(dt);
   renderer.render(state, state.events, frozen || options.open ? 0 : dt, acc / FIXED_DT, killCam);
   state.events.length = 0;
-  hud(state); training();
+  hud(state); training(); cinema(killCam);
 }
 requestAnimationFrame(frame);

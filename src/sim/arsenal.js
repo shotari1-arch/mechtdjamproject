@@ -36,11 +36,11 @@ export function readiness(mech, key) {
 }
 
 // Where a shot of the right arm starts, in street pixels. from: see data/parts.js.
-function origin(state, mech, from) {
+export function origin(state, mech, from) {
   const { chest } = mech.body.pose, H = mech.body.H, side = mech.facing, tip = from === 'hand' ? muzzle(mech.body, 1) : { x: chest.x + side * (from === 'core' ? 0.04 : -0.08) * H, y: chest.y - (from === 'shoulder' ? 0.16 : from === 'back' ? 0.06 : 0) * H };
   return { x: toStreetX(tip.x), y: toStreetY(state, tip.y) };
 }
-const aimFrom = (state, { x, y }) => Math.atan2(state.input.mouseWorldY - y, state.input.mouseWorldX - x);
+export const aimFrom = (state, { x, y }) => Math.atan2(state.input.mouseWorldY - y, state.input.mouseWorldX - x);
 
 // One shot of the right arm. angle: off the aim, lob: the speed of a shell on its arc instead of a straight shot.
 function launch(state, mech, slot, { from, round }, angle, index, lob = null) {

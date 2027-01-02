@@ -33,9 +33,9 @@ check('it can be switched off', !start({ killCam: 'off' }).shot && !start({ kill
 {
   const cam = start(); let low = 1, blast = null, world = 0, over = null, length = 0;
   play(cam, 6, t => { world += DT * cam.pace; low = Math.min(low, cam.pace); if (blast === null && world >= ELITE_FALL.blast) blast = !!cam.shot; if (over === null && !cam.shot) over = world; if (cam.pace < 1) length = t; });
-  check('time slows down while it falls', low === 0.5);
+  check('time slows down while it falls', low === 0.25);
   check('the camera stays until it has blown up', blast === true && over > ELITE_FALL.blast);
-  check('then time runs at full speed again, within three seconds', cam.pace === 1 && length < 3);
+  check('then time runs at full speed again, within five seconds', cam.pace === 1 && length < 5);
 }
 {
   const cam = start({ slow: 'off' }); let low = 1;
@@ -54,6 +54,37 @@ for (const [name, more] of [['a dash', { type: 'DASH' }], ['a hit on the mech', 
 {
   const cam = start(); play(cam, 0.3); cam.reset();
   check('a new run starts without it', !cam.shot && cam.pace === 1);
+}
+
+// --- Before the last hit ---
+const coming = (options = {}, enemy = elite, visible = seen) => { const cam = createKillCam({ ...DEFAULTS, ...options }); cam.watch([], visible, () => enemy); return cam; };
+{
+  const cam = coming(); let held = true; const near = cam.zoom;
+  check('it starts before the last hit, as soon as that is on its way', cam.shot?.enemy === elite && cam.shot.coming);
+  play(cam, 0.5, () => { cam.watch([], seen, () => elite); held = held && !!cam.shot; });
+  check('time is slow when the hit lands', held && cam.pace < 0.3);
+  cam.watch([death()], seen, () => null);
+  check('the hit itself starts the fall, with its full length', cam.shot.enemy === elite && !cam.shot.coming && cam.shot.t === 0);
+  check('the camera comes closer with the hit, and goes on closing in', cam.zoom > near && (() => { const z = cam.zoom; play(cam, 1); return cam.zoom > z; })());
+}
+{
+  const cam = coming(); play(cam, 1, () => cam.watch([], seen, () => null));
+  check('a hit that does not come lets time go on soon', !cam.shot && cam.pace === 1);
+  const again = coming(); for (let i = 0; again.shot && i < 120; i++) { again.step(DT); again.watch([], seen, () => null); } again.watch([], seen, () => elite);
+  check('and the next one is not tried at once', !again.shot);
+  let tried = false; play(again, 3, () => { again.watch([], seen, () => elite); tried = tried || !!again.shot; });
+  check('but after a while', tried);
+  const late = coming(); let over = false; play(late, 5, () => { late.watch([], seen, () => elite); over = over || !late.shot; });
+  check('nobody waits forever for it', over);
+}
+check('nothing starts early for fodder, out of the picture or when switched off', !coming({}, { ...elite, kind: 'fodder' }).shot && !coming({}, elite, () => false).shot && !coming({ killCam: 'off' }).shot && !coming({ killCam: 'boss' }).shot);
+for (const type of ['DASH', 'MECH_HIT', 'MECH_DOWN']) {
+  const cam = coming(); play(cam, 0.2); cam.watch([{ type }], seen, () => elite);
+  check(`${type} ends it before the hit as well`, !cam.shot);
+}
+{
+  const cam = coming(), other = { ...elite, x: 700 }; cam.watch([death(other)], seen, () => elite);
+  check('a fall that is sure goes before a hit that may come', cam.shot.enemy === other && !cam.shot.coming);
 }
 
 // --- The simulation in slow motion ---

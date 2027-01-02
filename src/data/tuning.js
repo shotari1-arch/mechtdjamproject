@@ -14,13 +14,20 @@ export const CLASH = {
 // The world stands still for a moment when an elite loses a part or its life [s]; a clash and the blows of a combo have their own.
 export const IMPACT = { part: 0.05, kill: 0.1 };
 
-// The kill cam, by kind of enemy. lasts: [s] of the slowed time, until it has blown up (ELITE_FALL in data/eliteFigures.js),
-// smashed: when it bursts at once. slow: pace of time, zoom: both by the option of that name. enter, leave: how fast time slows down and comes back [1/s].
+// The kill cam, by kind of enemy; times in seconds of the slowed time. lasts: until it has blown up (ELITE_FALL in
+// data/eliteFigures.js), smashed: when it bursts at once. slow: pace of time, zoom: both by the option of that name.
+// enter, leave: how fast time slows down and comes back [1/s].
+// It starts `lead` before the last hit (sim/foresight.js). Once that is no longer on its way the camera waits for `doubt`, and never
+// longer than `patience`; after a miss, or when the player needed the fight back, it starts early again only after `rest`.
+// stand: share of the zoom before the hit, toward: how far it then looks from the enemy toward the mech, at most `wide` [street px];
+// creep: how much closer it comes during the fall.
 export const KILL_CAM = {
   elite: { lasts: 1.0, smashed: 0.45 },
   boss: { lasts: 1.3, smashed: 0.7 },
   slow: { off: 1, 0.25: 0.25, 0.5: 0.5, 0.75: 0.75 },
-  zoom: { off: 0, near: 1.6, close: 2.1 }, enter: 16, leave: 11,
+  zoom: { off: 0, near: 1.6, close: 2.1 }, enter: 26, leave: 9,
+  lead: 0.15, doubt: 0.14, patience: 0.5, rest: 0.3,
+  stand: 0.6, toward: 0.4, wide: 90, creep: 0.18,
 };
 
 // [s] after the mech is destroyed: it has fallen and blows up, the end screen comes.

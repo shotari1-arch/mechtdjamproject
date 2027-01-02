@@ -440,14 +440,21 @@ in a trailer.
 
 ### Kill cam and options
 
-When an elite or a boss that is in the picture is destroyed, time slows down for everybody and the camera closes in on it until
-it has blown up (about 2 s for an elite at half speed, longer for a boss). A dash, a hit on the player's mech or its loss ends
-it at once, so that it never costs a fight. A second elite does not pull the camera away, a boss does. Code:
-`src/render/killCam.js`, numbers: `KILL_CAM` in `src/data/tuning.js`. Slow motion makes the simulation steps shorter, not
-fewer: everything keeps moving in every frame.
+When an elite or a boss that is in the picture is about to be destroyed, time slows down for everybody: about 0.15 s of game time
+before the last hit, so that the hit itself can be seen. The camera first takes in both machines, closes in on the enemy when it is
+hit and keeps creeping closer until it has blown up. Black bars slide in and the panels fade out meanwhile. At a quarter of the
+speed this takes about 4.5 s for an elite, longer for a boss. A dash, a hit on the player's mech or its loss ends it at once, so that it never
+costs a fight. A second elite does not pull the camera away, a boss does.
+
+The last hit is foreseen by `src/sim/foresight.js`: shots in flight and those a held trigger is about to fire, the blow that has
+begun, the beam, fire, towers and the crash after a clash, followed for a moment on copies. It is an estimate: when the hit
+misses, time goes on at once, and a death that nobody saw coming starts the kill cam the moment it happens. Code:
+`src/render/killCam.js`, `src/ui/cinema.js`, numbers: `KILL_CAM` in `src/data/tuning.js`. Slow motion makes the simulation steps
+shorter, not fewer: everything keeps moving in every frame.
 
 The options (`src/data/options.js`, `src/ui/options.js`) set the kill cam (off, bosses only, elites and bosses), its slow motion
-(off, or time at 0.25, 0.5 or 0.75 of its speed; 0.5 by default) and its zoom (off, near, close). They are kept in the browser.
+(off, or time at 0.25, 0.5 or 0.75 of its speed; 0.25 by default) and its zoom (off, near, close; off also leaves out the bars).
+They are kept in the browser.
 
 ## 10. Waves and acts
 

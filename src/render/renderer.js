@@ -1,6 +1,7 @@
 // render/renderer.js - composes the frame in a small pixel buffer that CSS scales up by a whole number.
 // Only reads state and its events. Order: sky, world layer times the light map, dust behind, figures, effects, bloom, overlay.
 import { DEFAULT_PAINTS, PAINTS } from '../data/paints.js';
+import { KILL_CAM } from '../data/tuning.js';
 import { groundAt } from '../sim/body/ground.js';
 import { viewPose } from '../sim/body/body.js';
 import { createCamera, defaultZoom, resizeCamera, restMargin, screenToWorld, updateCamera, worldToScreen, ZOOMS } from './camera.js';
@@ -167,9 +168,15 @@ export function createRenderer(canvas) {
     drawArrow(g, cam, state); drawGoal(g, cam, state); drawMark(g, cam, state, fx.time); drawCrosshair(g, cam, state, fx.time);
   }
 
-  // What the kill cam looks at: the trunk of the falling machine, and in the end the place where it has blown up.
-  function shotOf({ shot, zoom }) {
+  // What the kill cam looks at: first the enemy and a little of the mech in front of it, then the trunk of the falling machine, and
+  // in the end the place where it has blown up.
+  function shotOf({ shot, zoom }, { mech }) {
     if (!shot || !zoom) return null;
+    if (shot.coming) {
+      const { enemy: e } = shot, off = (mech.x - e.x) * KILL_CAM.toward;
+      shot.x = e.x; shot.y = e.y - e.h / 2;
+      return { x: e.x + Math.max(-KILL_CAM.wide, Math.min(KILL_CAM.wide, off)), y: shot.y, zoom };
+    }
     const at = fallOf(fx, shot.enemy);
     if (at) { shot.x = streetX(at.x); shot.y = streetY(at.y); }
     return { x: shot.x, y: shot.y, zoom };
@@ -179,7 +186,7 @@ export function createRenderer(canvas) {
   function render(state, events, dt, alpha, killCam) {
     if (workshop.open) { magnify(null); workshop.draw(g, cam, state, dt); return; }
     updateEffects(fx, state, events, dt, killCam.pace); breakLamps(lamps, fx.burstLamps.splice(0));
-    updateCamera(cam, state, events, fx.shake.offset, dt, shotOf(killCam));
+    updateCamera(cam, state, events, fx.shake.offset, dt, shotOf(killCam, state));
     drawWorld(state, alpha);
     magnify(cam);
   }

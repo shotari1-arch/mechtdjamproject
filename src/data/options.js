@@ -5,4 +5,4 @@ export const OPTIONS = [
   { id: 'slow', title: 'Slow motion', text: 'The speed of time while the kill cam runs. The lower, the longer it takes.', choices: [['off', 'Off'], ['0.25', '0.25'], ['0.5', '0.5'], ['0.75', '0.75']] },
   { id: 'zoom', title: 'Zoom', text: 'The camera leaves your mech and closes in on the enemy.', choices: [['off', 'Off'], ['near', 'Near'], ['close', 'Close']] },
 ];
-export const DEFAULTS = { killCam: 'all', slow: '0.5', zoom: 'near' };
+export const DEFAULTS = { killCam: 'all', slow: '0.25', zoom: 'near' };

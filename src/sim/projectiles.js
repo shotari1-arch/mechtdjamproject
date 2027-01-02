@@ -48,7 +48,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // Guided ones leave slowly, speed up, and after guideAfter turn toward their target - the harder, the closer it is,
 // so that they do not circle a target next to the mech.
-function guide(p, type, dt) {
+export function guide(p, type, dt) {
   const G = type.guided, t = p.target, speed = Math.hypot(p.vx, p.vy);
   let angle = Math.atan2(p.vy, p.vx);
   if (t && p.t > G.after) {
@@ -62,7 +62,7 @@ function guide(p, type, dt) {
   p.vx = Math.cos(angle) * v; p.vy = Math.sin(angle) * v;
 }
 
-function enemyAt(state, x, y, r, met) {
+export function enemyAt(state, x, y, r, met) {
   for (const e of state.enemies) {
     if (e.hp > 0 && !(met && met.has(e)) && Math.abs(x - e.x) < e.w / 2 + r && y < e.y + r && y > e.y - e.h - r) return e;
   }
