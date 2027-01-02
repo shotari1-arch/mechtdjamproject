@@ -9,7 +9,8 @@ import { placeElite } from './eliteFigure.js';
 import { ICE } from './fx/impacts.js';
 import { buildRamps } from './pixel/materials.js';
 import { FigureBuffer } from './pixel/figureBuffer.js';
-import { clamp, css, lerp } from './pixel/palette.js';
+import { RAMPS, SCALE, clamp, css, lerp } from './pixel/palette.js';
+import { drawStabilizer, stabilizers } from './pixel/stabilizer.js';
 import { drawShield } from './pixel/shields.js';
 import { drawShadow } from './pixel/sprites.js';
 import { line } from './pixel/draw.js';
@@ -28,7 +29,10 @@ function paint(figure, e, t, { flash, lights, lost }) {
   buffer.clear(); buffer.ox = Math.round(pxX(e.x)) - SIZE / 2; buffer.oy = Math.round(pxY(e.y)) - Math.round(SIZE * 0.72);
   const placed = placeElite(figure, e, lost), wear = Object.fromEntries(e.parts.map(p => [p.id, wearOf(p)])), down = figure.body.base === 'wreck';
   const charge = e.state === 'telegraph' ? 0.5 + 0.5 * clamp(e.stateT / ENEMIES[e.id].telegraphTime, 0, 1) : 0.6 + 0.2 * Math.sin(t * 5 + e.seed), o = { ramps: rampsOf(e.id), crisp: true, flash, power: down ? 0.2 + 0.2 * Math.sin(t * 24) : charge };
+  const hips = stabilizers(figure.body, figure.motion.at, figure.body.drive.feetY * SCALE), engine = i => { for (const j of hips) if (j.leg === i) drawStabilizer(buffer, j, RAMPS[ENEMIES[e.id].visual.flame] || RAMPS.fire, t, lights, figure.spec.scale); };
+  engine(1); // the far one goes behind the machine
   for (const p of placed) buffer.part(p.q.id, p.x, p.y, p.angle, { ...o, side: p.side, far: p.q.far, wear: wear[p.q.part], damage: figure.damage && figure.damage.maps.get(p.q.key), now: figure.damage && figure.damage.now }, lights);
+  engine(0);
   return placed;
 }
 const cellOf = (figure, p, bare) => buffer.locate(p.q.id, p.x, p.y, p.angle, { side: p.side, damage: !bare && figure.damage && figure.damage.maps.get(p.q.key), now: figure.damage && figure.damage.now });
