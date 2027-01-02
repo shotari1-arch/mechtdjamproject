@@ -385,7 +385,7 @@ How a hit works (data: `parts` in `src/data/enemies.js`, logic: `src/sim/parts.j
 
 ### Elites
 
-The full set of parts of the player's mech, with the same rules: a shield and armor on every part, the same losses, and a
+As tall as the player's mech and with its full set of parts, with the same rules: a shield and armor on every part, the same losses, and a
 Core with its skills (mauler: Duelist, gunner: Gunslinger; its special attack is the active skill, announced like the others). Elites and bosses are the only enemies whose AI reacts to a lost part by
 changing its behavior. They hunt the mech, climb and jump, and can be clashed (section 9). Three archetypes are planned.
 Two are in the game;
@@ -399,6 +399,11 @@ they take turns, at most one of each at a time:
   fires its arm gun and its plasma coil in turn. For 0.8 s a line shows where it aims (red: shell, blue: plasma); for the
   last 0.3 s the line is solid and no longer follows the mech. Each gun is an arm: without it that attack is
   gone, without both it strikes like a mauler. Behind a wall it waits 2 s, then shoots the wall down.
+
+A destroyed elite goes down first and bursts after 1.8 s. Until then it is still in the way (`src/sim/hulks.js`, `HULK` in
+`src/data/tuning.js`): the shots, blades and beams of the player meet it, leave their marks and tear parts off, and enough of them
+make it burst early. Towers and enemies ignore it. One that is smashed by a clash bursts at once. Loose pieces in the air are thrown
+about by blasts and by shots that touch them; that is only for the eye.
 
 ### Wrecks
 
@@ -442,8 +447,8 @@ in a trailer.
 
 When an elite or a boss that is in the picture is about to be destroyed, time slows down for everybody: about 0.15 s of game time
 before the last hit, so that the hit itself can be seen. The camera first takes in both machines, closes in on the enemy when it is
-hit and keeps creeping closer until it has blown up. Black bars slide in and the panels fade out meanwhile. At a quarter of the
-speed this takes about 4.5 s for an elite, longer for a boss. A dash, a hit on the player's mech or its loss ends it at once, so that it never
+hit and keeps creeping closer while it falls; it leaves before the wreck lies. Black bars slide in and the panels fade out meanwhile. At a quarter of the
+speed this takes about 3 s for an elite, longer for a boss. A dash, a hit on the player's mech or its loss ends it at once, so that it never
 costs a fight. A second elite does not pull the camera away, a boss does.
 
 The last hit is foreseen by `src/sim/foresight.js`: shots in flight and those a held trigger is about to fire, the blow that has
