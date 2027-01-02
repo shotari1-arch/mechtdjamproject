@@ -23,11 +23,11 @@ function figureOf(fx, e) {
 
 // ev: PART_HIT. The pieces of a part take the hits in turn.
 export function hitFodder(fx, ev) {
-  const f = figureOf(fx, ev.enemy), placed = placeFodder(ev.enemy, fx.time), all = placed.filter(p => p.q.part === ev.part && !f.damage.missing.has(p.q.key)), part = all[f.hits++ % all.length];
+  const f = figureOf(fx, ev.enemy), placed = placeFodder(ev.enemy, fx.worldTime), all = placed.filter(p => p.q.part === ev.part && !f.damage.missing.has(p.q.key)), part = all[f.hits++ % all.length];
   if (part) f.damage.hit(ev.by, placed, ...f.damage.facing(part, ev.dx, ev.dy, 0.9), ev.dx, ev.dy, { part, whole: true });
 }
 export function breakFodder(fx, { enemy, part, by, dx, dy }) {
-  const { damage } = figureOf(fx, enemy), placed = placeFodder(enemy, fx.time), { mark } = LOSS[part];
+  const { damage } = figureOf(fx, enemy), placed = placeFodder(enemy, fx.worldTime), { mark } = LOSS[part];
   damage.breach(by, placed, LOSS[part], dx, dy);
   for (const p of placed) { // small as they are, a tear may miss: then the piece comes off whole
     const map = damage.maps.get(p.q.key);
@@ -36,7 +36,7 @@ export function breakFodder(fx, { enemy, part, by, dx, dy }) {
 }
 export function killFodder(fx, { enemy, wreck, by, dx, dy }) {
   const f = figureOf(fx, enemy);
-  f.damage.breach(by, placeFodder(enemy, fx.time), LOSS.torso, dx, dy);
+  f.damage.breach(by, placeFodder(enemy, fx.worldTime), LOSS.torso, dx, dy);
   f.wreck = wreck; f.by = by;
 }
 
@@ -69,7 +69,7 @@ export function stepFodder(fx, state, h) {
   for (const [e, f] of fx.fodder) {
     const { damage } = f;
     if (!f.wreck && e.hp <= 0 && e.reachedBase) { rubbleOf(fx, damage.bodies); fx.fodder.delete(e); continue; } // what it lost on the way
-    damage.step(h, damage.stumps.length && !f.wreck ? placeFodder(e, fx.time) : [], floor);
+    damage.step(h, damage.stumps.length && !f.wreck ? placeFodder(e, fx.worldTime) : [], floor);
     if (!f.wreck) continue;
     f.t += h;
     if (f.t < SETTLE && damage.bodies.some(b => b.rest <= AT_REST)) continue;

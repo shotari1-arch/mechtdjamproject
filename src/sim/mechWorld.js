@@ -34,7 +34,7 @@ export function syncMech(state) {
     x: toStreetX(body.x), y: toStreetY(state, body.wreck ? body.pose.pelvis.y + HANDLING.wreckFeet * BODY_HEIGHT : drive.feetY),
     vx: toStreetX(body.moveV + body.pushV), vy: -toStreetX(body.vy),
     w: 2 * WALLS.halfWidth * BODY_HEIGHT * body.kit.parts.torso.bulk * UNIT, h: 0.92 * BODY_HEIGHT * UNIT,
-    facing: body.facing, grounded: !airborne(body), dashing: !!drive.dash, hovering: drive.hover,
+    facing: body.facing, grounded: !airborne(body), dashing: !!drive.dash || (!!state.slow && state.slow.t < body.kit.dashTime), hovering: drive.hover,
     energy: drive.energy, overheated: drive.overheat > 0, mass: body.kit.mass,
   });
 }

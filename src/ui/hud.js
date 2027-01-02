@@ -13,11 +13,12 @@ import { SLOT_KEYS } from '../sim/mechHurt.js';
 const METER = 19; // body units
 const $ = id => document.getElementById(id);
 
-function status(mech, defeat) {
+function status(mech, defeat, slow) {
   const body = mech.body, d = body.drive, high = Math.max(0, Math.round(altitude(body) / METER));
   if (defeat) return 'mech down';
   if (d.overheat > 0) return 'thrusters overheated';
   if (d.dash) return 'dash';
+  if (slow) return 'slow time';
   if (d.landing && d.landing.force > 0.3) return 'hard landing';
   if (!mech.grounded) return `${d.hover ? 'hover' : 'flight'} ${high} m`;
   return d.slide > 0.3 ? 'slide' : Math.abs(body.moveV) > 12 ? 'walking' : 'standing';
@@ -45,7 +46,7 @@ export function createHud() {
     bar('energy', d.energy / ENERGY.max, d.overheat > 0 || !energyMax(mech.body) ? 'bad' : d.energy < 30 ? 'low' : '');
     bar('dash', Math.max(0, 1 - d.dashCd / mech.body.kit.dashCd));
     for (const k of SLOT_KEYS) { const s = mech.slots[k]; bar('shield-' + k, s.shield / s.maxShield); bar('slot-' + k, s.hp / s.maxHp, s.broken ? 'bad' : s.shield <= 0 ? 'low' : ''); }
-    set('status', status(mech, state.defeat), v => { $('status').textContent = v; });
+    set('status', status(mech, state.defeat, !!state.slow), v => { $('status').textContent = v; });
     set('round', armed(mech, state.drones, 'leftArm'), v => { $('round').textContent = v; $('round').dataset.round = mech.slots.leftArm.round; });
     set('second', armed(mech, state.drones, 'rightArm'), v => { $('second').textContent = v; });
     const { gear } = mech, core = CORES[gear.core];

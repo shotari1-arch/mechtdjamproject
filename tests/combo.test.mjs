@@ -93,8 +93,10 @@ for (const id of FIGHTERS) {
   check('jump: with one arm only that one', seen.size === 1 && seen.has(0));
 }
 {
-  const s = ready('duelist'); s.input.fireLPressed = true; run(s, 14); const x = s.mech.x; s.input.dashPressed = true; s.input.right = true; run(s, 12);
-  check('a dash cuts a blow short', s.mech.x - x > 100 && !s.mech.swing.live);
+  const s = ready('duelist'); s.dashStyle = 'boost'; s.input.fireLPressed = true; run(s, 14); const x = s.mech.x; s.input.dashPressed = true; s.input.right = true; run(s, 12);
+  check('a boost cuts a blow short', s.mech.x - x > 100 && !s.mech.swing.live);
+  const q = ready('duelist'); q.input.fireLPressed = true; run(q, 8); q.input.dashPressed = true; run(q, 1);
+  check('slow time does not: the blow goes on while the enemy stands still', q.mech.swing.live && q.pace < 1);
 }
 for (const id of FIGHTERS) { // what you see is what cuts: no blow lands before the picture of the weapon is there
   const s = ready(id), fx = createEffects(s, () => 2), play = () => updateEffects(fx, s, run(s, 1), DT), far = [0, 1, 2].map(() => [0, 0]); play(); s.input.fireL = true;

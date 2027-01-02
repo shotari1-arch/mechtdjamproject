@@ -114,11 +114,11 @@ function stepShove(state, e, dt) {
   if (Math.abs(e.shove) < 20) e.shove = 0;
 }
 
-export function updateCores(state, dt) {
+export function updateCores(state, dt, slow = dt) {
   const { mech, events } = state, elites = state.enemies.filter(e => e.gear);
   if (mech && !state.defeat) { if (state.input.skillPressed) useSkill(state, mech); run(state, mech, dt); }
-  for (const e of elites) run(state, e, dt);
-  for (const e of state.enemies) if (e.shove) stepShove(state, e, dt);
+  for (const e of elites) run(state, e, slow);
+  for (const e of state.enemies) if (e.shove) stepShove(state, e, slow);
   for (let i = events.lastIndexOf(state.heard) + 1; i < events.length; i++) for (const fact of factsOf(state, events[i])) respond(state, fact); // answers can cause more events
   state.heard = events.at(-1) || null;
 }

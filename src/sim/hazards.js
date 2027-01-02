@@ -9,8 +9,9 @@ export function addHazard(state, who, x, y, spec) {
   if (state.hazards.length > HAZARD.limit) state.hazards.shift();
 }
 
-export function updateHazards(state, dt) {
+export function updateHazards(state, own, slow = own) {
   for (const h of state.hazards) {
+    const dt = h.who === state.mech ? own : slow;
     h.t += dt; h.bite -= dt;
     if (h.bite > 0) continue;
     h.bite = HAZARD.interval;

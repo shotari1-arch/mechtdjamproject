@@ -104,7 +104,11 @@ export function handleAudioEvent(ev) {
       noise(0.08 + 0.2 * ev.force, 'lowpass', 300, 80, 0.09 + 0.12 * ev.force);
       if (ev.force > LANDING.roofForce) tone(72, 38, 0.25, 'sine', 0.2 * Math.min(1, ev.force * 2));
       break;
-    case 'DASH': noise(0.18, 'bandpass', 500, 1900, 0.1); break;
+    case 'DASH':
+      noise(0.18, 'bandpass', 500, 1900, 0.1);
+      if (ev.slow) { tone(520, 62, 0.5, 'sine', 0.16); tone(780, 96, 0.42, 'triangle', 0.05); noise(0.5, 'lowpass', 1600, 120, 0.1); } // the world winds down
+      break;
+    case 'SLOW_END': tone(70, 380, 0.32, 'sine', 0.1); noise(0.3, 'lowpass', 160, 1500, 0.07); break; // and up again
     case 'TELEGRAPH': tone(310, 950, ev.dur || 0.45, 'sine', 0.05); break;
     case 'ELITE_ATTACK': noise(0.12, 'bandpass', 950, 300, 0.08); break;
     case 'CLASH':

@@ -8,7 +8,7 @@ import { choosePrey } from '../src/sim/mechHurt.js';
 import { SLOT_KEYS } from '../src/sim/mechHurt.js';
 import { spawnFodder } from '../src/sim/enemies.js';
 import { spawnProjectile } from '../src/sim/projectiles.js';
-import { block, breakSlot, check, count, placeMech, run, sandbox, solidCells } from './helpers.mjs';
+import { block, breakSlot, check, count, placeMech, run, sandbox, seedRandom, solidCells } from './helpers.mjs';
 
 const G = ENEMIES.gunner, sturdy = s => { for (const k in s.mech.slots) s.mech.slots[k].shield = s.mech.slots[k].maxShield = 1e6; };
 function duel(distance = 320, layout = [], lost = []) {
@@ -78,9 +78,27 @@ const harm = s => Object.values(s.mech.slots).reduce((n, q) => n + q.maxShield -
   check('without both it walks up and strikes', none === '' && hits.length > 0 && hits.every(e => e.by === 'crush'));
 }
 {
-  const { s, e } = duel(120);
+  const { s, e } = duel(120); s.dashStyle = 'boost';
   run(s, 400, () => { if (e.state === 'telegraph' && !s.input.dashPressed && e.stateT > 0.1) s.input.dashPressed = true; });
-  check('a dash into its telegraph clashes it', e.parts.filter(p => p.broken).length >= 1);
+  check('a boost into its telegraph clashes it', e.parts.filter(p => p.broken).length >= 1);
+}
+{ // slow time does not carry the mech that far; what it gives is the time to jump over a shot that is already in the air
+  const hits = dashes => {
+    let shots = 0, n = 0;
+    for (let seed = 1; seed <= 12; seed++) { // one fight says little: where the gun aims is drawn by lot
+      const back = seedRandom(seed), { s } = duel(320); let left = 0;
+      for (let i = 0; i < 900; i++) {
+        s.hitStop = 0; s.input.up = --left > 0;
+        const got = run(s, 1); n += count(got, 'MECH_HIT');
+        if (count(got, 'SHOT')) { shots++; left = 24; s.input.dashPressed = dashes; }
+      }
+      back();
+    }
+    return { n, shots };
+  };
+  const jump = hits(false), slow = hits(true);
+  if (process.env.SHOW) console.log('hits of its shots: jump', jump, 'with slow time', slow);
+  check('slow time lets the mech jump over shots that would have hit', jump.n >= 8 && slow.n / slow.shots < jump.n / jump.shots * 0.4);
 }
 
 // --- What flies at the mech ---

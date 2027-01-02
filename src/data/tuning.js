@@ -11,6 +11,11 @@ export const CLASH = {
   roofImpactVy: 320,       // slowest landing on a roof that counts as an impact
 };
 
+// What a dash does; its cost, its cooldown and the clash it can answer are the same for both (data/kits.js, CLASH).
+//   'time'   the mech keeps its speed and everything that is not its own slows down to `pace`: eased in over rampIn, held, eased out [s]
+//   'boost'  a burst of speed in the direction of movement
+export const DASH = { style: 'time', pace: 0.25, rampIn: 0.07, hold: 0.38, rampOut: 0.35 };
+
 // The world stands still for a moment when an elite loses a part or its life [s]; a clash and the blows of a combo have their own.
 export const IMPACT = { part: 0.05, kill: 0.1 };
 

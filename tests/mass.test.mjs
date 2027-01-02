@@ -10,7 +10,7 @@ const NAMES = ['light', 'medium', 'heavy'];
 const ordered = ([a, b, c]) => a > b && b > c;
 function top(preset, press) {
   const s = sandbox([], preset);
-  Object.assign(s.input, press);
+  Object.assign(s.input, press); s.dashStyle = 'boost';
   let v = 0;
   run(s, 90, () => { v = Math.max(v, s.mech.vx); });
   return v;
@@ -18,8 +18,8 @@ function top(preset, press) {
 
 check('the medium build weighs 67 t', sandbox().mech.mass === 67);
 check('lighter builds walk faster', ordered(NAMES.map(n => top(n, { right: true }))));
-check('lighter builds dash faster', ordered(NAMES.map(n => top(n, { dashPressed: true }))));
-check('no dash is fast enough to skip a cell in one step', top('light', { dashPressed: true }) / 60 < 28);
+check('lighter builds get a faster boost', ordered(NAMES.map(n => top(n, { dashPressed: true }))));
+check('no boost is fast enough to skip a cell in one step', top('light', { dashPressed: true }) / 60 < 28);
 {
   const cooldowns = NAMES.map(n => sandbox([], n).mech.body.kit.dashCd);
   check('heavier builds wait longer between dashes', ordered(cooldowns.reverse()));

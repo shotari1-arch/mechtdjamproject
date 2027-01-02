@@ -3,6 +3,7 @@ import { updateCores } from './sim/cores.js';
 import { updateMech } from './sim/mech.js';
 import { updateEnemies } from './sim/enemies.js';
 import { updateCombat } from './sim/combat.js';
+import { stepSlowTime } from './sim/slowTime.js';
 import { updateBuildings } from './sim/buildings.js';
 
 export const FIXED_DT = 1 / 60;
@@ -11,10 +12,12 @@ export const MAX_DT = 0.05;
 export function stepSim(state, dt) {
   state.time += dt;
   updateMech(state, dt);
-  updateEnemies(state, dt);
-  updateCombat(state, dt);
-  updateBuildings(state, dt);
-  updateCores(state, dt); // last: it answers the events of this step
+  stepSlowTime(state, dt);
+  const slow = dt * state.pace; // the time of everything that is not the mech's own
+  updateEnemies(state, slow);
+  updateCombat(state, dt, slow);
+  updateBuildings(state, slow);
+  updateCores(state, dt, slow); // last: it answers the events of this step
   // Edge-triggered inputs are consumed by the first step that sees them.
   for (const k of ['dashPressed', 'hoverPressed', 'skillPressed', 'ammoPressed', 'fireLPressed', 'fireRPressed']) state.input[k] = false;
 }

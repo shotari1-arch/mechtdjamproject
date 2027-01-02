@@ -1,5 +1,7 @@
 // state.js - game state factory and phase enum.
 // All sim/ logic operates on this object; render/ and ui/ only read it.
+import { DASH } from './data/tuning.js';
+
 export const PHASES = Object.freeze({
   TITLE: 'TITLE',
   INTEL: 'INTEL',
@@ -39,6 +41,7 @@ export function createState(previousInput = null) {
     events: [], // events for render/audio, e.g. { type: 'CLASH', x, y }, { type: 'COLLAPSE', cellsCount }
     hitStop: 0,
     defeat: false, downFor: 0, // [s] since then
+    pace: 1, slow: null, dashStyle: DASH.style, // how fast the world around the mech runs, see sim/slowTime.js
     kills: 0,
     input,
     mech: null,        // created by sim/mech.js spawnMech()

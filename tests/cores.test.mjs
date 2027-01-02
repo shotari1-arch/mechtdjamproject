@@ -176,7 +176,7 @@ for (const core in AUTO) {
 }
 // --- Jump ---
 {
-  const s = arena('jump', { d: 70 }); sturdy(s); s.input.dashPressed = true;
+  const s = arena('jump', { d: 70 }); sturdy(s); s.input.dashPressed = s.input.right = true;
   const hurt = lossOf(s, () => hold(s, 30));
   check('jump: a dash leaves a wake that hurts', hurt > 0);
   const q = arena('jump'); spawnElite(q, q.mech.x + 60); sturdy(q); q.input.up = true; hold(q, 30); q.input.up = false; const y = q.mech.y; let got = 0;

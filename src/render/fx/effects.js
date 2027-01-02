@@ -19,9 +19,10 @@ import { Particles } from './particles.js';
 import { SKILL_EVENTS, stepSkills } from './skills.js';
 import { stepPieces } from './pieces.js';
 import { Rubble } from './rubble.js';
+import { startSlow, stepEchoes } from './echoes.js';
 import { Shake } from './shake.js';
 
-const STEP = 1 / 60, WIND = 14, FLASH_TIME = 0.22, GHOST_TIME = 0.22, HIT_FLASH = 0.06, MAX_GIBS = 70;
+const STEP = 1 / 60, WIND = 14, FLASH_TIME = 0.22, HIT_FLASH = 0.06, MAX_GIBS = 70;
 const STREAMS = new Set(['incendiary', 'laser']); // they hit many times a second: a white flash for each would hide what they do
 
 // tileKind(col, row): what the cell was made of, for the look of its shards. picture(enemy, part): its last picture,
@@ -30,8 +31,9 @@ const STREAMS = new Set(['incendiary', 'laser']); // they hit many times a secon
 export function createEffects(state, tileKind, picture = null, bake = null) {
   const world = createMechWorld(state), rubble = new Rubble(WORLD_UNITS, world.solid);
   const fx = {
-    time: 0, rest: 0, world, rubble, tileKind, picture, bake, clouds: new Clouds(), particles: new Particles(), shake: new Shake(),
-    flashes: [], cuts: [], fires: [], burstLamps: [], ghosts: [], gibs: [], enemyFlash: new WeakMap(), enemyPush: new WeakMap(), // enemy -> [px] how far a hit has thrown its picture
+    time: 0, worldTime: 0, rest: 0, // worldTime: of all that a dash slows down, see sim/slowTime.js
+    world, rubble, tileKind, picture, bake, clouds: new Clouds(), particles: new Particles(), shake: new Shake(),
+    flashes: [], cuts: [], fires: [], burstLamps: [], echoes: [], gibs: [], enemyFlash: new WeakMap(), enemyPush: new WeakMap(), // enemy -> [px] how far a hit has thrown its picture
     enemyShields: new WeakMap(), // elite -> { part: see drawShield in pixel/shields.js }
     elites: new Map(), falls: [], // see eliteDamage.js
     fodder: new Map(), wreckPieces: new Map(), // see fodderDamage.js
@@ -126,6 +128,7 @@ const HANDLERS = {
   },
   DASH(fx, e, x, y) {
     const r = fx.clouds.rng;
+    if (e.slow) { startSlow(fx, x, y); return; }
     for (let i = 0; i < 9; i++) fx.clouds.add(SMOKE, x - e.dir * 30, y + (r() - 0.5) * 50, -e.dir * (180 + r() * 260), (r() - 0.5) * 60, 9, 60, 0.5, 0.34);
   },
   FOOTSTEP(fx, e) { fx.shake.add(0.018 * e.weight); },
@@ -220,8 +223,9 @@ function trail(fx, state) {
 }
 
 function step(fx, state, h) {
-  fx.time += h;
-  fx.clouds.step(h, WIND); fx.particles.step(h); fx.shake.step(h); fx.rubble.update(h);
+  const slow = h * state.pace;
+  fx.time += h; fx.worldTime += slow;
+  fx.clouds.step(slow, WIND); fx.particles.step(slow); fx.shake.step(h); fx.rubble.update(slow);
   trail(fx, state);
   stepSkills(fx, state, h); stepBeamLook(fx, state);
   for (const p of state.projectiles) {
@@ -233,23 +237,22 @@ function step(fx, state, h) {
   for (const b of fx.flashes) b.t += h;
   fx.flashes = fx.flashes.filter(b => b.t < FLASH_TIME);
   for (const o of fx.fires) { // a fire sinks with whatever it burns on
-    o.t += h; o.check -= h;
+    o.t += slow; o.check -= h;
     if (o.check <= 0) { o.check = 0.15; o.y = fx.floorAt(o.x, o.y); }
     o.k = Math.min(1, o.t * 4, (o.life - o.t) / 2) * o.size;
   }
   fx.fires = fx.fires.filter(o => o.t < o.life);
-  for (const d of fx.ghosts) d.t += h;
-  while (fx.ghosts.length && fx.ghosts[0].t >= GHOST_TIME) fx.ghosts.shift();
+  stepEchoes(fx, state, h);
   stepFigure(fx, state, h);
-  stepFodder(fx, state, h);
-  stepElites(fx, state, h, (ev, at) => comeApart(fx, ev, ...(at || [unitX(ev.x), unitY(ev.y)])));
-  stepPieces(fx.gibs, h, (x, y) => fx.floorAt(x / SCALE, y / SCALE) * SCALE);
-  fx.gibs = ageGibs(fx.gibs, h);
+  stepFodder(fx, state, slow);
+  stepElites(fx, state, slow, (ev, at) => comeApart(fx, ev, ...(at || [unitX(ev.x), unitY(ev.y)])));
+  stepPieces(fx.gibs, slow, (x, y) => fx.floorAt(x / SCALE, y / SCALE) * SCALE);
+  fx.gibs = ageGibs(fx.gibs, slow);
   for (const e of state.enemies) {
     fx.enemyFlash.set(e, Math.max(0, (fx.enemyFlash.get(e) || 0) - h));
     fx.enemyPush.set(e, (fx.enemyPush.get(e) || 0) * 0.8);
     const shields = fx.enemyShields.get(e), r = fx.clouds.rng;
-    for (const k in shields) { const s = shields[k]; s.t += h; s.x = (unitX(e.x) + s.ox) * SCALE; s.y = (unitY(e.y) + s.oy) * SCALE; if (s.t > (s.left > 0 ? SHIELD.time : SHIELD.burst)) delete shields[k]; }
+    for (const k in shields) { const s = shields[k]; s.t += slow; s.x = (unitX(e.x) + s.ox) * SCALE; s.y = (unitY(e.y) + s.oy) * SCALE; if (s.t > (s.left > 0 ? SHIELD.time : SHIELD.burst)) delete shields[k]; }
     if (e.burn && r() < 0.5) fx.clouds.add(isCold(e.burn.by) ? PLASMA : FIRE, unitX(e.x + (r() - 0.5) * e.w), unitY(e.y - r() * e.h), 0, -50 - r() * 50, 3 + r() * 3, -3, 0.35, 0.9);
   }
 }

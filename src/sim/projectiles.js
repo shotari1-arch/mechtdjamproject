@@ -123,10 +123,11 @@ function fly(state, p, dt) {
   }
 }
 
-export function updateProjectiles(state, dt) {
+// slow: the time of the hostile ones.
+export function updateProjectiles(state, own, slow = own) {
   for (const p of state.projectiles) {
     if (!p.active) continue;
-    const type = PROJECTILES[p.kind];
+    const type = PROJECTILES[p.kind], dt = p.hostile ? slow : own;
     p.t += dt;
     if (p.t > p.life) {
       explode(state, p, null);

@@ -1,4 +1,4 @@
-// tests/dash.test.mjs - dash direction, its energy gamble and the walls it breaks.
+// tests/dash.test.mjs - dash direction, its energy gamble and the walls the style 'boost' breaks. Slow time: slow-time.test.mjs.
 import { ENERGY } from '../src/data/kits.js';
 import { CELL, isSolid } from '../src/sim/buildings.js';
 import { block, check, count, placeMech, run, sandbox } from './helpers.mjs';
@@ -34,7 +34,7 @@ check('a dash costs 24 energy', dashWith(100).s.mech.energy === 76);
   run(s, 60);
   check('a walking mech is stopped by a wall', isSolid(s.grid, 18, 2) && s.mech.x < 18 * CELL);
   placeMech(s, 400);
-  s.input.dashPressed = true;
+  s.dashStyle = 'boost'; s.input.dashPressed = true;
   const events = run(s, 40);
-  check('a dashing mech breaks through it', count(events, 'RAM') > 0 && s.mech.x > 19 * CELL);
+  check('a boosted mech breaks through it', count(events, 'RAM') > 0 && s.mech.x > 19 * CELL);
 }
