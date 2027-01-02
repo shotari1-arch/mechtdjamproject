@@ -441,13 +441,13 @@ in a trailer.
 ### Kill cam and options
 
 When an elite or a boss that is in the picture is destroyed, time slows down for everybody and the camera closes in on it until
-it has blown up (about 2.5 s for an elite, longer and slower for a boss). A dash, a hit on the player's mech or its loss ends
+it has blown up (about 2 s for an elite at half speed, longer for a boss). A dash, a hit on the player's mech or its loss ends
 it at once, so that it never costs a fight. A second elite does not pull the camera away, a boss does. Code:
 `src/render/killCam.js`, numbers: `KILL_CAM` in `src/data/tuning.js`. Slow motion makes the simulation steps shorter, not
 fewer: everything keeps moving in every frame.
 
 The options (`src/data/options.js`, `src/ui/options.js`) set the kill cam (off, bosses only, elites and bosses), its slow motion
-(on, off) and its zoom (off, near, close). They are kept in the browser.
+(off, or time at 0.25, 0.5 or 0.75 of its speed; 0.5 by default) and its zoom (off, near, close). They are kept in the browser.
 
 ## 10. Waves and acts
 

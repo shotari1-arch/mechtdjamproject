@@ -26,7 +26,7 @@ export function createKillCam(options) {
     step(dt) {
       const { shot } = cam, rule = shot && KILL_CAM[shot.kind];
       if (shot && (shot.t += dt * cam.pace) >= (shot.enemy.doomed ? rule.smashed : rule.lasts)) cam.shot = null;
-      const goal = cam.shot && options.slow === 'on' ? rule.slow : 1;
+      const goal = cam.shot ? KILL_CAM.slow[options.slow] : 1;
       cam.pace += (goal - cam.pace) * (1 - Math.exp(-(goal < cam.pace ? KILL_CAM.enter : KILL_CAM.leave) * dt));
       if (Math.abs(goal - cam.pace) < 0.01) cam.pace = goal;
     },

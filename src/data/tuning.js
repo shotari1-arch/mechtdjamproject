@@ -14,11 +14,12 @@ export const CLASH = {
 // The world stands still for a moment when an elite loses a part or its life [s]; a clash and the blows of a combo have their own.
 export const IMPACT = { part: 0.05, kill: 0.1 };
 
-// The kill cam, by kind of enemy. slow: pace of time, lasts: [s] of that time, until it has blown up (ELITE_FALL in data/eliteFigures.js),
-// smashed: when it bursts at once. zoom: by the option of that name. enter, leave: how fast time slows down and comes back [1/s].
+// The kill cam, by kind of enemy. lasts: [s] of the slowed time, until it has blown up (ELITE_FALL in data/eliteFigures.js),
+// smashed: when it bursts at once. slow: pace of time, zoom: both by the option of that name. enter, leave: how fast time slows down and comes back [1/s].
 export const KILL_CAM = {
-  elite: { slow: 0.4, lasts: 1.0, smashed: 0.45 },
-  boss: { slow: 0.25, lasts: 1.3, smashed: 0.7 },
+  elite: { lasts: 1.0, smashed: 0.45 },
+  boss: { lasts: 1.3, smashed: 0.7 },
+  slow: { off: 1, 0.25: 0.25, 0.5: 0.5, 0.75: 0.75 },
   zoom: { off: 0, near: 1.6, close: 2.1 }, enter: 16, leave: 11,
 };
 
