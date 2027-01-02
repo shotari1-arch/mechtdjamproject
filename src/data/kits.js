@@ -11,7 +11,7 @@ export const REFERENCE_MASS = 67; // a build's mass ratio m = mass / REFERENCE_M
 // One set per machine, measured from its picture (data/rigs.js). knee: -1 bends backwards. flex: knee bend at rest [deg].
 // jump, walk: multipliers. pace: length of a step in time. spread: of the feet at rest. bulk: width of the limbs.
 export const LEGS = {
-  duelist: { name: 'Duelist', mass: 17, knee: 1, flex: 20, jump: 1.3, walk: 1.62, pace: 1.28, spread: 0, bulk: 1.77, bones: { thigh: .272, shin: .383, ankle: .020, foot: .030, heel: .020, toes: .020, hipHalf: .030 } },
+  duelist: { name: 'Duelist', mass: 17, knee: 1, flex: 20, jump: 1.3, walk: 1.62, pace: 1.16, spread: 0, bulk: 1.77, bones: { thigh: .272, shin: .383, ankle: .020, foot: .030, heel: .020, toes: .020, hipHalf: .030 } },
   gunslinger: { name: 'Gunslinger', mass: 21, knee: 1, flex: 20, jump: 0.95, walk: 0.88, pace: 1.0, spread: 0, bulk: 1.55, bones: { thigh: .229, shin: .258, ankle: .076, foot: .070, heel: .050, toes: .040, hipHalf: .030 } },
   turbine: { name: 'Turbine', mass: 31, knee: 1, flex: 20, jump: 0.75, walk: 0.93, pace: 0.96, spread: 0, bulk: 1.63, bones: { thigh: .231, shin: .263, ankle: .087, foot: .070, heel: .050, toes: .040, hipHalf: .030 } },
   incendiary: { name: 'Incendiary', mass: 25, knee: 1, flex: 20, jump: 0.9, walk: 1.02, pace: 1.02, spread: 0, bulk: 1.66, bones: { thigh: .247, shin: .233, ankle: .074, foot: .070, heel: .050, toes: .040, hipHalf: .030 } },

@@ -8,7 +8,7 @@ import { createEffects, updateEffects } from '../src/render/fx/effects.js';
 import { partList, placeParts } from '../src/render/pixel/mechFigure.js';
 import { IMAGES, loadPartImages, partCell } from '../src/render/pixel/partImages.js';
 import { SCALE } from '../src/render/pixel/palette.js';
-import { createMotion, stepMotion } from '../src/render/pixel/rigPose.js';
+import { createMotion, poseRig, stepMotion } from '../src/render/pixel/rigPose.js';
 import { createBody, stepBody } from '../src/sim/body/body.js';
 import { DT, breakSlot, check, sandbox } from './helpers.mjs';
 
@@ -78,4 +78,13 @@ for (const [id, { joints: J, parts }] of Object.entries(RIGS)) {
   check(`${id}: the painted leg steps forward`, (J.j1 ? J.k1 : J.a1)[0] > J.hip1[0]);
   const [x, , left, , w] = parts['leg1:shin'], end = J.j1 || J.a1;
   check(`${id}: its shin lies on the bone`, end[0] > x + left - 4 && end[0] < x + left + w / TEXELS + 4);
+}
+
+// The Duelist stands like a fencer: a flat foot on either side of the hips, and legs that are far from folded.
+{
+  const body = createBody({ kit: FRAMES.duelist, world: FLAT }), m = createMotion(FRAMES.duelist, 'saber', 'feather-blades');
+  for (let i = 0; i < 60; i++) { stepBody(body, DT); stepMotion(m, body, DT); }
+  const at = poseRig(m, body.pose, body, body.facing), hips = at['torso:pelvis'] || at['torso:torso'], off = m.feet.map(f => (f.x - hips.x) * body.facing);
+  check('duelist: one foot ahead of the hips, one behind', Math.max(...off) > 15 && Math.min(...off) < -15);
+  check('duelist: both feet lie flat on the street', [0, 1].every(i => Math.abs(at[`leg${i}:foot`].a - m.fit.legs[i].flat) < 0.06));
 }

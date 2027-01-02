@@ -30,7 +30,7 @@ function release(f, free, dur = 0, p0 = 0) { Object.assign(f, { mode: 'swing', f
 
 // Hangs from the hips: [ahead, down] of each leg goes after the pose of the moment.
 function hang(g, fit, who, style, h) {
-  const { air } = STRIDE, up = clamp(who.vy / 260, 0, 1), down = clamp(-who.vy / 260, 0, 1), near = who.air && who.vy < -30 ? smooth(clamp(1.25 - (who.base - who.feetY) / -who.vy / 0.2, 0, 1)) : 0;
+  const air = style.air || STRIDE.air, up = clamp(who.vy / 260, 0, 1), down = clamp(-who.vy / 260, 0, 1), near = who.air && who.vy < -30 ? smooth(clamp(1.25 - (who.base - who.feetY) / -who.vy / 0.2, 0, 1)) : 0;
   g.feet.forEach((f, i) => {
     const leg = fit.legs[i], k = i === fit.front ? 0 : 1, R = leg.reach, at = name => air[name][k];
     let [x, y] = [0, 1].map(c => at('top')[c] * (1 - up - down) + at('up')[c] * up + at('down')[c] * down);
@@ -108,6 +108,6 @@ export const reachOf = leg => leg.reach * STRIDE.reach;
 // How high the hips stand over the street: low between two steps, when both legs are spread, high over the leg that carries them.
 export function hipsOver(g, fit, style) {
   const spread = g.span * Math.max(style.front, 1 - style.front), over = (r, x) => Math.sqrt(Math.max(r * r * 0.5, r * r - x * x));
-  const tall = x => Math.min(...fit.legs.map(l => over(l.last ? fit.floor * STRIDE.fold : reachOf(l), x) + l.hip[1] + l.high - l.lane)), top = tall(0) - style.level, low = Math.min(tall(spread) - 1, top - style.bob * 0.5);
+  const tall = x => Math.min(...fit.legs.map(l => over(l.last ? fit.floor * STRIDE.fold : reachOf(l), x) + l.hip[1] + l.high - l.lane)), top = tall(0) - style.level, low = Math.min(tall(spread) - 1 + (style.rise || 0), top - style.bob * 0.5);
   return lerp(fit.floor, lerp(low, Math.min(top, low + style.bob), 0.5 + 0.5 * Math.cos(TAU * (2 * g.phase - g.duty))), g.walk);
 }

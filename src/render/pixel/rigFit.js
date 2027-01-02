@@ -21,13 +21,13 @@ export function fitOf(frame) {
   if (fits.has(key)) return fits.get(key);
   const L = RIGS[frame.legs], T = RIGS[frame.torso], A = RIGS[frame.arms], J = T.joints, floor = L.floor + (J.hip0[1] + J.hip1[1] - L.joints.hip0[1] - L.joints.hip1[1]) / 2;
   const q = L.joints, big = (to, from) => sub(to, from).map(v => v * L.leg), end = q.j1 || q.a1, thigh = big(q.k1, q.hip1), shin = big(end, q.k1), last = q.j1 ? big(q.a1, q.j1) : null;
-  const l1 = Math.hypot(...thigh), l2 = Math.hypot(...shin), l3 = last ? Math.hypot(...last) : 0, high = (L.floor - q.a1[1]) * L.leg, sole = L.parts['leg1:foot'] && !last, lanes = STRIDE.lanes;
+  const l1 = Math.hypot(...thigh), l2 = Math.hypot(...shin), l3 = last ? Math.hypot(...last) : 0, high = (L.sole || L.floor - q.a1[1]) * L.leg, sole = L.parts['leg1:foot'] && !last, lanes = STRIDE.lanes;
   const legs = [0, 1].map(i => {
     const hip = [J['hip' + i][0], J['hip' + i][1] + lanes[i]], from = sub(q['a' + i], q['hip' + i])[0];
-    return { hip, ankle: [hip[0] + from * STRIDE.stance, floor + lanes[i] - high], thigh, shin, last, l1, l2, l3, reach: l1 + l2 + l3, high, set: L.thigh || 0, lane: lanes[i], ball: sole ? STRIDE.ball : 0, heel: sole ? STRIDE.heel : 0 };
+    return { hip, ankle: [L.rest ? L.rest[i] : hip[0] + from * STRIDE.stance, floor + lanes[i] - high], thigh, shin, last, l1, l2, l3, reach: l1 + l2 + l3, high, set: L.thigh || 0, flat: L.flat || 0, lane: lanes[i], ball: sole ? STRIDE.ball : 0, heel: sole ? STRIDE.heel : 0 };
   });
   const arms = [0, 1].map(i => { const q = A.joints; return { shoulder: J['s' + i], upper: sub(q['e' + i], q['s' + i]), fore: sub(q['h' + i], q['e' + i]) }; });
-  const fit = { legs, arms, front: legs[0].ankle[0] >= legs[1].ankle[0] ? 0 : 1, torso: T, chest: J.chest, neck: J.neck, floor, style: GAITS[frame.legs], guns: GUNS[frame.arms] || [RELAXED, 1, LOW, FREE_ARM], twin: !!GUNS[frame.arms], open: OPEN[frame.arms] || 0, hold: HOLD[frame.arms] || 1 };
+  const fit = { key: frame.arms, legs, arms, front: legs[0].ankle[0] >= legs[1].ankle[0] ? 0 : 1, torso: T, chest: J.chest, neck: J.neck, floor, style: GAITS[frame.legs], guns: GUNS[frame.arms] || [RELAXED, 1, LOW, FREE_ARM], twin: !!GUNS[frame.arms], open: OPEN[frame.arms] || 0, hold: HOLD[frame.arms] || 1 };
   fit.pike = A.joints.pt && { grip: sub(A.joints.g, A.joints.e0), shaft: sub(A.joints.pt, A.joints.g) };
   fits.set(key, fit);
   return fit;

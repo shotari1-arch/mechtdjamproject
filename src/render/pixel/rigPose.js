@@ -9,21 +9,23 @@ import { createCollapse, stepCollapse, tipOver } from './collapse.js';
 import { createGait, stepGait } from './gait.js';
 import { SCALE, clamp, lerp } from './palette.js';
 import { fitOf, grip, pt } from './rigFit.js';
+import { createStance, stepStance, towards } from './stance.js';
 import { createStride, hipsOver, reachOf, stepStride } from './stride.js';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), lift = a => wrap(a - 0.7) + 0.7 /* a hanging arm goes up the front */, dirOf = v => Math.atan2(-v[1], v[0]), smooth = t => t * t * (3 - 2 * t);
 const ALERT = 1.4, RELOAD_TILT = 0.55; // [s] the weapon stays up after a shot; [rad] it points up while it reloads
-const PULL = 14, CLIMB = 0.34, TWIST = 0.15; // how far a blow or a kick moves the forearm along itself [game px]; [rad] a kick throws the muzzle up; share of the twist that moves the shoulders
+const SWAY = 0.9, PULL = 14, CLIMB = 0.34, TWIST = 0.15; // share of its swing that an arm on guard keeps; how far a blow or a kick moves the forearm along itself [game px]; [rad] a kick throws the muzzle up; share of the twist that moves the shoulders
 const SEAT = 15, LIMP = 9, LUNGE = 60; // [px/rad] the hips go with the lean of a blow; [px] the hips over the street without legs; they dip over a leg that is gone
 
 // Where a point of a part lies after the part turned: at { x, y, a }, v in the painted pose.
 export const pointOf = (at, v, side) => { const c = Math.cos(at.a), s = Math.sin(at.a); return { x: at.x + side * (v[0] * c + v[1] * s), y: at.y - v[0] * s + v[1] * c }; };
 
 // What a figure remembers from step to step. alert: an enemy is near, reloading: the weapon of the left arm is; both set from outside.
+// used, charging: the weapon of the right arm goes off now, or is not ready again.
 // act: 1 when the right arm has just been used, way: how (see `from` in data/parts.js), spin: turns of the barrels, beam: one is burning.
 // hips: where they are, drop: how far they come down to a foot they would not reach, down: see collapse.js. feet: the ends of the legs as drawn.
 export function createMotion(frame, leftArm, rightArm) {
-  return { fit: fitOf(frame), pike: leftArm === 'pike', ...grip(frame, leftArm, rightArm), t: 0, act: 0, way: '', kick1: 0, spin: [0, 0], beam: false, tip1: pt([0, 0]), stride: createStride(), gait: createGait(), hips: null, drop: 0, down: null, lead: 0, ready: 0, shot: 9, muzzle: 0, reload: 0, lastCd: 0, lastV: 0, tails: [{ a: -0.2, v: 0 }, { a: -0.2, v: 0 }], alert: false, reloading: false, at: {}, feet: [pt([0, 0]), pt([0, 0])], tip: pt([0, 0]), aim: 0 };
+  return { fit: fitOf(frame), pike: leftArm === 'pike', ...grip(frame, leftArm, rightArm), t: 0, act: 0, way: '', kick1: 0, spin: [0, 0], beam: false, tip1: pt([0, 0]), stride: createStride(), gait: createGait(), stance: createStance(), used: false, charging: false, hips: null, drop: 0, down: null, lead: 0, ready: 0, shot: 9, muzzle: 0, reload: 0, lastCd: 0, lastV: 0, tails: [{ a: -0.2, v: 0 }, { a: -0.2, v: 0 }], alert: false, reloading: false, at: {}, feet: [pt([0, 0]), pt([0, 0])], tip: pt([0, 0]), aim: 0 };
 }
 export function remountMotion(motion, frame, leftArm, rightArm) { motion.fit = fitOf(frame); motion.pike = leftArm === 'pike'; Object.assign(motion, grip(frame, leftArm, rightArm)); motion.at = {}; motion.stride = createStride(); }
 
@@ -68,6 +70,7 @@ export function stepMotion(m, body, h) {
   m.act = m.beam ? 1 : Math.max(0, m.act - h * 2.6); m.kick1 = Math.max(0, m.kick1 - h * 14);
   m.lastCd = d.cannonCd; m.shot = fired ? 0 : m.shot + h; m.muzzle = fired ? 1 : Math.max(0, m.muzzle - h * 8);
   m.ready += ((m.shot < ALERT || m.alert ? 1 : 0) - m.ready) * ease(m.shot < 0.1 ? 40 : 6);
+  stepStance(m.stance, fit.key, { used: m.used || m.beam, charging: m.charging, guard: m.alert || m.shot < ALERT || d.swing.power > 0.05, aim: -(d.aimAngle || 0) }, h); m.used = false;
   m.reload += ((m.reloading ? 1 : 0) - m.reload) * ease(9);
   const v = body.moveV * SCALE, acc = clamp((v - m.lastV) / h, -2000, 2000);
   m.lastV = v;
@@ -120,9 +123,10 @@ function poseArm(m, body, side, i, arm, trunk, spine, aim, hit, wreck, set) {
   let a = lift(aim - dirOf(arm.upper)) * (lead ? lerp(0.42, 0.8, hit) : 0.42) * w + gait.arms[i] * calm + spine * 0.6 + gait.hang.x * w * 0.6 + blow * 0.3, c = lift(aim - dirOf(arm.fore)) * w + gait.fores[i] * calm + spine * 0.4 * (1 - w) + gait.hang.x * w * 0.5 + blow * 0.52 + (pike && lead ? m.muzzle * 0.5 : 0);
   if (!lead) {
     a -= fit.open; c -= fit.open;
+    if (!fist && m.stance.w > 0) { const f = gait.fall * 0.3, [da, dc] = towards(m.stance, dirOf(arm.upper) + a, dirOf(arm.fore) + c), breath = Math.sin(m.t * 2.1) * 0.05; a += da - f + (gait.arms[1] * SWAY + breath) * m.stance.w; c += dc - f + (gait.hang.x + gait.fores[1] * SWAY + breath * 1.6) * m.stance.w; } // it still swings with the steps and breathes
     if (hit && !fist) { a -= hit * clamp(d.swing.twist * 0.085, -0.8, 0.9); c += hit * (0.35 - clamp(d.swing.twist * 0.07, -0.8, 0.8)); } // the free arm throws itself the other way
     if (!fit.twin && m.way === 'hand' && !m.lends) { const k = smooth(m.act); a += lift(aim - dirOf(arm.upper) - a) * 0.8 * k; c += lift(aim - dirOf(arm.fore) - c) * k; } // the free arm throws or fires
-    else if (!fit.twin) { const k = smooth(m.act) * (m.way === 'back' ? 0.7 : 0.35); a -= k; c -= k * 1.4; }
+    else if (!fit.twin && !m.stance.w) { const k = smooth(m.act) * (m.way === 'back' ? 0.7 : 0.35); a -= k; c -= k * 1.4; }
   }
   if (fist) { a = lerp(a, lift(aim - dirOf(arm.upper)) * 0.8 + spine * 0.3, hit); c = lerp(c, lift(aim - dirOf(arm.fore)), hit); }
   if (!hit) { a += kick * CLIMB * 0.5; c += kick * CLIMB; } // the muzzle climbs
@@ -156,6 +160,6 @@ function poseLeg(m, side, i, l, hip, slip, wreck, air, put) {
     target = solveTwoBone(hip, goal, fold, l.l3, -side).mid; lower = turn(target, goal, l.last);
   }
   const q = solveTwoBone(hip, target, l.l1, l.l2, side), c = turn(q.mid, q.end, l.shin);
-  set('thigh', hip, turn(hip, q.mid, l.thigh) + l.set); set('shin', pointOf({ ...q.end, a: c }, l.shin.map(v => -v), side), c); set('foot', q.end, l.last ? lower : f.turn);
+  set('thigh', hip, turn(hip, q.mid, l.thigh) + l.set); set('shin', pointOf({ ...q.end, a: c }, l.shin.map(v => -v), side), c); set('foot', q.end, l.last ? lower : f.turn + l.flat);
   m.feet[i] = l.last ? pointOf({ ...q.end, a: lower }, l.last, side) : q.end;
 }

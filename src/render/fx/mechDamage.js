@@ -1,6 +1,7 @@
 // render/fx/mechDamage.js - the fight leaves its marks on the player's mech. Every slot has an energy shield: while it
 // holds, a hit only lights it up, and the last one bursts it. Then every hit marks the part, and the one that takes the
 // last armor tears it off with all it carries.
+import { readiness } from '../../sim/arsenal.js';
 import { DAMAGE, SHIELD } from '../../data/damage.js';
 import { partList, placeParts } from '../pixel/mechFigure.js';
 import { createMotion, remountMotion, stepMotion } from '../pixel/rigPose.js';
@@ -54,7 +55,7 @@ export function workArm({ motion }, e, mass) {
   motion.shot = Math.min(motion.shot, 0.12);
   jolt(motion.gait, 1 - Math.exp(-(power + 330) / mass / 30)); // it is thrown back by what it fires
   if (e.type !== 'BEAM') recoil(motion.gait, e.arm === 1 && !motion.lends ? 1 : 0, Math.min(1, (power / 5600) ** 0.5));
-  if (e.arm !== 0) { motion.act = 1; motion.way = e.from || 'core'; if (motion.twin || motion.lends) motion.kick1 = 1; }
+  if (e.arm !== 0) { motion.act = 1; motion.used = true; motion.way = e.from || 'core'; if (motion.twin || motion.lends) motion.kick1 = 1; }
 }
 // Lights the shield of the slot where the blow came from; the wave runs on over every other shield that is up. left: 0 = it
 // bursts. Returns the place in body units.
@@ -114,7 +115,7 @@ export function remountFigure(fx, state) {
 
 export function stepFigure(fx, state, h) {
   const { figure } = fx, { mech } = state, { mid } = mech.body.pose, { damage, motion } = figure;
-  motion.alert = mech.swing != null || state.enemies.some(e => Math.abs(e.x - mech.x) < NEAR); motion.reloading = mech.slots.leftArm.reload > 0; motion.beam = !!mech.beam;
+  motion.alert = mech.swing != null || state.enemies.some(e => Math.abs(e.x - mech.x) < NEAR); motion.reloading = mech.slots.leftArm.reload > 0; motion.beam = !!mech.beam; motion.charging = readiness(mech, 'rightArm') < 1;
   motion.spin.forEach((a, i) => { motion.spin[i] = a + mech.slots[i ? 'rightArm' : 'leftArm'].spin * h * 46; });
   stepMotion(motion, mech.body, h);
   if (motion.down) goDown(fx, figure, mech.body);

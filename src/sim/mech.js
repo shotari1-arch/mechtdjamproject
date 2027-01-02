@@ -75,7 +75,7 @@ function forwardEvents(state, mech) {
         const slot = e.weapon === 'cannon' ? mech.slots.leftArm : mech.slots.rightArm;
         const target = e.weapon === 'launcher' && body.drive.target ? rocketTarget(state, toStreetX(body.drive.target.x), toStreetY(state, body.drive.target.y)) : null;
         spawnProjectile(state, e.kind, x, y, e.angle, slot.weapon, { index: e.index, target, from: mech });
-        push({ type: 'SHOT', kind: e.kind, angle: e.angle, arm: e.weapon === 'cannon' ? 0 : null, index: e.index });
+        push({ type: 'SHOT', kind: e.kind, angle: e.angle, arm: e.weapon === 'cannon' ? 0 : null, index: e.index, ...(e.weapon === 'launcher' ? { from: 'rack' } : {}) });
         break;
       }
       case 'land': landOn(state, body, e); push({ type: 'LAND', speed: e.speed, force: e.force }); break;

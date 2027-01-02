@@ -4,15 +4,18 @@
 // g, pt: grip and point of a pike. parts: in drawing order, group:part -> [x, y of its joint, left, top of its picture from that
 // joint, width, height in texels, dx, dy of the limb]. leg: the picture shows leg1 from the side and leg0 from the front; in the
 // street both legs are leg1, this many times as large (see rigFit.js);
+// sole: height of the ankle over it, unless the floor tells; flat: turn of the picture of a foot that was painted on its toes [rad];
+// rest: where the ankles stand at rest, from the pelvis, unless the painted pose tells;
 // thigh: turn of its picture on the bone [rad]. jets: thruster nozzles on the torso, [x, y, dx, dy]. The pictures are in data/figures/, TEXELS per game pixel.
 export const TEXELS = 3;
 export const RIGS = {
-  duelist: { floor: 84.36, leg: 1.13, jets: [[-14, -26.3, -0.12, 1]],
-    joints: { pelvis: [0, 0], chest: [6.9, -37.6], neck: [2.6, -42.6], s0: [26.1, -38.6], e0: [45.5, -22.8], h0: [75.2, 5.9], s1: [-14.3, -35.2], e1: [-21.8, -14.8], h1: [-36.2, 7.9], hip0: [9.7, 1], k0: [32.3, 35.6], a0: [62.4, 85.5], hip1: [-11.3, 1.4], k1: [-5.4, 34.6], a1: [12, 81.6], c0: [23.8, -39.6], c1: [-10.9, -40.6] },
+  duelist: { floor: 84.36, leg: 1.13, sole: 6.5, flat: 0.227, thigh: -0.14, rest: [38, -40], jets: [[-14, -26.3, -0.12, 1]],
+    joints: { pelvis: [0, 0], chest: [6.9, -37.6], neck: [2.6, -42.6], s0: [26.1, -38.6], e0: [45.5, -22.8], h0: [75.2, 5.9], s1: [-14.3, -35.2], e1: [-21.8, -14.8], h1: [-36.2, 7.9], hip0: [9.7, 1], k0: [32.3, 35.6], a0: [62.4, 85.5], hip1: [-11.3, 1.4], k1: [-5.4, 34.6], a1: [6, 74.5], c0: [23.8, -39.6], c1: [-10.9, -40.6] },
     parts: {
       'pack:cloak1': [-10.9, -40.6, -34.2, 10.2, 117, 272], 'pack:cloak0': [23.8, -39.6, -11.2, 8, 251, 274], 'pack:wing1': [-10.9, -40.6, -35.3, -10.9, 123, 153],
       'pack:wing0': [23.8, -39.6, -3.2, -17.5, 207, 145], 'arm1:shoulder': [-14.3, -35.2, -11.4, -5.3, 53, 89, -7.5, 20.4], 'arm1:forearm': [-21.8, -14.8, -26, -4.6, 93, 156, -14.5, 22.8],
-      'leg1:thigh': [-11.3, 1.4, -4.9, -6.9, 66, 135, 5.9, 33.3], 'leg1:shin': [-5.4, 34.6, -6.9, -6.1, 87, 165, 17.4, 46.9], 'leg0:thigh': [9.7, 1, -5.3, -8.9, 103, 146, 22.6, 34.6],
+      'leg1:thigh': [-11.3, 1.4, -4.9, -6.9, 66, 135, 5.9, 33.3], 'leg1:foot': [6, 74.5, -8, -5.3, 56, 43],
+      'leg1:shin': [-5.4, 34.6, -6.9, -6.1, 87, 143, 11.4, 39.9], 'leg0:thigh': [9.7, 1, -5.3, -8.9, 103, 146, 22.6, 34.6],
       'leg0:shin': [32.3, 35.6, -6.7, -7.8, 125, 183, 30.1, 49.9], 'torso:torso': [0, 0, -10.3, -54.9, 113, 150], 'torso:hips': [0, 0, -10.6, -15.3, 72, 229],
       'arm0:shoulder': [26.1, -38.6, -6.1, -5.8, 90, 84, 19.4, 15.8], 'arm0:forearm': [45.5, -22.8, -4.6, -7.2, 129, 128, 29.7, 28.7], 'head:head': [2.6, -42.6, -11.1, -22.7, 62, 77],
     } },
