@@ -8,6 +8,7 @@ import grasshopper from '../../data/figures/grasshopper.js';
 import carrier from '../../data/figures/carrier.js';
 import jump from '../../data/figures/jump.js';
 import weapons, { PIECES } from '../../data/figures/weapons.js';
+import { PLACEHOLDERS } from '../../data/placeholders.js';
 import { FODDER_FIGURE } from '../../data/fodderFigure.js';
 import { WEAPON_FIGURES } from '../../data/weaponFigures.js';
 import { PART_SPRITES } from '../../data/partSprites.js';
@@ -47,6 +48,7 @@ export async function loadPartImages() {
   });
   Object.entries(FODDER_FIGURE.images).forEach(([id, shapes], k) => { IMAGES[id] = shapeImage(shapes, 50 + k); });
   Object.entries(WEAPON_FIGURES.images).forEach(([id, shapes], k) => { IMAGES[id] = shapeImage(shapes, 60 + k); });
+  Object.entries(PLACEHOLDERS).forEach(([id, shapes], k) => { IMAGES[id] = shapeImage(shapes, 260 + k); });
   let from = 0;
   Object.entries(PIECES).forEach(([id, [x, y, w, h]], k) => { IMAGES[id] = painted(x, y, w, h, unpack(pieces, from, w, h, true), 80 + k); from += w * h * 4; });
   ids.forEach((rig, r) => { // painted machines: turned away from the pose they were painted in

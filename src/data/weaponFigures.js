@@ -7,10 +7,8 @@ export const WEAPON_FIGURES = {
   images: {
     'hand-saber': [[-3, 0, 70, 0, 3.4, 3.2, 5, 95], [68, 0, 84, 0, 3.2, 0.5, 5, 95], [-2, 0, 78, 0, 2.3, 1.6, 5, 255]],
   },
-  // A drone is a pod of the machine that carries it, with a gun of its own. Each piece: its picture, size, place from the middle [px], turn
-  // [rad], aims: it follows the target. jets: where its two flames burn.
-  drone: [{ id: 'hand-gun', size: 0.62, at: [1, 5], turn: 0, aims: true }, { id: 'carrier/pack:pod0', size: 0.86, at: [-3, -2], turn: 0.1 }],
-  jets: [[-9, 5], [-3, 7]],
+  // A drone: a body and a gun under it that follows the target (data/placeholders.js). at: from the middle [px], jets: where its flames burn.
+  drone: { body: 'drone', gun: { id: 'drone-gun', at: [1, 7] }, jets: [[-9, 7], [-3, 8]] },
   // spare: seconds a cut stays in the air. long: how far from the hand it reaches; a pike: as far as its point. cut: its colors from the edge inward.
   trail: { time: 0.17, long: { saber: 84, fists: 46, strike: 26 }, cut: ['#ffffff', '#84e1ed', '#2f86c4'], riposte: ['#ffffff', '#ffd76a', '#e46b26'] },
 };

@@ -168,6 +168,10 @@ Each machine has its own skeleton (`src/data/rigs.js`): the joints and the place
 to that, each with its own weight and way to hold the weapon. The walk is its own, too (`src/data/gaits.js`): how low it sits,
 how hard it steps, how far the trunk turns and the arms swing.
 
+The towers, the beacon of a free place, the carrier and the drones are stand-ins (`src/data/placeholders.js`): one picture for a body,
+one for a gun that turns, each with a name of its own. A painted picture replaces the one of the same name; where the gun, the flames
+and the energy line sit is data as well (`src/data/towerFigures.js`, `src/data/weaponFigures.js`).
+
 Weapons are painted pieces as well (`src/data/figures/weapons.js`, where they sit: `src/data/weaponFigures.js`). A machine made for
 a weapon carries it in its arm: barrels that turn inside the drum, a nozzle at the end of the forearm, a shaft inside the fist. An
 arm from another machine wears the weapon over its hand. `tests/weapon-figures.test.mjs` checks that every weapon is painted
@@ -189,7 +193,9 @@ knees give way, it drops on them, slumps, falls on its face and then blows up (`
 `src/data/gaits.js`); its weapon comes to lie on the street. `tests/gait.test.mjs` and `tests/feel.test.mjs` measure all of this.
 
 No machine is stiff: the trunk follows the aim and throws itself into a dash, every shot and every blow rocks it, and near an
-enemy it crouches ready to jump (`src/render/pixel/gait.js`).
+enemy it crouches ready to jump (`src/render/pixel/gait.js`). No arm hangs in a fight: the right one is on guard while the other
+fights, works with its own weapon (the Duelist throws the feathers off over its head) and waits in a pose of its own until that weapon
+is ready again (`src/data/stances.js`, `tests/stances.test.mjs`).
 
 ### Paint
 
@@ -480,7 +486,7 @@ and scaled up by a whole number. One building cell is a 32 px tile.
 - Days 3-7: the loop and 12 waves - base, economy, waves, garageUI, 3 acts, pylon drops.
 - Days 8-14: content and the boss - full 15 parts, 4 corruptions, 3 elite archetypes, boss.
 - Done ahead of this order: fodder as small mech frames, and its wrecks; the seven painted machines, the
-  painted street, and the elites and drones made of painted parts.
+  painted street, and the elites made of painted parts. Towers, the carrier and the drones are plain stand-ins until they are painted.
 - Separate phases of their own, not scheduled yet: the wrecks of elites and of the
   player's side.
 - Days 15-22: playtest and balance - full 35-minute runs, economy tuning, first-10-seconds clarity.

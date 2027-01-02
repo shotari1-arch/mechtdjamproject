@@ -2,7 +2,6 @@
 // they stand in their hit box, step, aim where the simulation shoots, swing what they hit with, lose parts, and fall before they burst.
 import { ENEMIES } from '../src/data/enemies.js';
 import { FALL } from '../src/data/gaits.js';
-import { WEAPON_FIGURES } from '../src/data/weaponFigures.js';
 import { placeElite } from '../src/render/eliteFigure.js';
 import { createEffects, updateEffects } from '../src/render/fx/effects.js';
 import { IMAGES, loadPartImages } from '../src/render/pixel/partImages.js';
@@ -77,8 +76,6 @@ for (const id of ids) {
   show('deep', Math.max(...seen.map(q => q.deep))); check(`${id}: its arms lie on the street, not in it`, Math.max(...seen.map(q => q.deep)) < 3);
   check(`${id}: and nothing is kept of it`, !fx.elites.has(e) && fx.falls.length === 0 && FALL.blast > 1);
 }
-// --- Drones ---
-check('a drone is made of painted parts', WEAPON_FIGURES.drone.length >= 2 && WEAPON_FIGURES.drone.every(p => IMAGES[p.id].axis === 'forward') && !IMAGES.drone);
 { // --- The marks over every kind of enemy ---
   const { drawEnemyMarks } = await import('../src/render/enemyFigures.js'), { spawnInitial } = await import('../src/sim/enemies.js');
   const s = sandbox([], 'duelist'); spawnInitial(s); for (const id of ids) spawnElite(s, s.mech.x + 300, undefined, id);
