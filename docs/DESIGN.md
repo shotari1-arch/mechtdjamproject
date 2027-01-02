@@ -40,7 +40,7 @@ Target full-run length: 34-38 minutes (waves scale from ~1.5 min to ~4 min).
 - Q held: the energy line to a tower. E at the gate of the hangar: build and repair. B: the call for help (all three: section 6).
 - Before the run: 1-7 or a click chooses the Core, T starts the training with it.
 - C: parts workshop (pauses the game), with the left arm, the paint of every part and another Core (a new run). The workshop swaps legs, torso, arms and thrusters between the seven machines. Z: picture scale. T: auto aim.
-  N: skeleton. R: restart. H: hide the help bar. On touch screens a tap aims and fires; the other orders have buttons.
+  N: skeleton. R: restart. H: the help bar, which hides by itself after 25 s. On touch screens a tap aims and fires; the other orders have buttons.
 - The mech can stand on rooftops. Hard landings damage the cells underneath.
 
 ## 5. The mech - its parts, loss of function
@@ -300,14 +300,15 @@ The pressure grows every minute (`THREAT`): raiders come 1.16 times as often wit
 often, for 12 minutes. The damage it takes to stop all raiders grows 1.42 times a minute and the income 1.13 times, so more of
 the work has to come from what is already built, and no run lasts for ever.
 
-Measured with a simulated player (`tests` and the same simulation; 11 minutes, four Cores):
+Measured with a simulated player who sees 520 px far (seven Cores, five runs each, 11 minutes at most):
 
-| | No towers, only repairs | Repairs and towers |
+| | Repairs only | Repairs and towers |
 | --- | --- | --- |
-| The hangar falls | after 7 to 9 minutes (not for the Turbine) | not within 11 minutes in most runs |
-| Raiders killed by towers | 0 | 50 to 60% |
-| Elites killed by towers | 0 | 2 to 5% |
-| Scrap per minute for repairs | 5 to 55 | 8 to 35 of about 220 |
+| Runs that lose the hangar | 18 of 35, after 6.5 to 11 minutes | 1 of 35 |
+| Runs that last 11 minutes | 9 of 35 | 21 of 35 |
+| Raiders killed by towers | 0 | 54 to 62% for Cores with slow or long weapons, 12 to 27% for the fast blades |
+| Elites killed by towers | 0 | 2 to 6% |
+| Scrap for repairs, of about 220 a minute | 4 to 42 | 4 to 31 |
 | Places filled | - | all seven at the third level after about 10 minutes |
 
 ### Hangar and build mode

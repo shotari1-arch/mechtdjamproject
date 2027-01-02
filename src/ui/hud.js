@@ -13,6 +13,7 @@ import { droneLimit } from '../sim/drones.js';
 import { SLOT_KEYS } from '../sim/mechHurt.js';
 
 const METER = 19; // body units
+const HELP_TIME = 25; // [s] of a run: then the keys make room for the towers, H brings them back
 const $ = id => document.getElementById(id);
 
 function status(mech, defeat, slow) {
@@ -62,6 +63,7 @@ export function createHud() {
     set('help-state', state.carrier ? 'on its way' : state.carrierWait > 0 ? `in ${Math.ceil(state.carrierWait)} s` : 'ready', v => { $('help-state').textContent = v; });
     set('dock', atHangar(state), v => $('dock').classList.toggle('hidden', !v));
     set('cause', state.defeat, v => { $('end-cause').textContent = v === 'hangar' ? 'Hangar lost' : 'Mech down'; });
+    set('help', state.time > HELP_TIME, v => { if (v) $('help').classList.add('hidden'); });
     set('kills', state.kills, v => { $('kills').textContent = v; });
     set('end', state.defeat && state.downFor > DEFEAT.screen, v => $('end-screen').classList.toggle('hidden', !v));
   };
