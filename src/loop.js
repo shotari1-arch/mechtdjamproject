@@ -5,7 +5,6 @@ import { updateCores } from './sim/cores.js';
 import { updateMech } from './sim/mech.js';
 import { updateEnemies } from './sim/enemies.js';
 import { updateCombat } from './sim/combat.js';
-import { stepSlowTime } from './sim/slowTime.js';
 import { stepTraining } from './sim/training.js';
 import { updateTowers } from './sim/towers.js';
 import { updateBuildings } from './sim/buildings.js';
@@ -17,13 +16,11 @@ export function stepSim(state, dt) {
   state.time += dt;
   updateBase(state, dt); // before the orders of this step: it moves the mech as well
   updateMech(state, dt);
-  stepSlowTime(state, dt);
-  const slow = dt * state.pace; // the time of everything that is not the mech's own
-  updateTowers(state, dt, slow);
-  updateEnemies(state, slow);
-  updateCombat(state, dt, slow);
-  updateBuildings(state, slow);
-  updateCores(state, dt, slow); // last: it answers the events of this step
+  updateTowers(state, dt);
+  updateEnemies(state, dt);
+  updateCombat(state, dt);
+  updateBuildings(state, dt);
+  updateCores(state, dt); // last: it answers the events of this step
   if (state.training) stepTraining(state, dt);
   // Edge-triggered inputs are consumed by the first step that sees them.
   for (const k of PRESSED) if (k !== 'restartPressed') state.input[k] = false; // main.js restarts

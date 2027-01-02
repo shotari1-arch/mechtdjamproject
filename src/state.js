@@ -1,6 +1,5 @@
 // state.js - game state factory and phase enum.
 // All sim/ logic operates on this object; render/ and ui/ only read it.
-import { DASH } from './data/tuning.js';
 import { HANGAR, SCRAP } from './data/economy.js';
 import { PADS } from './data/towers.js';
 
@@ -43,7 +42,6 @@ export function createState(previousInput = null) {
     events: [], // events for render/audio, e.g. { type: 'CLASH', x, y }, { type: 'COLLAPSE', cellsCount }
     hitStop: 0,
     defeat: false, downFor: 0, // true: the mech is down, 'hangar': the hangar is; downFor: [s] since then
-    pace: 1, slow: null, dashStyle: DASH.style, // how fast the world around the mech runs, see sim/slowTime.js
     kills: 0,
     scrap: SCRAP.start, hangar: { hp: HANGAR.hp, max: HANGAR.hp }, threat: 0, // level of the pressure, see sim/enemies.js
     towers: PADS.map(() => null), lineGoal: null, // by place, see sim/towers.js; the one that a line would go to

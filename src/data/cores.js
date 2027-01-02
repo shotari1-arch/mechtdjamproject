@@ -83,7 +83,7 @@ export const CORES = {
     name: 'Jump', weapon: 'jet-gauntlets', second: 'scatter-blast',
     passive: {
       text: 'A dash leaves a short wake of jet fire that hurts.',
-      rules: [{ on: { event: 'dash' }, kind: 'trail', time: 0.6, gap: 14, hazard: { look: 'jet', radius: 24, life: 0.55, damage: 12, by: 'plasma' } }],
+      rules: [{ on: { event: 'dash' }, kind: 'trail', time: 0.3, gap: 14, hazard: { look: 'jet', radius: 24, life: 0.55, damage: 12, by: 'plasma' } }],
     },
     active: { name: 'Meteor', text: 'A second dash in the air; the landing strikes the ground.', kind: 'slam', cooldown: 5, needs: 'legs', speed: 640, time: 0.22, rise: 300, wave: { look: 'ground', radius: 170, damage: 90, speed: 420, by: 'crush' } },
     auto: { name: 'Shock landing', text: 'Every landing from a jump or a fall sends out a shock wave.', on: { event: 'landing', least: 260 }, kind: 'wave', look: 'ground', radius: 120, damage: 34, speed: 300, by: 'crush' },

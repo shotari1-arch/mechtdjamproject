@@ -46,13 +46,12 @@ function serve({ mech, defeat }, tower, { reach, calm, energy }, dt) {
   if (mech.body.drive.overheat <= 0 && !mech.line) refill(mech.body, energy * dt);
 }
 
-// slow: the time of the world, which a dash slows down; what a relay gives runs in the time of the mech.
-export function updateTowers(state, dt, slow) {
+export function updateTowers(state, dt) {
   for (const tower of state.towers) {
     if (!tower) continue;
     const level = levelOf(tower), work = WORK[tower.type];
     if (!work) { serve(state, tower, level, dt); continue; }
-    tower.cd -= slow;
+    tower.cd -= dt;
     tower.target = inReach(state, tower, level.reach)[0] || null;
     if (!tower.target) { tower.cd = Math.max(0, tower.cd); continue; }
     if (tower.cd > 0) continue;

@@ -29,7 +29,6 @@ import { createStamps, drawStreet, drawWet } from './scene/street.js';
 import { pxX, pxY } from './space.js';
 import { towerPicture } from './towerFigure.js';
 import { drawDrone } from './droneFigure.js';
-import { catchEcho, drainColor, drawEchoes } from './scene/slowLook.js';
 import { createMagnifier } from './magnifier.js';
 import { createWorkshop, drawSkeleton } from './workshopView.js';
 
@@ -37,8 +36,8 @@ const MECH_LIGHTS = 6, ENEMY_LIGHTS = 3, WORN = 0.4; // WORN: wear of what is le
 
 export function createRenderer(canvas) {
   const g = canvas.getContext('2d', { alpha: false }), look = { paints: { ...DEFAULT_PAINTS }, skeleton: false, zoom: defaultZoom(window.innerHeight) };
-  const figure = new FigureBuffer(...FIGURE_SIZE), pose = {}, workshop = createWorkshop(look), magnify = createMagnifier(canvas);
-  let cam = null, fx = null, city = null, lamps = null, stamps = null, pieces = null, veil = null;
+  const figure = new FigureBuffer(...FIGURE_SIZE), sieves = {}, pose = {}, workshop = createWorkshop(look), magnify = createMagnifier(canvas);
+  let cam = null, fx = null, city = null, lamps = null, stamps = null, frames = 0, pieces = null, veil = null;
 
   function resize() {
     const w = window.innerWidth, h = window.innerHeight, scale = workshop.open ? Math.max(1, Math.floor(Math.min(w / 640, h / 360))) : look.zoom;
@@ -49,10 +48,15 @@ export function createRenderer(canvas) {
   // A new run starts with a fresh city, effects and camera.
   function reset(state) {
     cam = createCamera(state.mech.body); city = createCity(state.grid, state.layout || undefined); lamps = createLamps(); stamps = createStamps();
-    fx = createEffects(state, (c, r) => tileKind(city, c, r), (e, part) => fx.elites.has(e) && enemyPicture(fx.elites.get(e), e, fx.worldTime, part), wreckPicture);
+    fx = createEffects(state, (c, r) => tileKind(city, c, r), (e, part) => fx.elites.has(e) && enemyPicture(fx.elites.get(e), e, fx.time, part), wreckPicture);
     resize();
   }
   window.addEventListener('resize', () => { if (cam) resize(); });
+
+  const sieve = c => { // a checkerboard of one color, for dash ghosts
+    if (!sieves[c]) { const k = makeCanvas(2, 2), q = k.getContext('2d'); q.fillStyle = c; q.fillRect(0, 0, 1, 1); q.fillRect(1, 1, 1, 1); sieves[c] = g.createPattern(k, 'repeat'); }
+    return sieves[c];
+  };
 
   // A buffer of the size of the picture, at its place in the world.
   function overPicture(old) {
@@ -72,7 +76,11 @@ export function createRenderer(canvas) {
     const f = fx.figure;
     drawMechFigure(figure, V, body, { paints: look.paints, list: f.list, motion: f.motion, leftArm: f.leftArm, damage: f.damage, shields: f.shields, veil, flash: f.flash > 0, wear, lights });
     const image = figure.commit();
-    catchEcho(fx.echoes, image, figure, PAINTS[look.paints.chest].flame);
+    if (body.drive.dash && frames % 4 === 0) {
+      const k = makeCanvas(figure.w, figure.h), q = k.getContext('2d');
+      q.drawImage(image, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = sieve(css(PAINTS[look.paints.chest].flame === 'ice' ? '#37a5cd' : '#e46b26')); q.fillRect(0, 0, k.width, k.height);
+      fx.ghosts.push({ image: k, x: figure.ox, y: figure.oy, t: 0 });
+    }
     g.drawImage(image, figure.ox, figure.oy);
     glow.globalCompositeOperation = 'destination-out'; glow.drawImage(image, figure.ox, figure.oy); glow.globalCompositeOperation = 'source-over'; // covers the lights behind, adds its own
     glow.globalAlpha = 0.4; glow.drawImage(figure.commitGlow(), figure.ox, figure.oy); glow.globalAlpha = 1;
@@ -110,9 +118,10 @@ export function createRenderer(canvas) {
 
   function drawWorld(state, alpha) {
     const { kx, ky, w, h } = cam, x0 = kx - 40, x1 = kx + w + 40, L = collectLights(state, fx, city, lamps, look.paints.chest, kx, kx + w), toWorld = q => q.setTransform(1, 0, 0, 1, -kx, -ky), toScreen = q => q.setTransform(1, 0, 0, 1, 0, 0);
+    frames++;
     toScreen(g);
     const floor = -ky, rest = h - Math.min(restMargin(cam), h); // row of the street now, and while the mech stands
-    drawBackdrop(g, w, h, kx, floor, rest, fx.worldTime);
+    drawBackdrop(g, w, h, kx, floor, rest, fx.time);
     // glow: everything that shines. world: walls and street, multiplied by the light map.
     const glow = layer('glow', w, h), world = layer('world', w, h);
     drawBackdropGlow(glow, w, kx, floor, rest);
@@ -129,21 +138,20 @@ export function createRenderer(canvas) {
     drawLampGlow(glow, lamps, x0, x1);
     toScreen(g); lightWorld(g, world, w, h, kx, ky, L, city.buildings, glow.canvas);
     toWorld(g); g.globalCompositeOperation = 'lighter'; drawLampCones(g, lamps, x0, x1); g.globalCompositeOperation = 'source-over';
-    toScreen(g); drainColor(g, state.pace, w, h); toWorld(g);
     drawClouds(g, fx.clouds, x0, x1, 0);
     drawTowers(state, L, glow);
-    drawEchoes(g, glow, fx.echoes);
+    for (const d of fx.ghosts) g.drawImage(d.image, d.x, d.y);
     for (const bodies of fx.wreckPieces.values()) drawGibs(g, glow, bodies, x0, x1);
     veil = overPicture(veil);
     for (const e of state.enemies) {
       const o = { flash: (fx.enemyFlash.get(e) || 0) > 0, lights: lightsNear(L, pxX(e.x), pxY(e.y - e.h / 2), ENEMY_LIGHTS) };
       const push = Math.round(fx.enemyPush.get(e) || 0); // it jerks under every hit
       if (push) { g.translate(push, 0); glow.translate(push, 0); }
-      if (e.kind === 'fodder') drawFodder(g, glow, e, fx.worldTime, { ...o, damage: (fx.fodder.get(e) || {}).damage }, x0, x1);
-      else drawEnemy(g, glow, fx.elites.get(e), e, fx.worldTime, { ...o, shields: fx.enemyShields.get(e), veil }, x0, x1);
+      if (e.kind === 'fodder') drawFodder(g, glow, e, fx.time, { ...o, damage: (fx.fodder.get(e) || {}).damage }, x0, x1);
+      else drawEnemy(g, glow, fx.elites.get(e), e, fx.time, { ...o, shields: fx.enemyShields.get(e), veil }, x0, x1);
       if (push) { g.translate(-push, 0); glow.translate(-push, 0); }
     }
-    for (const { enemy: e, figure: f } of fx.falls) drawEnemy(g, glow, f, e, fx.worldTime, { lights: lightsNear(L, pxX(e.x), pxY(e.y - e.h / 2), ENEMY_LIGHTS) }, x0, x1);
+    for (const { enemy: e, figure: f } of fx.falls) drawEnemy(g, glow, f, e, fx.time, { lights: lightsNear(L, pxX(e.x), pxY(e.y - e.h / 2), ENEMY_LIGHTS) }, x0, x1);
     drawPieces([...fx.fodder.values()].map(f => f.damage), { ramps: rampsOf('fodder') }, L, glow); drawGibs(g, glow, fx.gibs, x0, x1);
     drawLine(g, state, fx, fx.time); drawMech(state, L, glow, alpha); drawDrones(state, L, glow); drawCuts(g, fx.cuts, WEAPON_FIGURES.trail);
     drawFires(g, fx.fires, fx.time, x0, x1, false); drawShards(g, fx.rubble, x0, x1); drawProjectiles(g, state.projectiles, false); drawTowerShots(g, state, fx, fx.time); beam(g, state, false);

@@ -29,8 +29,8 @@ for (const id in FRAMES) {
     check(`${id}: the trunk follows the aim up and down`, up - down > 0.12);
   }
   {
-    const { s, play, look } = stage(id), rest = look().trunk; s.dashStyle = 'boost'; s.input.dashPressed = true; s.input.right = true;
-    check(`${id}: it throws itself into a boost`, reach(play, 14, 'trunk')[0] < rest - 0.2);
+    const { s, play, look } = stage(id), rest = look().trunk; s.input.dashPressed = true; s.input.right = true;
+    check(`${id}: it throws itself into a dash`, reach(play, 14, 'trunk')[0] < rest - 0.2);
   }
   {
     const { s, play, look } = stage(id), rest = look(); damageMechSlot(s, 'head', 30, null, { by: 'crush', dx: -1, dy: 0 });

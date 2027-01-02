@@ -15,15 +15,15 @@ export function setHover(body, on) {
   return (d.hover = !!on);
 }
 
-// Dash along the world direction dir (-1 or 1). boost: with its burst of speed. Returns false when it cannot start.
-export function dash(body, dir, boost = true) {
+// Boost dash along the world direction dir (-1 or 1). Returns false when it cannot start.
+export function dash(body, dir) {
   const d = body.drive, kit = body.kit;
   const ready = operational(body) && body.phaseName !== 'crouch' && d.dashCd <= 0 && d.overheat <= 0 && d.energy >= ENERGY.dashMin * body.gain.dashCost;
   if (!dir || !ready || !legShare(body)) return false;
   if (d.landing && d.landing.t < d.landing.dur * LANDING.dashAfter) return false; // the legs take the landing first
   dir = Math.sign(dir);
   d.landing = null;
-  if (boost) d.dash = { dir, t: 0, v: dir * kit.dashSpeed, a: kit.dashSpeed / kit.dashRamp };
+  d.dash = { dir, t: 0, v: dir * kit.dashSpeed, a: kit.dashSpeed / kit.dashRamp };
   d.dashCd = kit.dashCd;
   spend(body, ENERGY.dash * body.gain.dashCost);
   body.springs.turn.set(kit.turnRateFast, 1, 0);

@@ -17,7 +17,6 @@ import { createGear } from './cores.js';
 import { stepLine } from './line.js';
 import { stepStrike, updateSwing } from './melee.js';
 import { createMechWorld, syncMech, toBodyX, toBodyY, toStreetX, toStreetY } from './mechWorld.js';
-import { slowTime } from './slowTime.js';
 import { rocketTarget, spawnProjectile } from './projectiles.js';
 
 const FRAMED = [['leftArm', 'arms', 'arms'], ['rightArm', 'arms', 'arms'], ['leftLeg', 'legs', 'legs'], ['rightLeg', 'legs', 'legs'], ['head', 'head', 'torso'], ['chest', 'chest', 'torso']]; // slot, slot of its part, set of the frame
@@ -54,8 +53,7 @@ function giveOrders(state, mech, input, dt) {
   if (input.dashPressed) mech.dashBuffer = DASH_BUFFER;
   if (mech.dashBuffer > 0) {
     mech.dashBuffer -= dt;
-    const slows = state.dashStyle === 'time';
-    if (dash(body, dir || body.facing, !slows)) { mech.dashBuffer = 0; if (slows) slowTime(state); }
+    if (dash(body, dir || body.facing)) mech.dashBuffer = 0;
   }
   if (input.hoverPressed) setHover(body, !drive.hover);
   const gun = mech.slots.leftArm, { rounds = [] } = gun.weapon;
@@ -81,7 +79,7 @@ function forwardEvents(state, mech) {
       case 'land': landOn(state, body, e); push({ type: 'LAND', speed: e.speed, force: e.force }); break;
       case 'footstep': push({ type: 'FOOTSTEP', weight: body.kit.massRatio }); break;
       case 'dust': push({ type: 'DUST', power: e.power, dir: e.dir }); break;
-      case 'dash': push({ type: 'DASH', dir: e.dir, slow: !!state.slow }); break;
+      case 'dash': push({ type: 'DASH', dir: e.dir }); break;
       case 'ram': push({ type: 'RAM', dir: Math.sign(body.moveV || 1) }); break;
       case 'overheat': push({ type: 'OVERHEAT' }); break;
       case 'takeoff': push({ type: 'TAKEOFF' }); break;

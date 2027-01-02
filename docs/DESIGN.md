@@ -33,7 +33,7 @@ Target full-run length: 34-38 minutes (waves scale from ~1.5 min to ~4 min).
 - Left mouse (J): the weapon of the left arm. Right mouse (K): the weapon of the right arm. A short press is buffered for 0.15 s.
 - V or the middle mouse button: the active skill of the Core (head).
 - X: loads the arm cannon with shells or plasma (see Projectiles in section 5).
-- Shift, F or a side mouse button: dash (clash window tool, needs a leg). The dash slows time, see section 5.
+- Shift, F or a side mouse button: dash (clash window tool, needs a leg).
 - G or L: strike, a plain blow that every Core has.
 - E in the air: hover at the current altitude (W, S or E again ends it). Climbing, hovering and dashing
   share one energy bar; an empty bar overheats the thrusters.
@@ -138,13 +138,10 @@ the shoulder. It reaches about as far as the arm, does 16 damage and pushes a li
 without arms, so it is there for the last bit of armor and when nothing else is left. An arm that strikes does not shoot. A strike
 that lands throws a burst of sparks.
 
-#### Dash: slow time (under test)
+#### Dash
 
-The dash adds no speed. For 0.8 s the enemies, their shots, fires and debris slow down to a quarter of their pace and back, in ramps
-(`DASH` in `src/data/tuning.js`, `src/sim/slowTime.js`), while the mech walks, flies and fires at its own. After-images burn out behind
-it and the street loses its color. Cost and energy are those of the former dash, and it answers a telegraph in the same way.
-`DASH.style = 'boost'` brings the burst of speed back. Open: a player who dashes all the time keeps the world slow for about half
-of the fight.
+A burst of speed in the direction of movement, on the ground or in the air, with an orange trail. It costs energy, breaks through thin
+walls, cuts a blow short and answers a telegraph (section 9). The world around it keeps its pace.
 
 #### Balance
 
@@ -421,7 +418,7 @@ leaves a wreck yet, but its count exists (`countWrecks` in `src/sim/wrecks.js`).
 
 One elite, one player, and a script (`src/data/training.js`, `src/sim/training.js`, `src/ui/training.js`). The picture stops, a card
 explains what is in the light, and then the player does it: parts and their shields, a broken shield, a lost part, the telegraph and
-the dash, slow time, the strike, where an elite is weak. Two more come up the first time the player is hit and loses a part. Until the
+the dash, the strike, where an elite is weak. Two more come up the first time the player is hit and loses a part. Until the
 last card the elite does not fight back, and nobody dies in training. Esc leaves it at any time.
 
 ## 9. Clash (the iconic mechanic)
